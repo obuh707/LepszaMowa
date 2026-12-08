@@ -27,6 +27,7 @@ object VoskEngine {
     private const val DIR = "vosk-pl"
     private const val MARKER = ".installed"
     private val PL = Locale("pl", "PL")
+    private const val SAMPLE_RATE = 16000f   // nagrania 16 kHz (telefon i komputer)
 
     @Volatile private var model: Model? = null
     @Volatile private var vocabulary: Set<String>? = null
@@ -142,7 +143,7 @@ object VoskEngine {
             words.map { it.lowercase(PL) }.filter { inVocabulary(it) }.distinct().forEach { put(it) }
             put("[unk]")
         }.toString()
-        val rec = Recognizer(m, VoiceRecorder.RATE.toFloat(), grammar)
+        val rec = Recognizer(m, SAMPLE_RATE, grammar)
         try {
             return decode(rec, pcm)
         } finally {
@@ -153,7 +154,7 @@ object VoskEngine {
     /** Rozpoznawanie bez ograniczenia słownictwa – do mowy spontanicznej. */
     fun recognizeFree(pcm: ByteArray): Hypothesis {
         val m = model ?: throw IllegalStateException("Model nie jest załadowany")
-        val rec = Recognizer(m, VoiceRecorder.RATE.toFloat())
+        val rec = Recognizer(m, SAMPLE_RATE)
         try {
             return decode(rec, pcm)
         } finally {

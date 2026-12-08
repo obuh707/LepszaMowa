@@ -1,0 +1,87 @@
+plugins {
+    kotlin("jvm") version "2.0.21"
+    application
+}
+
+version = "1.0.0"
+
+dependencies {
+    implementation("com.alphacephei:vosk:0.3.45")       // rozpoznawanie mowy offline (biblioteki dla Windows w środku)
+    implementation("net.java.dev.jna:jna:5.13.0")
+    implementation("org.json:json:20240303")
+    implementation("com.formdev:flatlaf:3.5.1")          // nowoczesny wygląd okien
+}
+
+/**
+ * Wspólny kod z aplikacją na Androida: analiza głosu, ocena wymowy, treści ćwiczeń, historia.
+ * Te pliki nie zależą od Androida, więc kompilują się także na komputerze.
+ */
+val shared = listOf(
+    "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
+    "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
+    "SpontaneousHistory", "VoskEngine"
+)
+
+sourceSets {
+    main {
+        kotlin {
+            srcDir("../android/app/src/main/java")
+            include("pl/lepszamowa/**", "android/**")
+            shared.forEach { include("pl/treningwymowy/app/$it.kt") }
+        }
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+application {
+    mainClass.set("pl.lepszamowa.desktop.MainKt")
+    applicationName = "LepszaMowa"
+    applicationDefaultJvmArgs = listOf("-Dfile.encoding=UTF-8", "-Dsun.java2d.uiScale.enabled=true")
+}
+
+/** Moduły Javy dołączane do programu (okna, dźwięk, HTTPS do pobrania modelu, polskie daty, JNA). */
+val runtimeModules = "java.se,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.localedata,jdk.charsets,jdk.unsupported,jdk.zipfs,jdk.accessibility"
+
+/** Gotowy program dla Windows (folder z LepszaMowa.exe, z Javą w środku) – bez instalowania. */
+tasks.register<Exec>("windowsApp") {
+    group = "distribution"
+    dependsOn("installDist")
+    val lib = layout.buildDirectory.dir("install/LepszaMowa/lib").get().asFile
+    val out = layout.buildDirectory.dir("windows").get().asFile
+    doFirst { out.deleteRecursively(); out.mkdirs() }
+    commandLine("jpackage", "--type", "app-image", "--name", "LepszaMowa",
+        "--app-version", project.version.toString(), "--vendor", "LepszaMowa",
+        "--input", lib.absolutePath, "--main-jar", "LepszaMowa-${project.version}.jar",
+        "--main-class", "pl.lepszamowa.desktop.MainKt",
+        "--icon", file("packaging/LepszaMowa.ico").absolutePath,
+        "--java-options", "-Dfile.encoding=UTF-8",
+        "--add-modules", runtimeModules,
+        "--dest", out.absolutePath)
+}
+
+/** Instalator .msi (wymaga WiX Toolset 3 – na serwerach GitHuba jest zainstalowany). */
+tasks.register<Exec>("windowsMsi") {
+    group = "distribution"
+    dependsOn("installDist")
+    val lib = layout.buildDirectory.dir("install/LepszaMowa/lib").get().asFile
+    val out = layout.buildDirectory.dir("msi").get().asFile
+    doFirst { out.deleteRecursively(); out.mkdirs() }
+    commandLine("jpackage", "--type", "msi", "--name", "LepszaMowa",
+        "--app-version", project.version.toString(), "--vendor", "LepszaMowa",
+        "--input", lib.absolutePath, "--main-jar", "LepszaMowa-${project.version}.jar",
+        "--main-class", "pl.lepszamowa.desktop.MainKt",
+        "--icon", file("packaging/LepszaMowa.ico").absolutePath,
+        "--java-options", "-Dfile.encoding=UTF-8",
+        "--add-modules", runtimeModules,
+        "--win-menu", "--win-shortcut", "--win-dir-chooser", "--win-per-user-install",
+        "--win-menu-group", "LepszaMowa",
+        "--win-upgrade-uuid", "6b3f1f7e-2a8e-4c35-9d41-5c1f0a7b9e21",
+        "--dest", out.absolutePath)
+}

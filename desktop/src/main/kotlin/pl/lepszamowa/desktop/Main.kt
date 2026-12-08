@@ -1,0 +1,125 @@
+package pl.lepszamowa.desktop
+
+import com.formdev.flatlaf.FlatLightLaf
+import pl.treningwymowy.app.SpontaneousHistory
+import java.awt.BorderLayout
+import java.awt.CardLayout
+import java.awt.Component
+import java.awt.Dimension
+import java.awt.GridLayout
+import java.util.Calendar
+import javax.imageio.ImageIO
+import javax.swing.BorderFactory
+import javax.swing.JFrame
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.UIManager
+import javax.swing.WindowConstants
+
+fun main() {
+    System.setProperty("awt.useSystemAAFontSettings", "on")
+    runCatching { FlatLightLaf.setup() }
+    UIManager.put("Button.arc", 18)
+    UIManager.put("Component.arc", 12)
+    UIManager.put("defaultFont", Fonts.plain(16))
+    App.ui { MainWindow().isVisible = true }
+}
+
+/** Okno główne: ekran startowy z kafelkami i ekrany ćwiczeń (przełączane). */
+class MainWindow : JFrame("Lepsza Mowa – trening wymowy") {
+    private val cards = CardLayout()
+    private val content = JPanel(cards)
+    private var current: Screen? = null
+    private val home = HomeScreen(this)
+
+    init {
+        defaultCloseOperation = WindowConstants.EXIT_ON_CLOSE
+        minimumSize = Dimension(900, 680)
+        size = Dimension(1080, 800)
+        setLocationRelativeTo(null)
+        runCatching { iconImage = ImageIO.read(javaClass.getResource("/icon.png")) }
+        content.background = Palette.bg
+        content.add(home, "home")
+        contentPane = content
+        Tts.detect { App.ui { home.refresh() } }
+        ModelState.onChange { home.refresh() }
+        ModelState.ensure()
+    }
+
+    /** Pokazuje ekran ćwiczenia; poprzedni jest zamykany (zatrzymuje nagrywanie i lektora). */
+    fun open(s: Screen) {
+        current?.close()
+        current?.let { content.remove(it.component) }
+        current = s
+        content.add(s.component, "screen")
+        cards.show(content, "screen")
+        content.revalidate()
+    }
+
+    fun showHome() {
+        current?.close()
+        current?.let { content.remove(it.component) }
+        current = null
+        home.refresh()
+        cards.show(content, "home")
+    }
+}
+
+/** Ekran ćwiczeń: komponent do pokazania i sprzątanie przy wyjściu. */
+interface Screen {
+    val component: Component
+    fun close() {}
+}
+
+class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
+    private val greeting = JLabel().apply { font = Fonts.bold(30); foreground = Palette.text }
+    private val week = wrapLabel("", 16, Palette.textSecondary)
+    private val status = wrapLabel("", 15, Palette.warn, width = 760)
+
+    init {
+        background = Palette.bg
+        val col = column()
+        col.border = BorderFactory.createEmptyBorder(30, 40, 24, 40)
+        col.add(greeting)
+        col.add(gap(4))
+        col.add(week)
+        col.add(gap(20))
+        val grid = Compact(GridLayout(0, 2, 18, 18)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(Tile("Aa", "Słowa i zdania", "czytanie na głos z oceną wymowy") { win.open(WordsScreen(win)) })
+            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, drżenie, głośność, pa-ta-ka") { win.open(VoiceScreen(win)) })
+            add(Tile("✓", "Test tygodniowy", "raport dla logopedy") { win.open(CheckupScreen(win)) })
+            add(Tile("↗", "Postępy", "wykresy wyników") { win.open(ProgressScreen(win)) })
+        }
+        col.add(grid)
+        col.add(gap(18))
+        col.add(status)
+        col.add(gap(10))
+        col.add(wrapLabel("Wersja ${App.VERSION}  •  dane: ${App.filesDir.absolutePath}", 13, Palette.textSecondary))
+        add(scroll(col), BorderLayout.CENTER)
+        refresh()
+    }
+
+    fun refresh() {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        greeting.text = when (h) { in 5..10 -> "Dzień dobry"; in 11..17 -> "Witaj"; else -> "Dobry wieczór" }
+        val streak = runCatching { SpontaneousHistory.streak(App) }.getOrDefault(0)
+        val lastCheck = runCatching { SpontaneousHistory.load(App).lastOrNull { it.task == CheckupScreen.KEY } }.getOrNull()
+        val days = lastCheck?.let { ((System.currentTimeMillis() - it.time) / 86_400_000L).toInt() }
+        week.setHtml(buildString {
+            append(if (streak > 0) "Ćwiczysz $streak ${if (streak == 1) "dzień" else "dni"} z rzędu. " else "Zacznij dziś serię ćwiczeń. ")
+            append(when {
+                days == null -> "Test tygodniowy: jeszcze nie zrobiony."
+                days >= 7 -> "Czas na test tygodniowy!"
+                else -> "Kolejny test tygodniowy za ${7 - days} ${if (7 - days == 1) "dzień" else "dni"}."
+            })
+        })
+        val notes = ArrayList<String>()
+        if (ModelState.message.isNotEmpty()) notes += ModelState.message
+        if (Tts.checked && !Tts.available) notes += "Lektor: nie znaleziono polskiego głosu. Zainstaluj go w Windows: Ustawienia → Czas i język → " +
+            "Mowa → Zarządzaj głosami → Dodaj głosy → Polski. Bez lektora wszystko inne działa."
+        status.setHtml(notes.joinToString("\n\n"), 760)
+        status.isVisible = notes.isNotEmpty()
+    }
+}
