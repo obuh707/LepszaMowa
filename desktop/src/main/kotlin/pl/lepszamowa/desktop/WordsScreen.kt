@@ -26,7 +26,14 @@ import javax.swing.Timer
 import kotlin.math.roundToInt
 
 /** Czytanie słów i zdań na głos z oceną wymowy (jak na telefonie). */
-class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen {
+/**
+ * [preset] – gotowa lista (np. łamańce językowe) czytana jak zdania; [historyKey] – pod jakim kluczem zapisać wynik.
+ */
+class WordsScreen(
+    private val win: MainWindow,
+    private val preset: Pair<String, List<String>>? = null,
+    private val historyKey: String? = null
+) : JPanel(BorderLayout()), Screen {
     override val component: Component get() = this
 
     private class Item(val text: String) { var firstTry = false; var passed = false; var heard: String? = null; var html: String? = null }
@@ -65,7 +72,7 @@ class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
 
     init {
         background = Palette.bg
-        add(header("Słowa i zdania") { win.showHome() }, BorderLayout.NORTH)
+        add(header(preset?.first ?: "Słowa i zdania") { win.showHome() }, BorderLayout.NORTH)
         add(body, BorderLayout.CENTER)
         ButtonGroup().apply { add(modeWords); add(modeSentences) }
         (if (prefs.getString("mode", "words") == "sentences") modeSentences else modeWords).isSelected = true
@@ -77,7 +84,7 @@ class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         recBtn.addActionListener { if (recorder != null) recorder?.stop() else startRecording() }
         mineBtn.addActionListener { lastRaw?.let { Sound.play(it) } }
         skipBtn.addActionListener { stopAll(); next() }
-        showSettings()
+        if (preset != null) startPreset() else showSettings()
     }
 
     private fun mode() = if (modeSentences.isSelected) ExerciseLists.MODE_SENTENCES else ExerciseLists.MODE_WORDS
@@ -161,6 +168,21 @@ class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         idx = 0
         showExerciseView()
         showItem()
+    }
+
+    /** Gotowa lista (łamańce): 10 losowych pozycji czytanych jak zdania. */
+    private fun startPreset() {
+        val list = preset!!.second
+        sentences = true
+        grammar = list.flatMap { SentenceMatcher.tokens(it) }.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }.distinct()
+        items = list.shuffled().take(10).map { Item(it) }
+        idx = 0
+        showExerciseView()
+        showItem()
+    }
+
+    private fun startRetry(failed: List<String>) {
+        if (preset != null) { items = failed.map { Item(it) }; idx = 0; showExerciseView(); showItem() } else start(failed)
     }
 
     private fun showExerciseView() {
@@ -315,8 +337,8 @@ class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         val first = 100.0 * items.count { it.firstTry } / n
         val passed = 100.0 * items.count { it.passed } / n
         if (items.isNotEmpty()) runCatching {
-            SpontaneousHistory.appendGeneric(App, if (sentences) "SENTENCES" else "WORDS",
-                mapOf("firstTry" to first, "passed" to passed), ExerciseLists.setTitle(setIds[setBox.selectedIndex]))
+            SpontaneousHistory.appendGeneric(App, historyKey ?: if (sentences) "SENTENCES" else "WORDS",
+                mapOf("firstTry" to first, "passed" to passed), preset?.first ?: ExerciseLists.setTitle(setIds[setBox.selectedIndex]))
         }
         body.removeAll()
         val col = column()
@@ -332,8 +354,8 @@ class WordsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         col.add(gap(16))
         val failed = items.filter { !it.passed }.map { it.text }
         val btns = ArrayList<Component>()
-        if (failed.isNotEmpty()) btns += RoundButton("Poćwicz te do powtórki", primary = true).apply { addActionListener { start(failed) } }
-        btns += RoundButton("Nowa sesja").apply { addActionListener { showSettings() } }
+        if (failed.isNotEmpty()) btns += RoundButton("Poćwicz te do powtórki", primary = true).apply { addActionListener { startRetry(failed) } }
+        btns += RoundButton("Nowa sesja").apply { addActionListener { if (preset != null) startPreset() else showSettings() } }
         btns += RoundButton("Menu").apply { addActionListener { win.showHome() } }
         col.add(row(*btns.toTypedArray()))
         body.add(scroll(col), BorderLayout.CENTER)

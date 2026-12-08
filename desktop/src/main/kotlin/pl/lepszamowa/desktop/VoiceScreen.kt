@@ -1,91 +1,147 @@
 package pl.lepszamowa.desktop
 
+import pl.treningwymowy.app.ExerciseLists
+import pl.treningwymowy.app.SentenceMatcher
 import pl.treningwymowy.app.SpontaneousHistory
+import pl.treningwymowy.app.Tone
+import pl.treningwymowy.app.VResult
 import pl.treningwymowy.app.VoiceAnalysis
 import pl.treningwymowy.app.VoiceContent
+import pl.treningwymowy.app.VoiceContent.Exercise
+import pl.treningwymowy.app.VoiceExerciseAnalyzer
 import pl.treningwymowy.app.VoskEngine
+import pl.treningwymowy.app.WordMatcher
+import pl.treningwymowy.app.WordSets
+import java.awt.BasicStroke
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
 import java.awt.Dimension
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.AbstractAction
+import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
+import javax.swing.JSlider
+import javax.swing.KeyStroke
 import javax.swing.SwingConstants
 import javax.swing.Timer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Ćwiczenia i pomiary głosu – analiza wspólna z aplikacją na telefon. */
+/** Ćwiczenia i pomiary głosu – ocena wspólna z telefonem (VoiceExerciseAnalyzer). */
 class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen {
     override val component: Component get() = this
 
-    enum class Ex(val title: String, val instruction: String, val endSilence: Int, val maxMs: Int, val pitch: Boolean, val autoStopSec: Double = 0.0) {
-        VOWEL("Długie „aaaa”", "Weź głęboki oddech i wydłużaj „aaaa” tak długo, jak możesz – równo i mocno, do końca oddechu.", 700, 60_000, true),
-        TREMOR("Drżenie głosu", "Mów „aaaa” spokojnie, w wygodnej wysokości i zwykłej głośności, przez ok. 7 sekund. Bez wysiłku – liczy się równy dźwięk. W pomieszczeniu powinno być cicho.", 1_000, 15_000, true, 7.5),
-        ZONE("Zielona strefa głośności", "Czytaj tekst na głos tak, żeby pasek był w zielonym polu. Strefę ustawisz przyciskami „ciszej / głośniej”.", 5_000, 180_000, false),
-        DDK("Pa-ta-ka", "Powtarzaj „pa-ta-ka” jak najszybciej, ale równo i wyraźnie, przez 8 sekund.", 1_500, 15_000, false, 8.0),
-        GLIDE("Zjeżdżalnia tonu", "Na „aaaa” przejedź głosem od najniższego do najwyższego tonu i z powrotem w dół.", 1_200, 20_000, true),
-        INTONATION("Pytanie czy stwierdzenie", "Przeczytaj zdanie z właściwą melodią: pytanie – ton w górę na końcu, stwierdzenie – w dół.", 1_000, 8_000, true),
-        FATIGUE("Test zmęczenia głosu", "Policz na głos od 1 do 50, zwykłym głosem i tempem. Na końcu naciśnij Stop. Sprawdzimy, czy pod koniec głos słabnie.", 4_000, 120_000, false)
-    }
+    /** Na komputerze bez: scenek (na razie tylko telefon) i mówienia w ruchu (czujnik ruchu w telefonie). */
+    private val available = Exercise.values().filter { it != Exercise.SCENE && it != Exercise.WALK }
 
     private val prefs = App.getSharedPreferences("voice", 0)
     private val body = JPanel(BorderLayout()).apply { background = Palette.bg }
-    private var ex = Ex.VOWEL
+    private var ex = Exercise.VOWEL
+    private var inExercise = false
     private var recorder: Recorder? = null
     private var token = 0
+    private var recording = false
     private var speechStart = 0L
     private var lastRaw: ShortArray? = null
+
     private var zone = prefs.getFloat("zone", -26f).toDouble()
     private var reading = VoiceContent.READING_TEXTS.first()
     private var intonation = VoiceContent.intonationItems().first()
+    private var ddkVariant = prefs.getString("ddk", "pa-ta-ka") ?: "pa-ta-ka"
+    private var logoPattern = VoiceContent.LogoPattern.CV
+    private var logo = "pa  po  pe  pu  pi  py" to 6
+    private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
+    private var emoList = VoiceContent.EMOTIONS.take(3)
+    private val emoTakes = ArrayList<ShortArray>()
+    private var noiseType = prefs.getString("noiseType", "cafe") ?: "cafe"
+    private var noiseLevel = prefs.getFloat("noiseLevel", VoiceContent.NOISE_DEFAULT.toFloat()).toDouble()
+        .takeIf { lv -> VoiceContent.NOISE_LEVELS.any { abs(it.second - lv) < 0.005 } } ?: VoiceContent.NOISE_DEFAULT
+    private val liveDb = ArrayList<Double>()
+    private var noiseFloor: Double? = null
+    private var melodicPhrase = VoiceContent.MELODIC_PHRASES.first()
+    private var melodic = VoiceContent.melodicPattern(melodicPhrase)
+    private var pacingSentence = ""
+    private val pacingTaps = ArrayList<Long>()
+    private var rhythmSentence = ""
+    private var rhythmSyl: List<Pair<String, Boolean>> = emptyList()
+    private var rhythmRate = prefs.getFloat("rhythm", 2.5f).toDouble()
+    private var rhythmFree = false
+    private var lastCuedRate: Double? = null
 
-    private val prompt = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.bold(34); foreground = Palette.text }
-    private val bigNumber = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.bold(30); foreground = Palette.accent }
-    private val status = JLabel(" ").apply { font = Fonts.plain(17); foreground = Palette.textSecondary }
+    private val prompt = JLabel(" ").apply { font = Fonts.bold(32); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
+    private val bigNumber = JLabel(" ").apply { font = Fonts.bold(30); foreground = Palette.accent; alignmentX = Component.LEFT_ALIGNMENT }
+    private val status = wrapLabel(" ", 17, Palette.textSecondary)
     private val meter = LiveMeter()
     private val mainBtn = RoundButton("●  Start", primary = true, size = 19)
+    private val sampleBtn = RoundButton("▶  Wzór")
     private val playBtn = RoundButton("▶  Odsłuchaj nagranie")
     private val results = Compact(java.awt.FlowLayout()).apply { layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS); isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
     private val options = row()
+    private val board = PacingBoard()
+    private val clickSound = JCheckBox("dźwięk (najlepiej w słuchawkach)").apply { font = Fonts.plain(15); isOpaque = false; isSelected = prefs.getBoolean("rhythmSound", false) }
 
     init {
         background = Palette.bg
-        add(header("Ćwiczenia głosu") { if (body.componentCount > 0 && inExercise) showMenu() else win.showHome() }, BorderLayout.NORTH)
+        add(header("Ćwiczenia głosu") { if (inExercise) showMenu() else win.showHome() }, BorderLayout.NORTH)
         add(body, BorderLayout.CENTER)
-        mainBtn.addActionListener { if (recorder != null) recorder?.stop() else start() }
+        mainBtn.addActionListener { onMain() }
+        sampleBtn.addActionListener { playSample() }
         playBtn.addActionListener { lastRaw?.let { Sound.play(it) } }
+        clickSound.addActionListener { prefs.edit().putBoolean("rhythmSound", clickSound.isSelected).apply() }
+        board.onTap = { k -> pacingTaps.add(System.currentTimeMillis()); if (k >= board.count) later(900) { recorder?.stop() } }
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "tap")
+        actionMap.put("tap", object : AbstractAction() { override fun actionPerformed(e: java.awt.event.ActionEvent?) { if (ex == Exercise.PACING) board.tap() } })
         showMenu()
     }
 
-    private var inExercise = false
+    // ------------------------------------------------------------ menu
 
     private fun showMenu() {
         stopAll()
         inExercise = false
         body.removeAll()
         val col = column()
-        col.add(wrapLabel("Wybierz ćwiczenie", 20, Palette.text, bold = true))
-        col.add(gap(10))
-        for (e in Ex.values()) {
-            col.add(RoundButton(e.title, size = 18).apply {
-                alignmentX = Component.LEFT_ALIGNMENT
-                maximumSize = Dimension(560, 56)
-                preferredSize = Dimension(560, 56)
-                horizontalAlignment = SwingConstants.LEFT
+        var section = ""
+        for (e in available) {
+            if (e.section != section) {
+                section = e.section
+                col.add(gap(if (col.componentCount == 0) 0 else 12))
+                col.add(wrapLabel(VoiceContent.SECTIONS[section] ?: "", 19, Palette.accent, bold = true))
+                col.add(gap(6))
+            }
+            col.add(RoundButton(plain(e.title), size = 17).apply {
+                alignmentX = Component.LEFT_ALIGNMENT; horizontalAlignment = SwingConstants.LEFT
+                maximumSize = Dimension(520, 50); preferredSize = Dimension(520, 50)
                 addActionListener { open(e) }
             })
-            col.add(gap(8))
+            col.add(gap(6))
         }
         col.add(gap(8))
         col.add(wrapLabel("Pomiary z mikrofonu komputera są orientacyjne. Najlepiej używać zawsze tego samego mikrofonu " +
-            "(np. słuchawek z mikrofonem) i ćwiczyć w cichym pomieszczeniu – wtedy wyniki można porównywać.", 14, Palette.textSecondary, width = 700))
+            "(np. słuchawek z mikrofonem) i ćwiczyć w cichym pomieszczeniu – wtedy wyniki można porównywać. " +
+            "Scenki i mówienie w ruchu są w aplikacji na telefonie.", 14, Palette.textSecondary, width = 720))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
     }
 
-    private fun open(e: Ex) {
+    private val needsModel = setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.LONG_READ, Exercise.BREATH_WORDS,
+        Exercise.PACING, Exercise.FATIGUE, Exercise.TWISTERS)
+
+    private fun open(e: Exercise) {
+        if (e in needsModel && !ModelState.ready) {
+            javax.swing.JOptionPane.showMessageDialog(this, ModelState.message.ifEmpty { "Rozpoznawanie mowy jeszcze się przygotowuje – chwilę." }); return
+        }
+        if (e == Exercise.TWISTERS) {
+            win.open(WordsScreen(win, preset = "Łamańce językowe" to VoiceContent.TONGUE_TWISTERS, historyKey = "TWISTERS")); return
+        }
         ex = e
         inExercise = true
         newContent()
@@ -94,67 +150,131 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
 
     private fun newContent() {
         when (ex) {
-            Ex.ZONE -> reading = VoiceContent.READING_TEXTS.filter { it != reading }.random()
-            Ex.INTONATION -> intonation = VoiceContent.intonationItems().filter { it.text != intonation.text }.random()
+            Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> reading = VoiceContent.READING_TEXTS.filter { it != reading }.random()
+            Exercise.INTONATION -> intonation = VoiceContent.intonationItems().filter { it.text != intonation.text }.random()
+            Exercise.LOGOTOMY -> logo = VoiceContent.logotomy(logoPattern)
+            Exercise.EMOTION -> {
+                emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
+                emoList = VoiceContent.EMOTIONS.shuffled().take(3); emoTakes.clear()
+            }
+            Exercise.MELODIC -> {
+                melodicPhrase = VoiceContent.MELODIC_PHRASES.filter { it != melodicPhrase }.random()
+                melodic = VoiceContent.melodicPattern(melodicPhrase)
+            }
+            Exercise.PACING -> pacingSentence = (WordSets.SETS.flatMap { it.sentences } + ExerciseLists.DEFAULT_SENTENCES)
+                .filter { it != pacingSentence && SentenceMatcher.tokens(it).size in 4..9 }.random()
+            Exercise.RHYTHM -> {
+                rhythmSentence = (ExerciseLists.load(App, ExerciseLists.MODE_SENTENCES) + WordSets.SETS.flatMap { it.sentences })
+                    .filter { it != rhythmSentence && SentenceMatcher.tokens(it).size <= 8 }.random()
+                rhythmSyl = SentenceMatcher.tokens(rhythmSentence).flatMap { w ->
+                    val s = VoiceAnalysis.syllabify(w); s.mapIndexed { i, syl -> syl to (i == s.size - 1) }
+                }
+                rhythmFree = false; lastCuedRate = null
+            }
             else -> {}
         }
     }
 
     private fun showExercise() {
         stopAll()
+        if (ex == Exercise.EMOTION) emoTakes.clear()
         body.removeAll()
         val col = column()
-        col.add(wrapLabel(ex.title, 24, Palette.accent, bold = true))
+        col.add(wrapLabel(plain(ex.title), 24, Palette.accent, bold = true))
         col.add(gap(4))
-        col.add(wrapLabel(ex.instruction, 16, Palette.text, width = 760))
+        col.add(wrapLabel(ex.instruction.replace("Telefon wibracją podaje rytm", "Podświetlenie podaje rytm")
+            .replace("Telefon ok. 20 cm", "Mikrofon ok. 20 cm").replace("Trzymaj telefon", "Trzymaj mikrofon")
+            .replace("Telefon włączy", "Komputer włączy").replace("dotknij kolejnego pola", "kliknij kolejne pole (albo naciśnij spację)")
+            .replace("Jedno słowo – jedno dotknięcie", "Jedno słowo – jedno kliknięcie"), 16, width = 760))
         col.add(gap(6))
         buildOptions()
         col.add(options)
-        col.add(gap(12))
-        prompt.font = Fonts.bold(34)
-        prompt.text = when (ex) {
-            Ex.VOWEL, Ex.TREMOR -> "aaaaaa…"
-            Ex.DDK -> "pa-ta-ka"
-            Ex.GLIDE -> "aaa  ↗  ↘"
-            Ex.FATIGUE -> "1, 2, 3 … 50"
-            Ex.INTONATION -> "<html><div style='text-align:center'><span style='font-size:16pt;color:${Palette.hex(Palette.accent)}'>" +
-                (if (intonation.question) "PYTANIE ↗" else "STWIERDZENIE ↘") + "</span><br>${escape(intonation.text)}</div></html>"
-            Ex.ZONE -> { prompt.font = Fonts.plain(20); "<html><div style='width:740px'>${escape(reading.second)}</div></html>" }
-        }
-        prompt.alignmentX = Component.LEFT_ALIGNMENT
+        col.add(gap(10))
+        updatePrompt(-1)
         col.add(prompt)
-        col.add(gap(8))
-        bigNumber.alignmentX = Component.LEFT_ALIGNMENT
+        if (ex == Exercise.PACING) {
+            board.count = SentenceMatcher.tokens(pacingSentence).size
+            board.enabledTaps = false
+            board.preferredSize = Dimension(760, if (board.count > 6) 150 else 90)
+            board.maximumSize = Dimension(Int.MAX_VALUE, board.preferredSize.height)
+            col.add(gap(8)); col.add(board)
+        }
+        col.add(gap(6))
         col.add(bigNumber)
         meter.reset()
-        meter.showPitch = ex.pitch
-        meter.zoneDb = if (ex == Ex.ZONE) zone else null
-        meter.preferredSize = Dimension(700, if (ex.pitch) 150 else 50)
-        meter.maximumSize = Dimension(Int.MAX_VALUE, if (ex.pitch) 150 else 50)
-        meter.alignmentX = Component.LEFT_ALIGNMENT
+        meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION, Exercise.TREMOR, Exercise.MELODIC)
+        meter.zoneDb = if (ex == Exercise.ZONE || ex == Exercise.NOISE) zone else null
+        val mh = if (meter.showPitch) 140 else 46
+        meter.preferredSize = Dimension(700, mh); meter.maximumSize = Dimension(Int.MAX_VALUE, mh); meter.alignmentX = Component.LEFT_ALIGNMENT
         col.add(meter)
-        col.add(gap(8))
-        status.alignmentX = Component.LEFT_ALIGNMENT
+        col.add(gap(6))
         col.add(status)
         col.add(gap(10))
         playBtn.isEnabled = false
-        mainBtn.text = "●  Start"
-        col.add(row(mainBtn, playBtn, RoundButton("Inne").apply { addActionListener { newContent(); showExercise() } },
-            RoundButton("‹  Lista ćwiczeń").apply { addActionListener { showMenu() } }))
+        mainBtn.isEnabled = true
+        mainBtn.text = startLabel()
+        val btns = arrayListOf<Component>(mainBtn)
+        if (ex in setOf(Exercise.INTONATION, Exercise.RHYTHM, Exercise.LOGOTOMY, Exercise.EMOTION, Exercise.MELODIC, Exercise.PACING)) btns += sampleBtn
+        btns += playBtn
+        btns += RoundButton("Inne").apply { addActionListener { if (!recording) { newContent(); showExercise() } } }
+        btns += RoundButton("‹  Lista ćwiczeń").apply { addActionListener { showMenu() } }
+        col.add(row(*btns.toTypedArray()))
         col.add(gap(14))
         results.removeAll()
         col.add(results)
-        setStatus(bestText() ?: "Naciśnij Start, gdy będziesz gotowy.")
+        setStatus(bestText() ?: when (ex) {
+            Exercise.RHYTHM -> "Najpierw 3 uderzenia na wejście, potem po jednej sylabie na uderzenie (podświetlenie)."
+            Exercise.MELODIC -> "Posłuchaj wzoru. Po starcie: 3 sygnały na wejście, potem jedna sylaba na podświetlenie."
+            Exercise.PACING -> "Naciśnij Start, potem czytaj – przy każdym słowie kliknij kolejne pole (albo naciśnij spację)."
+            Exercise.NOISE -> "Zacznij od cichego szumu i podnoś poziom, gdy będzie łatwo."
+            else -> "Naciśnij Start, gdy będziesz gotowy."
+        })
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
     }
 
+    private fun startLabel() = when {
+        ex == Exercise.EMOTION -> "●  Nagraj: ${emoList[emoTakes.size.coerceAtMost(2)].first}"
+        ex == Exercise.RHYTHM && rhythmFree -> "●  Start bez rytmu"
+        else -> "●  Start"
+    }
+
+    private fun chip(label: String, selected: Boolean, onClick: () -> Unit) =
+        RoundButton(label, primary = selected, size = 14).apply { addActionListener { onClick() } }
+
     private fun buildOptions() {
         options.removeAll()
-        if (ex == Ex.ZONE) {
-            options.add(RoundButton("− ciszej", size = 15).apply { addActionListener { setZone(zone - 2) } })
-            options.add(JLabel("Strefa: ${zone.roundToInt()} dB").apply { font = Fonts.bold(16); foreground = Palette.accentDark })
-            options.add(RoundButton("+ głośniej", size = 15).apply { addActionListener { setZone(zone + 2) } })
+        when (ex) {
+            Exercise.ZONE -> {
+                options.add(chip("− ciszej", false) { setZone(zone - 2) })
+                options.add(JLabel("Strefa: ${zone.roundToInt()} dB").apply { font = Fonts.bold(16); foreground = Palette.accentDark })
+                options.add(chip("+ głośniej", false) { setZone(zone + 2) })
+            }
+            Exercise.DDK -> VoiceContent.DDK_VARIANTS.forEach { v -> options.add(chip(v, v == ddkVariant) {
+                ddkVariant = v; prefs.edit().putString("ddk", v).apply(); showExercise() }) }
+            Exercise.LOGOTOMY -> VoiceContent.LogoPattern.values().forEach { p -> options.add(chip(p.label, p == logoPattern) {
+                logoPattern = p; newContent(); showExercise() }) }
+            Exercise.NOISE -> {
+                VoiceContent.NOISES.forEach { n -> options.add(chip(plain(n.label), n.key == noiseType) {
+                    noiseType = n.key; prefs.edit().putString("noiseType", n.key).apply(); buildOptions() }) }
+                VoiceContent.NOISE_LEVELS.forEach { (label, lv) -> options.add(chip(label, abs(lv - noiseLevel) < 0.005) {
+                    noiseLevel = lv; prefs.edit().putFloat("noiseLevel", lv.toFloat()).apply(); buildOptions() }) }
+                options.add(chip("▶ posłuchaj szumu", false) {
+                    if (!recording) { Synth.playNoise(noiseType, noiseLevel); later(3000) { if (!recording) Synth.stop() } }
+                })
+            }
+            Exercise.RHYTHM -> {
+                val label = JLabel("Tempo: %.1f syl/s".format(rhythmRate)).apply { font = Fonts.plain(16) }
+                val slider = JSlider(15, 40, (rhythmRate * 10).roundToInt().coerceIn(15, 40)).apply {
+                    isOpaque = false; preferredSize = Dimension(260, 40)
+                    addChangeListener {
+                        rhythmRate = value / 10.0; label.text = "Tempo: %.1f syl/s".format(rhythmRate)
+                        if (!valueIsAdjusting) prefs.edit().putFloat("rhythm", rhythmRate.toFloat()).apply()
+                    }
+                }
+                options.add(label); options.add(slider); options.add(clickSound)
+            }
+            else -> {}
         }
         options.revalidate(); options.repaint()
     }
@@ -166,245 +286,458 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         buildOptions()
     }
 
+    private fun html(t: String, w: Int = 760) = "<html><div style='width:${w}px'>${escape(t).replace("\n", "<br>")}</div></html>"
+
+    private fun updatePrompt(current: Int) {
+        prompt.font = Fonts.bold(32)
+        prompt.text = when (ex) {
+            Exercise.VOWEL -> "aaaaaa…"
+            Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
+            Exercise.COUNT -> "1, 2, 3, 4, 5…"
+            Exercise.GLIDE -> "aaa  ↗  ↘"
+            Exercise.FATIGUE -> "1, 2, 3 … 50"
+            Exercise.EXHALE -> "fffffffff…"
+            Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
+            Exercise.DDK -> ddkVariant
+            Exercise.LOGOTOMY -> logo.first
+            Exercise.INTONATION -> "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>" +
+                (if (intonation.question) "PYTANIE ↗" else "STWIERDZENIE ↘") + "</span><br>${escape(intonation.text)}</html>"
+            Exercise.EMOTION -> {
+                val k = emoTakes.size.coerceAtMost(2)
+                "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>Wersja ${k + 1} z 3: " +
+                    "${escape(emoList[k].first.uppercase())}</span><br>„${escape(emoSentence)}”</html>"
+            }
+            Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> { prompt.font = Fonts.plain(20); html(reading.second) }
+            Exercise.BREATH_WORDS -> { prompt.font = Fonts.plain(19); "<html><div style='width:760px'>${segsHtml(VoiceExerciseAnalyzer.breathWordsSegs(-1))}</div></html>" }
+            Exercise.MELODIC -> "<html>" + melodic.mapIndexed { i, (syl, high) ->
+                val c = when { i == current -> Palette.accent; i < current -> Palette.textSecondary; else -> Palette.text }
+                val t = (if (high) "↑" else "") + escape(syl)
+                "<span style='color:${Palette.hex(c)}'>${if (high) "<b><sup>$t</sup></b>" else t}</span>"
+            }.joinToString("&nbsp;&nbsp;") + "</html>"
+            Exercise.PACING -> { prompt.font = Fonts.bold(26); html(pacingSentence) }
+            Exercise.RHYTHM -> "<html><div style='width:760px'>" + rhythmSyl.mapIndexed { i, (syl, end) ->
+                val c = when { i == current -> Palette.accent; i < current -> Palette.textSecondary; else -> Palette.text }
+                val t = if (i == current) "<u>${escape(syl)}</u>" else escape(syl)
+                "<span style='color:${Palette.hex(c)}'>$t</span>" + if (i < rhythmSyl.size - 1) (if (end) "&nbsp;&nbsp; " else "·") else ""
+            }.joinToString("") + "</div></html>"
+            else -> ""
+        }
+    }
+
     private fun setStatus(t: String, c: Color = Palette.textSecondary) { status.foreground = c; status.setHtml(t, 760) }
 
     private fun bestText(): String? {
         val (key, label, unit) = when (ex) {
-            Ex.VOWEL -> Triple("duration", "Rekord", "s")
-            Ex.GLIDE -> Triple("range", "Rekord", "półtonów")
-            Ex.DDK -> Triple("rate", "Rekord", "sylaby/s")
+            Exercise.VOWEL -> Triple("duration", "Rekord", "s")
+            Exercise.COUNT -> Triple("count", "Rekord: doliczono do", "")
+            Exercise.GLIDE -> Triple("range", "Rekord", "półtonów")
+            Exercise.DDK -> Triple("rate", "Rekord", "sylaby/s")
+            Exercise.BREATH_WORDS -> Triple("count", "Rekord: słów na jednym oddechu", "")
+            Exercise.EXHALE -> Triple("duration", "Rekord wydechu", "s")
+            Exercise.PUFFS -> Triple("puffs", "Rekord: wydechów", "")
             else -> return null
         }
         val v = SpontaneousHistory.load(App).filter { it.task == ex.name }.mapNotNull { it.value(key) }
-        return if (v.isEmpty()) null else "$label: ${"%.1f".format(v.max())} $unit"
+        return if (v.isEmpty()) null else "$label: ${"%.1f".format(v.max()).removeSuffix(",0").removeSuffix(".0")} $unit"
     }
+
+    private fun playSample() {
+        if (recording) return
+        when (ex) {
+            Exercise.INTONATION -> Tts.speak(intonation.text, -2)
+            Exercise.RHYTHM -> Tts.speak(rhythmSentence, -4)
+            Exercise.LOGOTOMY -> Tts.speak(logo.first.replace("  ", ", "), -4)
+            Exercise.EMOTION -> Tts.speak(emoSentence)
+            Exercise.PACING -> Tts.speak(pacingSentence, -4)
+            Exercise.MELODIC -> {
+                val base = melodicBaseHz(); val high = base * Math.pow(2.0, 4 / 12.0)
+                Synth.playTones(melodic.map { (if (it.second) high else base) to 480 })
+            }
+            else -> {}
+        }
+    }
+
+    private fun melodicBaseHz(): Double =
+        SpontaneousHistory.load(App).lastOrNull { it.task == "TREMOR" }?.value("pitch")?.coerceIn(85.0, 300.0) ?: 150.0
 
     // ------------------------------------------------------------ nagrywanie
 
-    private fun start() {
+    private fun onMain() {
+        if (recording) { recorder?.stop(); return }
+        when (ex) {
+            Exercise.MELODIC -> startMelodic()
+            Exercise.PACING -> startPacing()
+            Exercise.RHYTHM -> if (rhythmFree) startRhythmFree() else startRhythm()
+            else -> startSimple()
+        }
+    }
+
+    private fun record(endSilence: Int, maxMs: Int, noSpeech: Int, pitch: Boolean,
+                       onFrameDb: ((Double) -> Unit)? = null, onDone: (Recording) -> Unit): Boolean {
         Tts.stop(); Sound.stop()
-        results.removeAll(); results.revalidate()
         val my = ++token
         meter.reset()
         speechStart = 0
-        val rec = Recorder(ex.endSilence, ex.maxMs, 10_000, ex.pitch,
-            onFrame = { db, hz -> App.ui { if (my == token) { meter.setLevel(db); if (hz >= 0) meter.addPitch(hz) } } },
+        val rec = Recorder(endSilence, maxMs, noSpeech, pitch,
+            onFrame = { db, hz -> App.ui { if (my == token) { meter.setLevel(db); if (hz >= 0) meter.addPitch(hz); onFrameDb?.invoke(db) } } },
             onSpeechStart = { App.ui { if (my == token) speechStart = System.currentTimeMillis() } },
-            onDone = { r -> App.ui { if (my == token) onRecorded(r) } })
+            onDone = { r -> App.ui { if (my == token) { recorder = null; recording = false; mainBtn.text = startLabel(); bigNumber.text = " "; onDone(r) } } })
         recorder = rec
-        if (!rec.start()) return
+        if (!rec.start()) return false
+        recording = true
         mainBtn.text = "■  Stop"
+        return true
+    }
+
+    private fun startSimple() {
+        val (endSilence, maxMs, pitch) = when (ex) {
+            Exercise.VOWEL -> Triple(700, 60_000, true)
+            Exercise.COUNT -> Triple(1_500, 60_000, false)
+            Exercise.ZONE -> Triple(5_000, 180_000, false)
+            Exercise.GLIDE -> Triple(1_200, 20_000, true)
+            Exercise.INTONATION -> Triple(1_000, 8_000, true)
+            Exercise.DDK -> Triple(1_500, 15_000, false)
+            Exercise.LONG_READ -> Triple(5_000, 240_000, false)
+            Exercise.BREATH_WORDS -> Triple(1_200, 120_000, false)
+            Exercise.EXHALE -> Triple(1_500, 90_000, false)
+            Exercise.PUFFS -> Triple(2_500, 20_000, false)
+            Exercise.LOGOTOMY -> Triple(1_500, 20_000, false)
+            Exercise.EMOTION -> Triple(1_200, 12_000, true)
+            Exercise.TREMOR -> Triple(1_000, 15_000, true)
+            Exercise.FATIGUE -> Triple(4_000, 120_000, false)
+            Exercise.NOISE -> Triple(600_000, 180_000, false)
+            else -> Triple(1_500, 30_000, false)
+        }
+        liveDb.clear(); noiseFloor = null
+        if (ex == Exercise.NOISE) Synth.playNoise(noiseType, noiseLevel)
+        val hook: ((Double) -> Unit)? = if (ex == Exercise.NOISE) { db -> onNoiseFrame(db) } else null
+        if (!record(endSilence, maxMs, if (ex == Exercise.NOISE) 30_000 else 10_000, pitch, hook) { onRecorded(it) }) { Synth.stop(); return }
         setStatus(when (ex) {
-            Ex.FATIGUE -> "Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu."
-            Ex.ZONE -> "Czytaj – trzymaj pasek w zielonym polu. Stop na końcu."
-            else -> "Nagrywam…"
+            Exercise.VOWEL -> "Weź oddech i mów „aaaa”…"
+            Exercise.COUNT -> "Weź oddech i licz…"
+            Exercise.DDK -> "Powtarzaj „$ddkVariant” przez 8 sekund…"
+            Exercise.ZONE -> "Czytaj – trzymaj pasek w zielonym polu. Stop na końcu."
+            Exercise.LONG_READ -> "Czytaj cały tekst – naciśnij Stop na końcu."
+            Exercise.BREATH_WORDS -> "Weź wdech i czytaj na jednym oddechu…"
+            Exercise.EXHALE -> "Wdech nosem i długie, równe „ffff”…"
+            Exercise.PUFFS -> "Krótkie wydechy przez 10 sekund…"
+            Exercise.LOGOTOMY -> "Czytaj sylaby – każdą osobno, równo…"
+            Exercise.EMOTION -> "Powiedz zdanie ${emoList[emoTakes.size].first}…"
+            Exercise.TREMOR -> "Spokojne, równe „aaaa”…"
+            Exercise.FATIGUE -> "Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu."
+            Exercise.NOISE -> "Cisza – mierzę szum tła (2 s)…"
+            else -> "Mów…"
         }, Palette.accent)
+        val my = token
         val startAt = System.currentTimeMillis()
         Timer(100) { t ->
-            if (my != token || recorder == null) { (t.source as Timer).stop(); return@Timer }
+            if (my != token || !recording) { (t.source as Timer).stop(); return@Timer }
             val since = if (speechStart > 0) (System.currentTimeMillis() - speechStart) / 1000.0 else 0.0
+            val limit = when (ex) { Exercise.PUFFS -> 10.0; Exercise.DDK -> 8.0; Exercise.TREMOR -> 7.5; else -> 0.0 }
             bigNumber.text = when {
-                ex.autoStopSec > 0 -> if (speechStart > 0) "${(ex.autoStopSec - since).coerceAtLeast(0.0).roundToInt()} s" else " "
-                ex == Ex.VOWEL -> if (speechStart > 0) "%.1f s".format(since) else " "
-                else -> ((System.currentTimeMillis() - startAt) / 1000).toInt().let { "%d:%02d".format(it / 60, it % 60) }
+                limit > 0 -> if (speechStart > 0) "${(limit - since).coerceAtLeast(0.0).roundToInt()} s" else " "
+                ex == Exercise.VOWEL || ex == Exercise.EXHALE -> if (speechStart > 0) "%.1f s".format(since) else " "
+                ex in setOf(Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE, Exercise.FATIGUE) ->
+                    ((System.currentTimeMillis() - startAt) / 1000).toInt().let { "%d:%02d".format(it / 60, it % 60) }
+                else -> " "
             }
-            if (ex.autoStopSec > 0 && speechStart > 0 && since >= ex.autoStopSec) recorder?.stop()
+            if (limit > 0 && speechStart > 0 && since >= limit) recorder?.stop()
         }.start()
     }
 
+    private fun onNoiseFrame(db: Double) {
+        if (!recording) return
+        liveDb.add(db)
+        if (liveDb.size == 100) {
+            noiseFloor = liveDb.subList(10, 100).sorted()[45]
+            setStatus("Teraz czytaj – przebij się przez gwar. Stop na końcu.", Palette.accent)
+        }
+    }
+
     private fun onRecorded(r: Recording) {
-        recorder = null
-        mainBtn.text = "●  Start"
-        bigNumber.text = " "
+        Synth.stop()
         if (r.error != null) { setStatus("Błąd mikrofonu: ${r.error.message}", Palette.bad); return }
         if (!r.speechDetected) { setStatus("Nie usłyszałem głosu. Mów głośniej albo bliżej mikrofonu i spróbuj jeszcze raz.", Palette.warn); return }
         lastRaw = r.raw
         playBtn.isEnabled = true
+        if (ex == Exercise.EMOTION) {
+            emoTakes.add(r.raw)
+            if (emoTakes.size < emoList.size) {
+                updatePrompt(-1)
+                mainBtn.text = startLabel()
+                setStatus("Dobrze. Teraz to samo zdanie ${emoList[emoTakes.size].first}.", Palette.text)
+                return
+            }
+        }
+        analyzeShared(r)
+    }
+
+    private fun analyzeShared(r: Recording) {
+        mainBtn.isEnabled = false
         setStatus("Analizuję…")
-        val e = ex
+        val ctx = VoiceExerciseAnalyzer.Ctx(ex, reading, intonation, ddkVariant, zone)
+        ctx.logo = logo
+        ctx.emotions = emoList.map { it.second }
+        ctx.emoTakes = ArrayList(emoTakes)
+        ctx.emoSentence = emoSentence
+        ctx.noiseDb = noiseFloor
+        ctx.liveDb = ArrayList(liveDb)
+        ctx.melodic = melodic
+        ctx.pacingSentence = pacingSentence
+        ctx.pacingTaps = ArrayList(pacingTaps)
+        ctx.noiseType = noiseType
+        ctx.noiseLevel = noiseLevel
         val my = token
-        val ctxZone = zone
-        val inton = intonation
+        val e = ex
         App.worker.execute {
-            val out = runCatching { analyze(e, r, ctxZone, inton) }.getOrNull()
+            val out = runCatching { VoiceExerciseAnalyzer.analyze(App, ctx, r.pcmForVosk, r.raw) }.getOrNull()
+            if (out != null && out.values.isNotEmpty()) runCatching { SpontaneousHistory.appendGeneric(App, e.name, out.values, out.detail) }
             App.ui {
                 if (my != token) return@ui
-                if (out == null) { setStatus("Nie udało się przeanalizować – spróbuj jeszcze raz (dłużej / wyraźniej).", Palette.warn); return@ui }
-                if (out.values.isNotEmpty()) runCatching { SpontaneousHistory.appendGeneric(App, e.name, out.values, out.detail) }
-                showResult(out)
+                mainBtn.isEnabled = true
+                if (e == Exercise.EMOTION) { emoTakes.clear(); mainBtn.text = startLabel(); updatePrompt(-1) }
+                if (out == null) setStatus("Nie udało się przeanalizować – spróbuj jeszcze raz (dłużej / wyraźniej).", Palette.warn)
+                else showResult(out)
             }
         }
     }
 
-    private class Out {
-        var headline = ""
-        var color: Color = Palette.good
-        val cards = ArrayList<JComponent>()
-        var chart: List<Double>? = null
-        var chartTitle = "Głośność w kolejnych odcinkach nagrania"
-        var chartUnit = "dB"
-        var values: Map<String, Double?> = emptyMap()
-        var detail = ""
-        fun card(l: String, v: String, c: String, col: Color) { cards += resultCard(l, v, c, col) }
-    }
-
-    private fun analyze(e: Ex, r: Recording, zone: Double, inton: VoiceContent.IntonationItem): Out? {
-        val raw = r.raw
-        val o = Out()
-        when (e) {
-            Ex.VOWEL -> {
-                val v = VoiceAnalysis.sustainedVowel(raw) ?: return null
-                val t = runCatching { VoiceAnalysis.tremor(raw) }.getOrNull()
-                o.headline = "Czas: %.1f s".format(v.durationSec)
-                o.color = if (v.durationSec >= 15) Palette.good else if (v.durationSec >= 8) Palette.warn else Palette.bad
-                o.card("Głośność", "${v.meanDb.roundToInt()} dB", if (v.meanDb < -38) "Cicho – spróbuj mocniej, z brzucha." else "Dobra moc głosu.",
-                    if (v.meanDb < -38) Palette.warn else Palette.good)
-                o.card("Równość głośności", "± %.1f dB".format(v.loudnessSdDb),
-                    if (v.loudnessSdDb > 4) "Głośność się wahała – prowadź głos równo." else "Równy, stabilny głos.",
-                    if (v.loudnessSdDb > 4) Palette.warn else Palette.good)
-                o.card("Słabnięcie", "%.1f dB".format(v.dropDb),
-                    if (v.dropDb > 6) "Pod koniec głos słabnie – utrzymuj moc do końca oddechu." else "Głos utrzymany do końca.",
-                    if (v.dropDb > 6) Palette.warn else Palette.good)
-                t?.let { o.card("Drżenie głosu", tremorLabel(it.level), "Ton: ±%.1f%%, głośność: ±%.0f%%.".format(it.f0ModPct, it.ampModPct),
-                    if (it.level == 0) Palette.good else Palette.warn) }
-                o.values = mapOf("duration" to v.durationSec, "loudness" to v.meanDb, "loudnessSd" to v.loudnessSdDb, "drop" to v.dropDb,
-                    "pitchSd" to v.pitchSdSt, "tremorF0" to t?.f0ModPct, "tremorAmp" to t?.ampModPct)
-                o.detail = "%.1f s".format(v.durationSec)
-            }
-            Ex.TREMOR -> {
-                val t = VoiceAnalysis.tremor(raw) ?: return null
-                o.headline = tremorLabel(t.level)
-                o.color = when (t.level) { 0 -> Palette.good; 1 -> Palette.warn; else -> Palette.bad }
-                o.card("Drżenie tonu", "±%.2f%%".format(t.f0ModPct) + (t.f0FreqHz?.let { " (%.1f Hz)".format(it) } ?: ""),
-                    if (t.f0ModPct >= 0.7 && t.f0Prominence >= 2.5) "Wysokość głosu faluje w regularnym rytmie." else "Wysokość stabilna.",
-                    if (t.f0ModPct >= 0.7 && t.f0Prominence >= 2.5) Palette.warn else Palette.good)
-                o.card("Drżenie głośności", "±%.1f%%".format(t.ampModPct) + (t.ampFreqHz?.let { " (%.1f Hz)".format(it) } ?: ""),
-                    if (t.ampModPct >= 6 && t.ampProminence >= 2.5) "Głośność faluje w regularnym rytmie." else "Głośność stabilna.",
-                    if (t.ampModPct >= 6 && t.ampProminence >= 2.5) Palette.warn else Palette.good)
-                t.jitterPct?.let { o.card("Jitter (nieregularność drgań)", "%.2f%%".format(it),
-                    if (it > 1.5) "Drgania fałdów głosowych są nieregularne – głos może brzmieć szorstko." else "Drgania regularne.",
-                    if (it > 1.5) Palette.warn else Palette.good) }
-                t.shimmerPct?.let { o.card("Shimmer (zmienność siły drgań)", "%.1f%%".format(it),
-                    if (it > 6) "Siła kolejnych drgań mocno się zmienia." else "Siła drgań równa.",
-                    if (it > 6) Palette.warn else Palette.good) }
-                o.card("Pomiar", "%.1f s stabilnego „aaa”, ton %d Hz".format(t.durationSec, t.meanHz.roundToInt()),
-                    "Wynik orientacyjny – nie jest diagnozą. Mierz zawsze w tych samych warunkach i porównuj wykresy w „Postępach”.", Palette.textSecondary)
-                o.chart = t.contour
-                o.chartTitle = "Wysokość głosu w czasie (falowanie = drżenie)"
-                o.chartUnit = "Hz"
-                o.values = mapOf("tremorF0" to t.f0ModPct, "tremorAmp" to t.ampModPct, "tremorHz" to t.freqHz,
-                    "jitter" to t.jitterPct, "shimmer" to t.shimmerPct, "pitch" to t.meanHz, "level" to t.level.toDouble())
-                o.detail = tremorLabel(t.level)
-            }
-            Ex.ZONE -> {
-                val z = VoiceAnalysis.zone(raw, zone) ?: return null
-                o.headline = "W zielonej strefie: ${z.inZonePct}% czasu"
-                o.color = if (z.inZonePct >= 70) Palette.good else if (z.inZonePct >= 40) Palette.warn else Palette.bad
-                o.card("Za cicho", "${z.belowPct}%", if (z.belowPct > 25) "Często za cicho – mów mocniej." else "OK", if (z.belowPct > 25) Palette.warn else Palette.good)
-                o.card("Za głośno", "${z.abovePct}%", if (z.abovePct > 25) "Często powyżej strefy." else "OK", if (z.abovePct > 25) Palette.warn else Palette.good)
-                o.card("Średnia głośność", "${z.meanDb.roundToInt()} dB (strefa ${zone.roundToInt()} ± 6)",
-                    z.fadeDb?.let { if (it > 4) "Pod koniec głos słabł o ${it.roundToInt()} dB." else "Głośność równa do końca." } ?: "",
-                    if ((z.fadeDb ?: 0.0) > 4) Palette.warn else Palette.good)
-                o.chart = VoiceAnalysis.loudnessSegments(raw, 5.0)
-                o.values = mapOf("inZone" to z.inZonePct.toDouble(), "below" to z.belowPct.toDouble(), "loudness" to z.meanDb)
-                o.detail = reading.first
-            }
-            Ex.DDK -> {
-                val d = VoiceAnalysis.ddk(raw) ?: return null
-                o.headline = "%.1f sylaby na sekundę".format(d.rate)
-                o.color = if (d.rate >= 5) Palette.good else if (d.rate >= 3.5) Palette.warn else Palette.bad
-                o.card("Sylaby", "${d.syllables} w %.1f s".format(d.durationSec), if (d.rate >= 5) "Szybko i sprawnie." else "Spróbuj trochę szybciej – ale wyraźnie.",
-                    if (d.rate >= 5) Palette.good else Palette.warn)
-                o.card("Nierówność rytmu", "${d.regularityCv.roundToInt()}%", if (d.regularityCv > 20) "Rytm był nierówny – lepiej wolniej, ale równo." else "Równy rytm.",
-                    if (d.regularityCv > 20) Palette.warn else Palette.good)
-                o.card("Słabnięcie", "%.1f dB".format(d.dropDb), if (d.dropDb > 6) "Pod koniec sylaby cichły." else "Głośność utrzymana.",
-                    if (d.dropDb > 6) Palette.warn else Palette.good)
-                o.values = mapOf("rate" to d.rate, "regularity" to d.regularityCv, "drop" to d.dropDb)
-                o.detail = "pa-ta-ka"
-            }
-            Ex.GLIDE -> {
-                val g = VoiceAnalysis.glide(raw) ?: return null
-                o.headline = "Rozpiętość: %.1f półtonu".format(g.rangeSt)
-                o.color = if (g.rangeSt >= 12) Palette.good else if (g.rangeSt >= 7) Palette.warn else Palette.bad
-                o.card("Od – do", "${g.minHz.roundToInt()} – ${g.maxHz.roundToInt()} Hz", when {
-                    g.rangeSt >= 12 -> "Ponad oktawa – świetnie!"
-                    g.rangeSt >= 7 -> "Dobrze. Spróbuj sięgnąć jeszcze wyżej i niżej."
-                    else -> "Mała rozpiętość – przesadzaj: zacznij bardzo nisko, skończ bardzo wysoko."
-                }, if (g.rangeSt >= 7) Palette.good else Palette.warn)
-                o.values = mapOf("range" to g.rangeSt)
-                o.detail = "${g.minHz.roundToInt()}–${g.maxHz.roundToInt()} Hz"
-            }
-            Ex.INTONATION -> {
-                val i = VoiceAnalysis.intonation(raw) ?: return null
-                val want = if (inton.question) VoiceAnalysis.Contour.RISING else VoiceAnalysis.Contour.FALLING
-                val ok = i.contour == want
-                o.headline = when {
-                    ok -> if (inton.question) "✓ Brzmiało jak pytanie" else "✓ Brzmiało jak stwierdzenie"
-                    i.contour == VoiceAnalysis.Contour.UNCLEAR -> "Końcówka była płaska – wyraźniej ${if (inton.question) "podnieś" else "obniż"} ton"
-                    inton.question -> "To zabrzmiało jak stwierdzenie – na końcu podnieś ton"
-                    else -> "To zabrzmiało jak pytanie – na końcu obniż ton"
-                }
-                o.color = if (ok) Palette.good else Palette.warn
-                o.card("Zmiana tonu na końcu", "%+.1f półtonu".format(i.finalChangeSt),
-                    "Pytanie: wyraźnie w górę (powyżej +1,5). Stwierdzenie: w dół (poniżej −1).", if (ok) Palette.good else Palette.warn)
-                o.values = mapOf("correct" to if (ok) 100.0 else 0.0, "change" to i.finalChangeSt)
-                o.detail = inton.text
-            }
-            Ex.FATIGUE -> {
-                val f = VoiceAnalysis.fatigue(raw) ?: return null
-                val upTo = if (ModelState.ready) runCatching {
-                    VoiceAnalysis.countedUpTo(VoiceAnalysis.numbers(VoskEngine.recognizeFree(r.pcmForVosk).words))
-                }.getOrDefault(0) else 0
-                val drop = f.startDb - f.endDb
-                val pitchCh = if (f.startHz != null && f.endHz != null) VoiceAnalysis.semitones(f.endHz, f.startHz) else null
-                o.headline = if (drop > 6) "Głos słabnie o %.0f dB".format(drop) else "Głos równy do końca"
-                o.color = if (drop > 6) Palette.warn else Palette.good
-                o.card("Głośność: początek → koniec", "${f.startDb.roundToInt()} → ${f.endDb.roundToInt()} dB", when {
-                    drop > 6 -> "Wyraźny spadek pod koniec – głos się męczy. Rób przerwy i bierz oddech częściej."
-                    drop > 3 -> "Lekki spadek głośności pod koniec."
-                    else -> "Głośność utrzymana do końca."
-                }, if (drop > 3) Palette.warn else Palette.good)
-                pitchCh?.let { o.card("Wysokość głosu: początek → koniec", "%+.1f półtonu".format(it),
-                    if (abs(it) > 2) "Wysokość głosu wyraźnie się zmieniła pod koniec." else "Wysokość stabilna.",
-                    if (abs(it) > 2) Palette.warn else Palette.good) }
-                if (upTo > 0) o.card("Doliczono do", "$upTo", if (upTo < 45) "Część liczb była niewyraźna lub nie dokończono do 50." else "", Palette.text)
-                o.card("Wskazówka", "", "Zrób test rano i wieczorem – zobaczysz, czy głos męczy się w ciągu dnia.", Palette.textSecondary)
-                o.chart = f.segments
-                o.values = mapOf("drop" to drop, "pitchChange" to pitchCh, "count" to upTo.toDouble(), "loudness" to f.startDb)
-                o.detail = "spadek %.0f dB".format(drop)
-            }
-        }
-        return o
-    }
-
-    private fun tremorLabel(level: Int) = when (level) {
-        0 -> "Nie widać drżenia głosu"
-        1 -> "Lekkie drżenie głosu"
-        else -> "Wyraźne drżenie głosu"
-    }
-
-    private fun showResult(o: Out) {
+    private fun showResult(o: VResult, extra: (() -> Unit)? = null) {
         setStatus("Gotowe. Wyniki poniżej – zapisane w „Postępach”.", Palette.good)
         results.removeAll()
-        results.add(wrapLabel(o.headline, 24, o.color, bold = true))
+        results.add(wrapLabel(plain(o.headline), 24, toneColor(o.headlineTone), bold = true, width = 760))
         results.add(gap(8))
-        o.cards.forEach { results.add(it); results.add(gap(8)) }
+        o.cards.forEach { results.add(resultCard(it.label, plain(it.value), plain(it.comment), toneColor(it.tone))); results.add(gap(8)) }
+        o.colored?.let {
+            results.add(wrapLabel(when (ex) {
+                Exercise.BREATH_WORDS -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
+                Exercise.MELODIC -> "Sylaby (zielone – właściwa wysokość):"
+                else -> "Tekst (zielone – dobrze, podkreślone – niewyraźne):"
+            }, 16, bold = true))
+            results.add(htmlLabel(segsHtml(it), 18, width = 760))
+            results.add(gap(8))
+        }
         o.chart?.takeIf { it.size >= 2 }?.let {
-            results.add(gap(6))
-            results.add(wrapLabel(o.chartTitle, 16, Palette.text, bold = true))
+            results.add(wrapLabel(o.chartTitle.trimEnd(':'), 16, bold = true))
             results.add(gap(6))
             results.add(LineChart(it, o.chartUnit, listOf("początek", "koniec")))
         }
+        extra?.invoke()
         bestText()?.let { results.add(gap(8)); results.add(wrapLabel(it, 15, Palette.textSecondary)) }
         results.revalidate(); results.repaint()
+    }
+
+    // ------------------------------------------------------------ mowa śpiewana
+
+    private fun startMelodic() {
+        Synth.stop()
+        val beat = 650
+        val total = (3 + melodic.size) * beat + 1600
+        if (!record(60_000, total + 2000, 15_000, true) { r -> updatePrompt(-1); onRecorded(r) }) return
+        setStatus("Wejście: 3…", Palette.accent)
+        val my = token
+        var k = 0
+        Timer(beat) { t ->
+            if (my != token || !recording) { (t.source as Timer).stop(); return@Timer }
+            when {
+                k < 3 -> { bigNumber.text = "${3 - k}"; setStatus("Przygotuj się…") }
+                k - 3 < melodic.size -> {
+                    val i = k - 3
+                    bigNumber.text = " "
+                    updatePrompt(i)
+                    setStatus(if (melodic[i].second) "↑ wyżej" else "niżej", Palette.accent)
+                }
+                else -> { (t.source as Timer).stop(); later(1200) { recorder?.stop() } }
+            }
+            k++
+        }.apply { initialDelay = 0 }.start()
+    }
+
+    // ------------------------------------------------------------ tablica tempa
+
+    private fun startPacing() {
+        pacingTaps.clear()
+        board.reset()
+        if (!record(60_000, 60_000, 15_000, false) { r -> board.enabledTaps = false; board.repaint(); onRecorded(r) }) return
+        setStatus("Czytaj – przy każdym słowie kliknij kolejne pole (albo spacja).", Palette.accent)
+        board.enabledTaps = true
+        board.repaint()
+        board.requestFocusInWindow()
+    }
+
+    // ------------------------------------------------------------ mówienie w rytm
+
+    private fun startRhythm() {
+        val beatMs = (1000 / rhythmRate).toInt()
+        val total = rhythmSyl.size
+        val maxMs = (3 + total + 4) * beatMs + 3000
+        if (!record(600_000, maxMs, maxMs, false) { r -> onRhythmRecorded(r, free = false) }) return
+        val my = token
+        var beat = 0
+        Timer(beatMs) { t ->
+            if (my != token || !recording) { (t.source as Timer).stop(); return@Timer }
+            if (beat < 3) {
+                if (clickSound.isSelected) Synth.click(false)
+                bigNumber.text = "${3 - beat}"; setStatus("Przygotuj się…")
+            } else {
+                val i = beat - 3
+                bigNumber.text = " "
+                setStatus("Jedna sylaba na uderzenie", Palette.accent)
+                if (i < total) { if (clickSound.isSelected) Synth.click(false); updatePrompt(i) }
+                else if (i >= total + 1) { updatePrompt(total); (t.source as Timer).stop(); recorder?.stop() }
+            }
+            beat++
+        }.apply { initialDelay = 0 }.start()
+    }
+
+    private fun startRhythmFree() {
+        if (!record(1_500, 25_000, 10_000, false) { r -> onRhythmRecorded(r, free = true) }) return
+        setStatus("Czytaj spokojnie, bez rytmu…", Palette.accent)
+    }
+
+    private fun onRhythmRecorded(r: Recording, free: Boolean) {
+        if (r.error != null || !r.speechDetected) { setStatus("Nie usłyszałem głosu – spróbuj jeszcze raz, trochę głośniej.", Palette.warn); return }
+        lastRaw = r.raw
+        playBtn.isEnabled = true
+        mainBtn.isEnabled = false
+        setStatus("Analizuję…")
+        val sentence = rhythmSentence; val target = rhythmRate; val sylCount = rhythmSyl.size; val cued = lastCuedRate
+        val my = token
+        App.worker.execute {
+            var measured: Double? = null
+            val o = runCatching {
+                val grammar = (SentenceMatcher.tokens(sentence) + ExerciseLists.DEFAULT_WORDS +
+                    ExerciseLists.load(App, ExerciseLists.MODE_SENTENCES).flatMap { SentenceMatcher.tokens(it) })
+                    .map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }.distinct()
+                val hyp = VoskEngine.recognize(r.pcmForVosk, grammar)
+                val ev = SentenceMatcher.evaluate(sentence, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
+                val starts = hyp.starts.filterNotNull(); val ends = hyp.ends.filterNotNull()
+                val o = VResult(Exercise.RHYTHM)
+                o.colored = VoiceExerciseAnalyzer.coloredText(ev.words)
+                val acc = (ev.score * 100).roundToInt()
+                if (starts.isNotEmpty() && ends.isNotEmpty() && ends.last() > starts.first()) {
+                    val rate = sylCount / (ends.last() - starts.first())
+                    measured = rate
+                    if (!free) {
+                        val dev = 100 * abs(rate - target) / target
+                        o.headline = if (dev <= 15) "✓ Tempo zgodne z rytmem" else if (rate > target) "Trochę szybciej niż rytm" else "Trochę wolniej niż rytm"
+                        o.headlineTone = if (dev <= 15) Tone.GOOD else Tone.WARN
+                        o.card("Twoje tempo", "%.1f syl/s (rytm: %.1f)".format(rate, target),
+                            "Odchylenie: ${dev.roundToInt()}%. " + if (dev <= 15) "Dobrze trzymasz rytm." else "Spokojnie – dopasuj się do podświetleń.",
+                            if (dev <= 15) Tone.GOOD else Tone.WARN)
+                        o.values = mapOf("deviation" to dev, "accuracy" to acc.toDouble())
+                    } else {
+                        val base = cued ?: target
+                        val change = 100 * (rate - base) / base
+                        o.headline = when { abs(change) <= 15 -> "✓ Tempo utrzymane bez podpowiedzi"; change > 0 -> "Bez rytmu mowa przyspieszyła"; else -> "Bez rytmu mówiłeś wolniej" }
+                        o.headlineTone = if (abs(change) <= 15) Tone.GOOD else Tone.WARN
+                        o.card("Z rytmem → bez rytmu", "%.1f → %.1f syl/s".format(base, rate), when {
+                            abs(change) <= 15 -> "Świetnie – rytm został „w głowie”."
+                            change > 0 -> "Przyspieszenie o ${change.roundToInt()}%. Poćwicz jeszcze raz z rytmem, potem znów bez."
+                            else -> "Zwolnienie o ${(-change).roundToInt()}%. Spokojne tempo jest w porządku."
+                        }, if (abs(change) <= 15) Tone.GOOD else Tone.WARN)
+                        o.values = mapOf("accuracy" to acc.toDouble(), "freeRate" to rate, "fadeChange" to change)
+                    }
+                } else {
+                    o.headline = "Nie udało się zmierzyć tempa – spróbujmy jeszcze raz"
+                    o.headlineTone = Tone.WARN
+                    o.values = mapOf("accuracy" to acc.toDouble())
+                }
+                o.card("Wyraźne słowa", "$acc%", if (acc >= 85) "Wyraźnie." else "Kilka słów warto powtórzyć – są podkreślone.",
+                    if (acc >= 85) Tone.GOOD else Tone.WARN)
+                o.detail = (if (free) "bez rytmu: " else "%.1f syl/s: ".format(target)) + sentence
+                o
+            }.getOrNull()
+            if (o != null) runCatching { SpontaneousHistory.appendGeneric(App, "RHYTHM", o.values, o.detail) }
+            App.ui {
+                if (my != token) return@ui
+                mainBtn.isEnabled = true
+                if (!free) lastCuedRate = measured
+                rhythmFree = false
+                mainBtn.text = startLabel()
+                if (o == null) { setStatus("Nie udało się przeanalizować – spróbujmy jeszcze raz.", Palette.warn); return@ui }
+                showResult(o) {
+                    if (!free && lastCuedRate != null) {
+                        results.add(gap(8))
+                        results.add(row(RoundButton("Teraz to samo zdanie bez rytmu", primary = true).apply {
+                            addActionListener {
+                                rhythmFree = true
+                                results.removeAll(); results.revalidate(); results.repaint()
+                                updatePrompt(-1)
+                                mainBtn.text = startLabel()
+                                setStatus("Teraz bez podpowiedzi. Postaraj się mówić w tym samym spokojnym tempie.", Palette.text)
+                            }
+                        }))
+                        results.add(wrapLabel("Wygaszanie podpowiedzi: sprawdzimy, czy spokojne tempo zostanie bez metronomu.", 14, Palette.textSecondary))
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ różne
+
+    private fun later(ms: Int, block: () -> Unit) {
+        val my = token
+        Timer(ms) { if (my == token) block() }.apply { isRepeats = false; start() }
     }
 
     private fun stopAll() {
         token++
         recorder?.cancel(); recorder = null
-        Tts.stop(); Sound.stop()
-        mainBtn.text = "●  Start"
+        recording = false
+        board.enabledTaps = false
+        Tts.stop(); Sound.stop(); Synth.stop()
+        mainBtn.isEnabled = true
     }
 
     override fun close() { stopAll() }
+}
+
+/** Tablica tempa: pola zapalane kliknięciem (albo spacją) – jedno na słowo. */
+class PacingBoard : JComponent() {
+    var count = 5
+        set(v) { field = v; tapped = 0; repaint() }
+    var tapped = 0
+        private set
+    var enabledTaps = false
+    var onTap: ((Int) -> Unit)? = null
+
+    init {
+        alignmentX = Component.LEFT_ALIGNMENT
+        isFocusable = true
+        addMouseListener(object : MouseAdapter() { override fun mousePressed(e: MouseEvent) = tap() })
+    }
+
+    fun reset() { tapped = 0; repaint() }
+
+    fun tap() {
+        if (!enabledTaps || tapped >= count) return
+        tapped++
+        repaint()
+        onTap?.invoke(tapped)
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        if (count <= 0) return
+        val perRow = minOf(count, 6)
+        val rows = (count + perRow - 1) / perRow
+        val gap = 10
+        val w = (width - gap * (perRow + 1)) / perRow
+        val h = (height - gap * (rows + 1)) / rows
+        g2.font = Fonts.bold(18)
+        for (i in 0 until count) {
+            val x = gap + (i % perRow) * (w + gap); val y = gap + (i / perRow) * (h + gap)
+            g2.color = when { i < tapped -> Palette.accent; i == tapped && enabledTaps -> Palette.accentLight; else -> Palette.surface }
+            g2.fillRoundRect(x, y, w, h, 16, 16)
+            g2.color = if (i == tapped && enabledTaps) Palette.accent else Palette.cardBorder
+            g2.stroke = BasicStroke(2.5f)
+            g2.drawRoundRect(x, y, w, h, 16, 16)
+            g2.color = if (i < tapped) Color.WHITE else Palette.textSecondary
+            val s = "${i + 1}"
+            g2.drawString(s, x + (w - g2.fontMetrics.stringWidth(s)) / 2, y + h / 2 + 6)
+        }
+    }
 }

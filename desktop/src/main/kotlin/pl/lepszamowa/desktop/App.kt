@@ -9,7 +9,7 @@ import javax.swing.SwingUtilities
 object App : Context(
     (System.getenv("APPDATA")?.let { File(it, "LepszaMowa") } ?: File(System.getProperty("user.home"), ".lepszamowa")).also { it.mkdirs() }
 ) {
-    const val VERSION = "1.0.0"
+    const val VERSION = "1.1.0"
 
     /** Folder na raporty i nagrania (Dokumenty\LepszaMowa). */
     val documents: File

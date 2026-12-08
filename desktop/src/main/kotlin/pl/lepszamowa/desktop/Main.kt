@@ -88,7 +88,9 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
             add(Tile("Aa", "Słowa i zdania", "czytanie na głos z oceną wymowy") { win.open(WordsScreen(win)) })
-            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, drżenie, głośność, pa-ta-ka") { win.open(VoiceScreen(win)) })
+            add(Tile("“ ”", "Mowa spontaniczna", "opowiadanie, rozmowa, humor, pamięć") { win.open(SpontaneousScreen(win)) })
+            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, drżenie, głośność, rytm, tempo") { win.open(VoiceScreen(win)) })
+            add(Tile("~", "Oddech i luz", "rozluźnienie, oddech, przełykanie") { win.open(RelaxScreen(win)) })
             add(Tile("✓", "Test tygodniowy", "raport dla logopedy") { win.open(CheckupScreen(win)) })
             add(Tile("↗", "Postępy", "wykresy wyników") { win.open(ProgressScreen(win)) })
         }
@@ -117,6 +119,7 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
         })
         val notes = ArrayList<String>()
         if (ModelState.message.isNotEmpty()) notes += ModelState.message
+        if (SwallowTimer.running) notes += "Przypomnienia o przełykaniu są włączone (Oddech i luz → Przypomnienie o przełykaniu)."
         if (Tts.checked && !Tts.available) notes += "Lektor: nie znaleziono polskiego głosu. Zainstaluj go w Windows: Ustawienia → Czas i język → " +
             "Mowa → Zarządzaj głosami → Dodaj głosy → Polski. Bez lektora wszystko inne działa."
         status.setHtml(notes.joinToString("\n\n"), 760)

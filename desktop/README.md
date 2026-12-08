@@ -6,11 +6,19 @@ analiza głosu, ocena wymowy i treści ćwiczeń pochodzą wprost z `../android/
 
 ## Co jest w tej wersji
 - **Słowa i zdania** – czytanie na głos z oceną wymowy, lektor, zestawy głosek, własna lista, powtórka nieudanych.
-- **Ćwiczenia głosu** – długie „aaa”, **drżenie głosu** (drżenie tonu i głośności, jitter, shimmer, wykres),
-  zielona strefa głośności, pa-ta-ka, zjeżdżalnia tonu, pytanie/stwierdzenie, test zmęczenia głosu.
+- **Mowa spontaniczna** – wszystkie zadania z telefonu (podstawy, plany wypowiedzi, opowiadanie, rozmowa, humor,
+  słowa i pamięć); zdjęcia do opisywania wybierasz z dysku.
+- **Ćwiczenia głosu** – oddech (wydech, płomień, słowa na oddechu, liczenie), głos (aaa, zielona strefa),
+  melodia i rytm (emocje, zjeżdżalnia, intonacja, mowa śpiewana, mówienie w rytm, tablica tempa – klik lub spacja),
+  artykulacja (logotomy, pa-ta-ka, łamańce), mowa w hałasie i dłuższy tekst, pomiary (**drżenie głosu**, zmęczenie).
+  Bez scenek (na razie tylko telefon) i mówienia w ruchu (potrzebny czujnik ruchu telefonu).
+- **Oddech i luz** – sesje z lektorem i kołem oddechu; **przypomnienie o przełykaniu** (sygnał i dymek przy zegarze,
+  działa, dopóki program jest otwarty).
 - **Test tygodniowy** – te same 4 próby co w telefonie; raport otwierany w przeglądarce
   („Drukuj / zapisz jako PDF”), zapisywany w `Dokumenty\LepszaMowa`.
-- **Postępy** – wykresy wyników.
+- **Postępy** – wykresy wszystkich ćwiczeń z historii.
+
+Ocena ćwiczeń (`VoiceExerciseAnalyzer`, `SpontaneousAnalyzer`) i treści są wspólne z telefonem.
 
 Dane: `%APPDATA%\LepszaMowa` (historia, ustawienia, model rozpoznawania mowy).
 

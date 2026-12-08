@@ -881,7 +881,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         setStatus("⏳ Analizuję…", R.color.text_secondary)
         val e = ex
         val my = token
-        val ctx = Ctx(e, readingText, intonationItem, ddkVariant, zoneTarget)
+        val ctx = VoiceExerciseAnalyzer.Ctx(e, readingText, intonationItem, ddkVariant, zoneTarget)
         ctx.logo = logoText to logoExpected
         ctx.emotions = emoList.map { it.second }
         ctx.emoTakes = ArrayList(emoTakes)
@@ -893,13 +893,13 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         ctx.noiseType = noiseType
         ctx.noiseLevel = noiseLevel
         ctx.liveDb = ArrayList(liveDb)
-        ctx.walkTakes = ArrayList(walkTakes)
+        ctx.walkTakes = walkTakes.map { it.pcm to SpeechMetrics.rawFromNormalized(it.pcm, it.gain) }
         ctx.walkMotion = ArrayList(walkMotion)
         if (e == Exercise.WALK) { walkPhase = 0; walkTakes.clear(); walkMotion.clear() }
         worker.execute {
             val wav = File(cacheDir, "cwiczenie.wav")
             runCatching { wav.writeBytes(RecordingStore.wav(r.pcm)) }
-            val out = try { analyze(ctx, r) } catch (t: Throwable) {
+            val out = try { VoiceExerciseAnalyzer.analyze(this, ctx, r.pcm, SpeechMetrics.rawFromNormalized(r.pcm, r.gain))?.let { toOut(it) } } catch (t: Throwable) {
                 runCatching { CrashLog.save(this, "analiza: ${e.name}", t) }
                 null
             }
@@ -918,24 +918,6 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     // ----------------------------------------------------------------- analizy
 
-    private class Ctx(
-        val ex: Exercise, val reading: Pair<String, String>, val intonation: VoiceContent.IntonationItem,
-        val ddk: String, val zone: Double
-    ) {
-        var logo: Pair<String, Int> = "" to 0
-        var emotions: List<String> = emptyList()
-        var emoTakes: List<ShortArray> = emptyList()
-        var emoSentence = ""
-        var noiseDb: Double? = null
-        var liveDb: List<Double> = emptyList()
-        var walkTakes: List<VoiceRecorder.Result> = emptyList()
-        var walkMotion: List<Double> = emptyList()
-        var melodic: List<Pair<String, Boolean>> = emptyList()
-        var pacingSentence = ""
-        var pacingTaps: List<Long> = emptyList()
-        var noiseType = ""
-        var noiseLevel = 0.0
-    }
 
     /** Wynik do pokazania: nagłówek, karty miar, opcjonalnie kolorowany tekst i wykres. */
     private class Out(val ex: Exercise) {
@@ -952,473 +934,6 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         fun card(label: String, value: String, comment: String, c: Int) { cards.add(Triple(label, value, comment to c)) }
     }
 
-    private fun analyze(c: Ctx, r: VoiceRecorder.Result): Out? {
-        val raw = SpeechMetrics.rawFromNormalized(r.pcm, r.gain)
-        val o = Out(c.ex)
-        when (c.ex) {
-            Exercise.VOWEL -> {
-                val v = VoiceAnalysis.sustainedVowel(raw) ?: return null
-                o.headline = "Czas: %.1f s".format(v.durationSec)
-                o.headlineColor = if (v.durationSec >= 15) R.color.good else if (v.durationSec >= 8) R.color.warn else R.color.bad
-                o.card("Głośność", "${v.meanDb.roundToInt()} dB",
-                    if (v.meanDb < -38) "Cicho – spróbuj mocniej, z brzucha." else "Dobra moc głosu.",
-                    if (v.meanDb < -38) R.color.warn else R.color.good)
-                o.card("Równość głośności", "± %.1f dB".format(v.loudnessSdDb),
-                    if (v.loudnessSdDb > 4) "Głośność się wahała – staraj się prowadzić głos równo." else "Równy, stabilny głos.",
-                    if (v.loudnessSdDb > 4) R.color.warn else R.color.good)
-                o.card("Słabnięcie", "%.1f dB".format(v.dropDb),
-                    if (v.dropDb > 6) "Pod koniec głos wyraźnie słabnie – utrzymuj moc do końca oddechu." else "Głos utrzymany do końca.",
-                    if (v.dropDb > 6) R.color.warn else R.color.good)
-                v.pitchSdSt?.let {
-                    o.card("Stabilność tonu", "± %.2f półtonu".format(it),
-                        if (it > 0.6) "Ton drżał lub się zmieniał – próbuj trzymać jedną wysokość." else "Stabilny ton (${v.pitchHz?.roundToInt()} Hz).",
-                        if (it > 0.6) R.color.warn else R.color.good)
-                }
-                val tr = runCatching { VoiceAnalysis.tremor(raw) }.getOrNull()
-                tr?.let { t ->
-                    o.card("Drżenie głosu", tremorLabel(t.level),
-                        "Ton: ±%.1f%%, głośność: ±%.0f%%. Dokładniejszy pomiar: ćwiczenie „Drżenie głosu”.".format(t.f0ModPct, t.ampModPct),
-                        if (t.level == 0) R.color.good else R.color.warn)
-                }
-                o.values = mapOf("duration" to v.durationSec, "loudness" to v.meanDb, "loudnessSd" to v.loudnessSdDb,
-                    "drop" to v.dropDb, "pitchSd" to v.pitchSdSt, "tremorF0" to tr?.f0ModPct, "tremorAmp" to tr?.ampModPct)
-                o.detail = "%.1f s".format(v.durationSec)
-            }
-            Exercise.GLIDE -> {
-                val g = VoiceAnalysis.glide(raw) ?: return null
-                o.headline = "Rozpiętość: %.1f półtonu".format(g.rangeSt)
-                o.headlineColor = if (g.rangeSt >= 12) R.color.good else if (g.rangeSt >= 7) R.color.warn else R.color.bad
-                o.card("Od – do", "${g.minHz.roundToInt()} – ${g.maxHz.roundToInt()} Hz",
-                    when {
-                        g.rangeSt >= 12 -> "Ponad oktawa – świetnie!"
-                        g.rangeSt >= 7 -> "Dobrze. Spróbuj sięgnąć jeszcze wyżej (np. jak pisk) i niżej."
-                        else -> "Mała rozpiętość – przesadzaj: zacznij bardzo nisko, skończ bardzo wysoko."
-                    }, if (g.rangeSt >= 7) R.color.good else R.color.warn)
-                o.values = mapOf("range" to g.rangeSt)
-                o.detail = "${g.minHz.roundToInt()}–${g.maxHz.roundToInt()} Hz"
-            }
-            Exercise.INTONATION -> {
-                val i = VoiceAnalysis.intonation(raw) ?: return null
-                val want = if (c.intonation.question) VoiceAnalysis.Contour.RISING else VoiceAnalysis.Contour.FALLING
-                val ok = i.contour == want
-                o.headline = when {
-                    ok && c.intonation.question -> "✅ Brzmiało jak pytanie"
-                    ok -> "✅ Brzmiało jak stwierdzenie"
-                    i.contour == VoiceAnalysis.Contour.UNCLEAR -> "Końcówka była płaska – wyraźniej ${if (c.intonation.question) "podnieś" else "obniż"} ton"
-                    c.intonation.question -> "To zabrzmiało jak stwierdzenie – na końcu podnieś ton"
-                    else -> "To zabrzmiało jak pytanie – na końcu obniż ton"
-                }
-                o.headlineColor = if (ok) R.color.good else R.color.warn
-                o.card("Zmiana tonu na końcu", "%+.1f półtonu".format(i.finalChangeSt),
-                    "Pytanie: wyraźnie w górę (powyżej +1,5). Stwierdzenie: w dół (poniżej −1).",
-                    if (ok) R.color.good else R.color.warn)
-                o.values = mapOf("correct" to if (ok) 100.0 else 0.0, "change" to i.finalChangeSt)
-                o.detail = c.intonation.text
-            }
-            Exercise.DDK -> {
-                val d = VoiceAnalysis.ddk(raw) ?: return null
-                o.headline = "%.1f sylaby na sekundę".format(d.rate)
-                o.headlineColor = if (d.rate >= 5) R.color.good else if (d.rate >= 3.5) R.color.warn else R.color.bad
-                o.card("Sylaby", "${d.syllables} w %.1f s".format(d.durationSec),
-                    if (d.rate >= 5) "Szybko i sprawnie." else "Spróbuj trochę szybciej – ale wyraźnie.",
-                    if (d.rate >= 5) R.color.good else R.color.warn)
-                o.card("Nierówność rytmu", "${d.regularityCv.roundToInt()}%",
-                    if (d.regularityCv > 20) "Rytm był nierówny – lepiej wolniej, ale równo." else "Równy rytm.",
-                    if (d.regularityCv > 20) R.color.warn else R.color.good)
-                o.card("Słabnięcie", "%.1f dB".format(d.dropDb),
-                    if (d.dropDb > 6) "Pod koniec sylaby cichły – utrzymuj głośność." else "Głośność utrzymana.",
-                    if (d.dropDb > 6) R.color.warn else R.color.good)
-                o.values = mapOf("rate" to d.rate, "regularity" to d.regularityCv, "drop" to d.dropDb)
-                o.detail = c.ddk
-            }
-            Exercise.ZONE -> {
-                val z = VoiceAnalysis.zone(raw, c.zone) ?: return null
-                o.headline = "W zielonej strefie: ${z.inZonePct}% czasu"
-                o.headlineColor = if (z.inZonePct >= 70) R.color.good else if (z.inZonePct >= 40) R.color.warn else R.color.bad
-                o.card("Za cicho", "${z.belowPct}%", if (z.belowPct > 25) "Często za cicho – mów mocniej." else "OK",
-                    if (z.belowPct > 25) R.color.warn else R.color.good)
-                o.card("Za głośno", "${z.abovePct}%", if (z.abovePct > 25) "Często powyżej strefy." else "OK",
-                    if (z.abovePct > 25) R.color.warn else R.color.good)
-                o.card("Średnia głośność", "${z.meanDb.roundToInt()} dB (strefa ${c.zone.roundToInt()} ± 6)",
-                    z.fadeDb?.let { if (it > 4) "Pod koniec głos słabł o ${it.roundToInt()} dB." else "Głośność równa do końca." } ?: "",
-                    if ((z.fadeDb ?: 0.0) > 4) R.color.warn else R.color.good)
-                o.chart = VoiceAnalysis.loudnessSegments(raw, 5.0)
-                o.values = mapOf("inZone" to z.inZonePct.toDouble(), "below" to z.belowPct.toDouble(), "loudness" to z.meanDb)
-                o.detail = c.reading.first
-            }
-            Exercise.COUNT -> {
-                val hyp = VoskEngine.recognizeFree(r.pcm)
-                val nums = VoiceAnalysis.numbers(hyp.words)
-                val upTo = VoiceAnalysis.countedUpTo(nums)
-                val m = SpeechMetrics.compute(raw, words(hyp))
-                o.headline = "Doliczono do $upTo"
-                o.headlineColor = if (upTo >= 15) R.color.good else if (upTo >= 8) R.color.warn else R.color.bad
-                o.card("Rozpoznane", nums.joinToString(", ").ifEmpty { "—" },
-                    if (nums.size > upTo) "Część liczb była niewyraźna lub pominięta." else "Wszystkie liczby po kolei.",
-                    if (nums.size > upTo) R.color.warn else R.color.good)
-                m.fadeDb?.let {
-                    o.card("Słabnięcie głosu", "%.1f dB".format(it),
-                        if (it > 5) "Ostatnie liczby były dużo ciszej – lepiej zakończyć wcześniej, ale głośno." else "Głos równy do końca.",
-                        if (it > 5) R.color.warn else R.color.good)
-                }
-                o.values = mapOf("count" to upTo.toDouble(), "fade" to m.fadeDb, "loudness" to m.loudnessDb)
-                o.detail = "do $upTo"
-            }
-            Exercise.LONG_READ -> {
-                val hyp = VoskEngine.recognizeFree(r.pcm)
-                val ev = SentenceMatcher.evaluate(c.reading.second, hyp.words, hyp.wordConfidences)
-                val m = SpeechMetrics.compute(raw, words(hyp))
-                val acc = (ev.score * 100).roundToInt()
-                o.headline = "Poprawnie przeczytane słowa: $acc%"
-                o.headlineColor = if (acc >= 85) R.color.good else if (acc >= 65) R.color.warn else R.color.bad
-                o.colored = coloredText(ev.words)
-                speechCards(o, m)
-                o.chart = VoiceAnalysis.loudnessSegments(raw, 10.0)
-                o.values = mapOf("accuracy" to acc.toDouble()) + ExerciseRegistry.speechValues(m)
-                o.detail = c.reading.first
-            }
-            Exercise.LOGOTOMY -> {
-                val d = VoiceAnalysis.ddk(raw) ?: return null
-                val (text, expected) = c.logo
-                val diff = abs(d.syllables - expected)
-                val match = 100.0 * minOf(d.syllables, expected) / maxOf(d.syllables, expected)
-                o.headline = if (diff <= 1) "✅ Sylab: ${d.syllables} z $expected" else "Sylab: ${d.syllables} z $expected"
-                o.headlineColor = if (diff <= 1) R.color.good else R.color.warn
-                o.card("Liczba sylab", "${d.syllables} / $expected",
-                    when {
-                        diff <= 1 -> "Każda sylaba wyraźnie oddzielona."
-                        d.syllables < expected -> "Część sylab się zlała – zrób między nimi małe odstępy i wyraźniej otwieraj usta."
-                        else -> "Wyszło więcej sylab niż trzeba – mów płynniej, bez dodatkowych przydechów."
-                    }, if (diff <= 1) R.color.good else R.color.warn)
-                o.card("Równość rytmu", "${d.regularityCv.roundToInt()}% zmienności",
-                    if (d.regularityCv > 25) "Rytm był nierówny – spróbuj jak metronom: ta, ta, ta." else "Równy, spokojny rytm.",
-                    if (d.regularityCv > 25) R.color.warn else R.color.good)
-                o.card("Głośność do końca", "%.1f dB spadku".format(d.dropDb),
-                    if (d.dropDb > 6) "Ostatnie sylaby cichły – ostatnia ma być tak samo wyraźna jak pierwsza." else "Wszystkie sylaby równie mocne.",
-                    if (d.dropDb > 6) R.color.warn else R.color.good)
-                o.values = mapOf("match" to match, "regularity" to d.regularityCv, "drop" to d.dropDb)
-                o.detail = text.replace("  ", " ")
-            }
-            Exercise.EMOTION -> {
-                if (c.emoTakes.size < 2) return null
-                data class Take(val label: String, val pitchHz: Double?, val rangeSt: Double?, val loudDb: Double?, val sec: Double)
-                val takes = c.emoTakes.mapIndexed { i, t ->
-                    val f0 = ProsodyAnalyzer.pitchTrack(t).filter { it > 0 }.sorted()
-                    val med = if (f0.size >= 10) f0[f0.size / 2] else null
-                    val range = if (f0.size >= 20) VoiceAnalysis.semitones(f0[(f0.size * 0.9).toInt().coerceAtMost(f0.size - 1)], f0[f0.size / 10]) else null
-                    Take(c.emotions.getOrElse(i) { "?" }, med, range, VoiceAnalysis.zone(t, -26.0)?.meanDb, t.size / 16000.0)
-                }
-                val meds = takes.mapNotNull { it.pitchHz }.map { VoiceAnalysis.semitones(it) }
-                val louds = takes.mapNotNull { it.loudDb }
-                val pitchSpread = if (meds.size >= 2) meds.max() - meds.min() else 0.0
-                val loudSpread = if (louds.size >= 2) louds.max() - louds.min() else 0.0
-                val distinct = pitchSpread >= 2.5 || loudSpread >= 4.0
-                o.headline = if (distinct) "✅ Wersje wyraźnie różne" else "Wersje brzmiały dość podobnie"
-                o.headlineColor = if (distinct) R.color.good else R.color.warn
-                o.card("Różnice między wersjami", "ton %.1f półt. · głośność %.0f dB".format(pitchSpread, loudSpread),
-                    if (distinct) "Słychać różne emocje – melodia i siła głosu się zmieniały."
-                    else "Spróbuj przesadzić: radość i zdziwienie wyżej i żywiej, smutek niżej i ciszej, złość mocniej.",
-                    if (distinct) R.color.good else R.color.warn)
-                for (t in takes) {
-                    o.card(t.label.replaceFirstChar { it.uppercase() },
-                        listOfNotNull(t.pitchHz?.let { "${it.roundToInt()} Hz" }, t.rangeSt?.let { "melodia %.1f półt.".format(it) },
-                            t.loudDb?.let { "${it.roundToInt()} dB" }, "%.1f s".format(t.sec)).joinToString(" · "),
-                        when (t.label) {
-                            "smutek" -> "Smutek zwykle: niżej, ciszej, wolniej."
-                            "radość" -> "Radość zwykle: wyżej, żywa melodia."
-                            "zdziwienie" -> "Zdziwienie: ton idzie mocno w górę."
-                            "złość" -> "Złość: mocniej i twardziej, krócej."
-                            "spokój" -> "Spokój: równo, umiarkowanie, bez skoków."
-                            "duma" -> "Duma: pewnie, głośniej, ze wzniesieniem."
-                            else -> "Obawa: ciszej, niepewnie, z wahaniem."
-                        }, R.color.text)
-                }
-                o.values = mapOf("pitchSpread" to pitchSpread, "loudSpread" to loudSpread,
-                    "range" to takes.mapNotNull { it.rangeSt }.takeIf { it.isNotEmpty() }?.average())
-                o.detail = "${c.emoSentence} (${c.emotions.joinToString(", ")})"
-            }
-            Exercise.EXHALE -> {
-                // wydech może chwilowo słabnąć – dopuszczamy przerwy do 0,5 s
-                val v = VoiceAnalysis.sustainedVowel(raw, maxGapFrames = 50) ?: return null
-                o.headline = "Wydech: %.1f s".format(v.durationSec)
-                o.headlineColor = if (v.durationSec >= 15) R.color.good else if (v.durationSec >= 8) R.color.warn else R.color.bad
-                o.card("Równość wydechu", "± %.1f dB".format(v.loudnessSdDb),
-                    if (v.loudnessSdDb > 4) "Strumień powietrza się wahał – wydychaj spokojniej i równiej." else "Równy, spokojny strumień powietrza.",
-                    if (v.loudnessSdDb > 4) R.color.warn else R.color.good)
-                o.card("Słabnięcie", "%.1f dB".format(v.dropDb),
-                    if (v.dropDb > 8) "Pod koniec wydech mocno słabł – zostaw sobie małą rezerwę powietrza." else "Wydech utrzymany do końca.",
-                    if (v.dropDb > 8) R.color.warn else R.color.good)
-                o.values = mapOf("duration" to v.durationSec, "loudnessSd" to v.loudnessSdDb, "drop" to v.dropDb)
-                o.detail = "%.1f s".format(v.durationSec)
-            }
-            Exercise.PUFFS -> {
-                val d = VoiceAnalysis.ddk(raw) ?: return null
-                o.headline = "Krótkich wydechów: ${d.syllables}"
-                o.headlineColor = if (d.syllables >= 15) R.color.good else R.color.warn
-                o.card("Tempo", "%.1f na sekundę".format(d.rate),
-                    "Zmieniaj długość wydechów – raz krótko, raz dłużej. Brzuch powinien pracować przy każdym „f”.",
-                    R.color.good)
-                o.values = mapOf("puffs" to d.syllables.toDouble(), "rate" to d.rate)
-                o.detail = "${d.syllables} wydechów"
-            }
-            Exercise.BREATH_WORDS -> {
-                val list = RelaxContent.BREATH_WORDS
-                val text = list.joinToString(", ")
-                val grammar = (list + ExerciseLists.DEFAULT_WORDS).map { WordMatcher.normalize(it) }.distinct()
-                val hyp = VoskEngine.recognize(r.pcm, grammar)
-                val ev = SentenceMatcher.evaluate(text, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
-                val reached = VoiceAnalysis.wordsReached(ev.words)
-                val prevBest = SpontaneousHistory.load(this).filter { it.task == "BREATH_WORDS" }
-                    .mapNotNull { it.value("count") }.maxOrNull()
-                val starts = hyp.starts.filterNotNull()
-                val ends = hyp.ends.filterNotNull()
-                val dur = if (starts.isNotEmpty() && ends.isNotEmpty()) ends.last() - starts.first() else 0.0
-                o.headline = if (reached > 0) "Na jednym oddechu: $reached ${slowa(reached)}" else "Nie rozpoznałem słów z listy"
-                o.headlineColor = if (reached > 0) R.color.good else R.color.bad
-                if (reached > 0) {
-                    o.card("Doszedłeś do słowa", "„${list[reached - 1]}”",
-                        when {
-                            prevBest == null -> "To Twój pierwszy wynik. Następnym razem spróbuj dojść choć o jedno słowo dalej – do „${list.getOrElse(reached) { list.last() }}”."
-                            reached > prevBest -> "🎉 Nowy rekord! Poprzednio: ${prevBest.toInt()}."
-                            else -> "Rekord: ${prevBest.toInt()}. Spróbuj dojść do „${list.getOrElse(prevBest.toInt()) { list.last() }}”."
-                        }, R.color.good)
-                    o.card("Czas wydechu", "%.1f s".format(dur),
-                        "Czytaj spokojnie i oszczędnie – nie wypuszczaj powietrza między słowami.", R.color.good)
-                    val unclear = ev.words.take(reached).count {
-                        it.status == SentenceMatcher.WordStatus.UNCLEAR || it.status == SentenceMatcher.WordStatus.WRONG
-                    }
-                    if (unclear > 0) o.card("Niewyraźne słowa", "$unclear",
-                        "Pod koniec oddechu słowa często stają się niewyraźne – lepiej skończyć wcześniej, ale wyraźnie.",
-                        R.color.warn)
-                    o.colored = breathWordsPrompt(reached, ev.words)
-                }
-                o.values = mapOf("count" to reached.toDouble(), "duration" to dur)
-                o.detail = if (reached > 0) "do „${list[reached - 1]}”" else ""
-            }
-            Exercise.TREMOR -> {
-                val t = VoiceAnalysis.tremor(raw) ?: return null
-                o.headline = tremorLabel(t.level)
-                o.headlineColor = when (t.level) { 0 -> R.color.good; 1 -> R.color.warn; else -> R.color.bad }
-                o.card("Drżenie tonu", "±%.2f%%".format(t.f0ModPct) + (t.f0FreqHz?.let { " (%.1f Hz)".format(it) } ?: ""),
-                    when {
-                        t.f0ModPct >= 1.2 && t.f0Prominence >= 3 -> "Wysokość głosu wyraźnie faluje w regularnym rytmie."
-                        t.f0ModPct >= 0.7 && t.f0Prominence >= 2.5 -> "Lekkie, regularne falowanie wysokości."
-                        else -> "Wysokość stabilna."
-                    }, if (t.f0ModPct >= 0.7 && t.f0Prominence >= 2.5) R.color.warn else R.color.good)
-                o.card("Drżenie głośności", "±%.1f%%".format(t.ampModPct) + (t.ampFreqHz?.let { " (%.1f Hz)".format(it) } ?: ""),
-                    when {
-                        t.ampModPct >= 10 && t.ampProminence >= 3 -> "Głośność wyraźnie faluje w regularnym rytmie."
-                        t.ampModPct >= 6 && t.ampProminence >= 2.5 -> "Lekkie, regularne falowanie głośności."
-                        else -> "Głośność stabilna."
-                    }, if (t.ampModPct >= 6 && t.ampProminence >= 2.5) R.color.warn else R.color.good)
-                if (t.level > 0) t.freqHz?.let { f ->
-                    o.card("Rytm drżenia", "%.1f razy na sekundę".format(f),
-                        "Tyle razy na sekundę głos „faluje”. Warto obserwować, czy to się zmienia w kolejnych pomiarach.", R.color.text)
-                }
-                t.jitterPct?.let { j ->
-                    o.card("Jitter (nieregularność drgań)", "%.2f%%".format(j),
-                        if (j > 1.5) "Drgania fałdów głosowych są nieregularne – głos może brzmieć szorstko." else "Drgania regularne.",
-                        if (j > 1.5) R.color.warn else R.color.good)
-                }
-                t.shimmerPct?.let { sh ->
-                    o.card("Shimmer (zmienność siły drgań)", "%.1f%%".format(sh),
-                        if (sh > 6) "Siła kolejnych drgań mocno się zmienia – głos może brzmieć chrapliwie." else "Siła drgań równa.",
-                        if (sh > 6) R.color.warn else R.color.good)
-                }
-                o.card("Pomiar", "%.1f s stabilnego „aaa”, ton %d Hz".format(t.durationSec, t.meanHz.roundToInt()),
-                    "Wynik orientacyjny (mikrofon telefonu) – nie jest diagnozą. Najlepiej mierzyć zawsze w tych samych warunkach i porównywać wykresy w „Postępach”.",
-                    R.color.text_secondary)
-                o.chart = t.contour
-                o.chartTitle = "Wysokość głosu w czasie (falowanie = drżenie):"
-                o.chartUnit = "Hz"
-                o.values = mapOf("tremorF0" to t.f0ModPct, "tremorAmp" to t.ampModPct, "tremorHz" to t.freqHz,
-                    "jitter" to t.jitterPct, "shimmer" to t.shimmerPct, "pitch" to t.meanHz, "level" to t.level.toDouble())
-                o.detail = tremorLabel(t.level)
-            }
-            Exercise.FATIGUE -> {
-                val f = VoiceAnalysis.fatigue(raw) ?: return null
-                val hyp = VoskEngine.recognizeFree(r.pcm)
-                val upTo = VoiceAnalysis.countedUpTo(VoiceAnalysis.numbers(hyp.words))
-                val drop = f.startDb - f.endDb
-                val pitchCh = if (f.startHz != null && f.endHz != null) VoiceAnalysis.semitones(f.endHz, f.startHz) else null
-                val prev = SpontaneousHistory.load(this).filter { it.task == "FATIGUE" }.lastOrNull()?.value("drop")
-                o.headline = if (drop > 6) "Głos słabnie o %.0f dB".format(drop) else "Głos równy do końca"
-                o.headlineColor = if (drop > 6) R.color.warn else R.color.good
-                o.card("Głośność: początek → koniec", "${f.startDb.roundToInt()} → ${f.endDb.roundToInt()} dB",
-                    when {
-                        drop > 6 -> "Wyraźny spadek pod koniec – głos się męczy. Rób przerwy i bierz oddech częściej."
-                        drop > 3 -> "Lekki spadek głośności pod koniec."
-                        else -> "Głośność utrzymana do końca."
-                    }, if (drop > 3) R.color.warn else R.color.good)
-                pitchCh?.let {
-                    o.card("Wysokość głosu: początek → koniec", "%+.1f półtonu".format(it),
-                        if (abs(it) > 2) "Wysokość głosu wyraźnie się zmieniła pod koniec." else "Wysokość stabilna.",
-                        if (abs(it) > 2) R.color.warn else R.color.good)
-                }
-                o.card("Doliczono do", if (upTo > 0) "$upTo" else "—",
-                    if (upTo in 1..44) "Część liczb była niewyraźna lub nie dokończono do 50." else "", R.color.text)
-                prev?.let { p -> o.card("Poprzedni test", "spadek %.0f dB".format(p),
-                    "Zrób test rano i wieczorem – zobaczysz, czy głos męczy się w ciągu dnia.", R.color.text_secondary) }
-                o.chart = f.segments
-                o.values = mapOf("drop" to drop, "pitchChange" to pitchCh, "count" to upTo.toDouble(), "loudness" to f.startDb)
-                o.detail = "spadek %.0f dB".format(drop)
-            }
-            Exercise.NOISE -> {
-                val n = c.noiseDb ?: return null
-                val speech = c.liveDb.drop(100).filter { it > n + 4 }
-                if (speech.size < 50) return null
-                val corrected = speech.map { 10 * kotlin.math.log10(Math.pow(10.0, it / 10) - Math.pow(10.0, n / 10)) }
-                val mean = corrected.average()
-                val inZone = 100.0 * corrected.count { abs(it - c.zone) <= 6 } / corrected.size
-                val below = 100.0 * corrected.count { it < c.zone - 6 } / corrected.size
-                val snr = mean - n
-                val quiet = SpontaneousHistory.load(this).filter { it.task == "ZONE" }.lastOrNull()?.value("loudness")
-                o.headline = "W zielonej strefie: ${inZone.roundToInt()}% czasu"
-                o.headlineColor = if (inZone >= 70) R.color.good else if (inZone >= 40) R.color.warn else R.color.bad
-                o.card("Przewaga głosu nad szumem", "%+.0f dB".format(snr),
-                    when {
-                        snr >= 10 -> "Głos wyraźnie ponad gwarem – łatwo Cię zrozumieć."
-                        snr >= 5 -> "Słychać Cię, ale w głośniejszym miejscu będzie trudniej."
-                        else -> "Głos ginie w szumie – mów mocniej, z oddechu, bez krzyku."
-                    }, if (snr >= 10) R.color.good else R.color.warn)
-                o.card("Twój głos (bez szumu)", "${mean.roundToInt()} dB (strefa ${c.zone.roundToInt()} ± 6)",
-                    if (below > 25) "Często poniżej strefy (${below.roundToInt()}% czasu)." else "Dobrze trzymana głośność.",
-                    if (below > 25) R.color.warn else R.color.good)
-                quiet?.let { q ->
-                    val d = mean - q
-                    o.card("W porównaniu z ciszą", "%+.0f dB".format(d),
-                        if (d >= 2) "W hałasie mówisz głośniej niż w ciszy – tak właśnie powinno być." else "W hałasie mówisz tak samo jak w ciszy (lub ciszej) – spróbuj świadomie dodać głosu.",
-                        if (d >= 2) R.color.good else R.color.warn)
-                }
-                val lvIdx = VoiceContent.NOISE_LEVELS.indexOfFirst { abs(it.second - c.noiseLevel) < 0.005 }
-                val lvName = VoiceContent.NOISE_LEVELS.getOrNull(lvIdx)?.first ?: ""
-                o.card("Szum tła", "${n.roundToInt()} dB – poziom $lvName (${VoiceContent.NOISES.firstOrNull { it.key == c.noiseType }?.label ?: ""})",
-                    when {
-                        snr >= 12 && inZone >= 70 && lvIdx in 0 until VoiceContent.NOISE_LEVELS.size - 1 ->
-                            "Świetnie Ci idzie – następnym razem spróbuj poziomu „${VoiceContent.NOISE_LEVELS[lvIdx + 1].first}”."
-                        snr < 5 && lvIdx > 0 ->
-                            "Na tym poziomie jest trudno – wróć do poziomu „${VoiceContent.NOISE_LEVELS[lvIdx - 1].first}” i podnoś stopniowo."
-                        snr < 5 -> "Jeśli nadal trudno, ścisz telefon przyciskiem głośności – liczy się różnica między Tobą a szumem."
-                        else -> "Zostań na tym poziomie, aż będzie łatwo."
-                    }, R.color.text_secondary)
-                o.values = mapOf("inZone" to inZone, "loudness" to mean, "snr" to snr, "noise" to n)
-                o.detail = c.reading.first
-            }
-            Exercise.WALK -> {
-                if (c.walkTakes.size < 2) return null
-                val ms = c.walkTakes.map { t ->
-                    val hyp = VoskEngine.recognizeFree(t.pcm)
-                    SpeechMetrics.compute(SpeechMetrics.rawFromNormalized(t.pcm, t.gain), words(hyp))
-                }
-                val (sit, walk) = ms[0] to ms[1]
-                val loudD = if (sit.loudnessDb != null && walk.loudnessDb != null) walk.loudnessDb - sit.loudnessDb else null
-                val rateD = if (sit.speechRate > 0) 100 * (walk.speechRate - sit.speechRate) / sit.speechRate else null
-                val moving = c.walkMotion.getOrNull(1) ?: 0.0
-                o.headline = when {
-                    loudD == null -> "Porównanie: siedząc i idąc"
-                    loudD <= -3 -> "W ruchu głos cichnie o ${(-loudD).roundToInt()} dB"
-                    else -> "W ruchu głos się utrzymał"
-                }
-                o.headlineColor = if (loudD != null && loudD <= -3) R.color.warn else R.color.good
-                if (moving < 0.5) o.card("Ruch", "nie wykryto chodu",
-                    "Telefon prawie się nie poruszał w 2. próbie – czy na pewno szedłeś? Wynik może nie pokazywać różnicy.", R.color.warn)
-                loudD?.let { o.card("Głośność", "${sit.loudnessDb!!.roundToInt()} → ${walk.loudnessDb!!.roundToInt()} dB",
-                    if (it <= -3) "Gdy uwagę zajmuje chodzenie, głos słabnie. Ćwicz: idź i mów „za dwóch”." else "Głośność bez zmian – świetnie.",
-                    if (it <= -3) R.color.warn else R.color.good) }
-                rateD?.let { o.card("Tempo mowy", "%.1f → %.1f syl/s".format(sit.speechRate, walk.speechRate),
-                    when {
-                        it > 15 -> "W ruchu mówisz szybciej – zwolnij, rób pauzy."
-                        it < -15 -> "W ruchu mówisz wolniej i z większymi przerwami – to normalne, gdy uwaga się dzieli."
-                        else -> "Tempo podobne."
-                    }, if (abs(it) > 15) R.color.warn else R.color.good) }
-                o.card("Przerwy na minutę", "%.0f → %.0f".format(sit.pausesPerMinute, walk.pausesPerMinute), "", R.color.text)
-                if (sit.clarityPct != null && walk.clarityPct != null) o.card("Wyraźne słowa", "${sit.clarityPct}% → ${walk.clarityPct}%",
-                    if (walk.clarityPct < sit.clarityPct - 10) "W ruchu mowa jest mniej wyraźna." else "", 
-                    if (walk.clarityPct < sit.clarityPct - 10) R.color.warn else R.color.good)
-                o.card("Słowa", "${sit.wordCount} → ${walk.wordCount}", "Liczba słów w 30 sekund.", R.color.text_secondary)
-                o.values = mapOf("loudDiff" to loudD, "rateDiff" to rateD, "loudWalk" to walk.loudnessDb,
-                    "clarityWalk" to walk.clarityPct?.toDouble(), "motion" to moving)
-                o.detail = ""
-            }
-            Exercise.MELODIC -> {
-                val pat = c.melodic
-                val pitches = VoiceAnalysis.syllablePitches(raw, pat.size) ?: return null
-                if (pitches.size < pat.size / 2) return null
-                val st = pitches.map { it?.let { hz -> VoiceAnalysis.semitones(hz) } }
-                val hi = pat.indices.filter { pat[it].second && it < st.size && st[it] != null }.map { st[it]!! }
-                val lo = pat.indices.filter { !pat[it].second && it < st.size && st[it] != null }.map { st[it]!! }
-                if (hi.isEmpty() || lo.isEmpty()) return null
-                val diff = hi.average() - lo.average()
-                val mid = (hi.average() + lo.average()) / 2
-                val marks = pat.indices.map { i ->
-                    val v = st.getOrNull(i)
-                    when {
-                        v == null -> null
-                        diff < 1.0 -> !pat[i].second
-                        else -> (v > mid) == pat[i].second
-                    }
-                }
-                val ok = marks.count { it == true }
-                val pct = 100.0 * ok / pat.size
-                o.headline = "Melodia zgodna w ${pct.roundToInt()}%"
-                o.headlineColor = if (pct >= 80) R.color.good else if (pct >= 50) R.color.warn else R.color.bad
-                o.card("Różnica dźwięków", "%+.1f półtonu".format(diff),
-                    when {
-                        diff >= 2.5 -> "Wyraźne dwa dźwięki – tak trzymać."
-                        diff >= 1.0 -> "Różnica jest, ale mała – wyższe sylaby śpiewaj jeszcze wyżej."
-                        else -> "Prawie jeden dźwięk – przesadź: sylaby ze strzałką wyraźnie wyżej, jak w piosence."
-                    }, if (diff >= 2.5) R.color.good else R.color.warn)
-                if (pitches.size != pat.size) o.card("Sylaby", "${pitches.size} z ${pat.size}",
-                    "Nie wszystkie sylaby były osobno – pomaga wolniejsze tempo i wyraźne otwieranie ust.", R.color.warn)
-                val sb = SpannableStringBuilder()
-                pat.forEachIndexed { i, (syl, high) ->
-                    val s0 = sb.length
-                    sb.append((if (high) "↑" else "") + syl)
-                    val m = marks.getOrNull(i)
-                    sb.setSpan(ForegroundColorSpan(color(when (m) { true -> R.color.good; false -> R.color.warn; null -> R.color.text_secondary })),
-                        s0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    if (high) sb.setSpan(StyleSpan(Typeface.BOLD), s0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    sb.append("  ")
-                }
-                o.colored = sb
-                o.values = mapOf("match" to pct, "step" to diff)
-                o.detail = pat.joinToString("") { it.first }
-            }
-            Exercise.PACING -> {
-                val hyp = VoskEngine.recognizeFree(r.pcm)
-                val ev = SentenceMatcher.evaluate(c.pacingSentence, hyp.words, hyp.wordConfidences)
-                val m = SpeechMetrics.compute(raw, words(hyp))
-                val acc = (ev.score * 100).roundToInt()
-                val taps = c.pacingTaps
-                val n = SentenceMatcher.tokens(c.pacingSentence).size
-                val iv = taps.zipWithNext { a, b -> (b - a) / 1000.0 }
-                val cv = if (iv.size >= 2) 100 * kotlin.math.sqrt(iv.sumOf { (it - iv.average()) * (it - iv.average()) } / iv.size) / iv.average() else null
-                val perMin = if (iv.isNotEmpty()) 60 / iv.average() else null
-                o.headline = "Wyraźne słowa: $acc%"
-                o.headlineColor = if (acc >= 85) R.color.good else if (acc >= 65) R.color.warn else R.color.bad
-                o.card("Dotknięcia", "${taps.size} z $n",
-                    if (taps.size == n) "Każde słowo miało swoje pole." else "Liczba dotknięć różni się od liczby słów – jedno słowo, jedno pole.",
-                    if (taps.size == n) R.color.good else R.color.warn)
-                cv?.let { o.card("Równość tempa", "${it.roundToInt()}% zmienności",
-                    if (it > 35) "Odstępy między słowami bardzo różne – spróbuj jak metronom." else "Równe, spokojne tempo.",
-                    if (it > 35) R.color.warn else R.color.good) }
-                perMin?.let { o.card("Tempo", "${it.roundToInt()} słów/min (%.1f syl/s)".format(m.speechRate),
-                    if (m.speechRate > 4.5) "Wciąż dość szybko – tablica ma pomóc zwolnić." else "Spokojne tempo – dobrze dla wyrazistości.",
-                    if (m.speechRate > 4.5) R.color.warn else R.color.good) }
-                o.colored = coloredText(ev.words)
-                o.values = mapOf("accuracy" to acc.toDouble(), "tapCv" to cv, "rate" to m.speechRate)
-                o.detail = c.pacingSentence
-            }
-            else -> return null
-        }
-        return o
-    }
-
-    private fun tremorLabel(level: Int) = when (level) {
-        0 -> "Nie widać drżenia głosu"
-        1 -> "Lekkie drżenie głosu"
-        else -> "Wyraźne drżenie głosu"
-    }
 
     // ------------------------------------------------------------- hałas tła
 
@@ -1537,12 +1052,6 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         tick()
     }
 
-    private fun slowa(n: Int) = when {
-        n == 1 -> "słowo"
-        n % 10 in 2..4 && n % 100 !in 12..14 -> "słowa"
-        else -> "słów"
-    }
-
     /** Lista słów do czytania; po próbie – przeczytane na zielono (niewyraźne na pomarańczowo), reszta szara. */
     private fun breathWordsPrompt(reached: Int, checks: List<SentenceMatcher.WordCheck>? = null): CharSequence {
         val sb = SpannableStringBuilder()
@@ -1565,55 +1074,50 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         return sb
     }
 
-    private fun words(h: VoskEngine.Hypothesis): List<SpeechMetrics.Word> = h.words.indices.mapNotNull { i ->
-        val s = h.starts.getOrNull(i) ?: return@mapNotNull null
-        val e = h.ends.getOrNull(i) ?: return@mapNotNull null
-        SpeechMetrics.Word(h.words[i], s, e, h.wordConfidences.getOrNull(i))
+    private fun toneColor(t: Tone) = when (t) {
+        Tone.TEXT -> R.color.text
+        Tone.SECONDARY -> R.color.text_secondary
+        Tone.GOOD -> R.color.good
+        Tone.WARN -> R.color.warn
+        Tone.BAD -> R.color.bad
+        Tone.ACCENT -> R.color.accent
     }
 
-    private fun speechCards(o: Out, m: SpeechMetrics.Result) {
-        m.clarityPct?.let {
-            o.card("Zrozumiałość", "$it%", if (it >= 85) "Wyraźnie." else "Część słów niewyraźna.",
-                if (it >= 85) R.color.good else R.color.warn)
-        }
-        m.loudnessDb?.let { db ->
-            val fade = m.fadeDb?.takeIf { it >= 4 }
-            o.card("Głośność", "${db.roundToInt()} dB",
-                (if (db < -38) "Cicho. " else "Dobra głośność. ") + (fade?.let { "Pod koniec ciszej o ${it.roundToInt()} dB." } ?: "Równo do końca."),
-                if (db < -38 || fade != null) R.color.warn else R.color.good)
-        }
-        o.card("Tempo", "%.1f syl/s".format(m.speechRate),
-            if (m.speechRate > 5) "Szybko – zwolnij." else if (m.speechRate < 2.5) "Wolno." else "Dobre tempo.",
-            if (m.speechRate in 2.5..5.0) R.color.good else R.color.warn)
-        if (m.verbalFillers.isNotEmpty()) {
-            val total = m.verbalFillers.values.sum()
-            o.card("Protezy językowe", "$total",
-                m.verbalFillers.entries.joinToString(", ") { "„${it.key}” ×${it.value}" } + ". Spróbuj zastąpić je pauzą.",
-                if (total >= 3) R.color.warn else R.color.good)
-        }
-        m.pitchRangeSt?.let {
-            o.card("Melodia", "%.1f półtonu".format(it), if (it < 3) "Monotonnie – więcej melodii." else "Żywa melodia.",
-                if (it < 3) R.color.warn else R.color.good)
-        }
-    }
-
-    private fun coloredText(checks: List<SentenceMatcher.WordCheck>): CharSequence {
+    private fun spans(segs: List<Seg>): CharSequence {
         val sb = SpannableStringBuilder()
-        checks.forEachIndexed { k, c ->
-            if (k > 0) sb.append(" ")
-            val s = sb.length
-            sb.append(c.word)
-            val col = when (c.status) {
-                WordStatus.OK -> R.color.good
-                WordStatus.UNCLEAR -> R.color.warn
-                WordStatus.WRONG, WordStatus.MISSING -> R.color.bad
-                WordStatus.SKIPPED -> R.color.text_secondary
-            }
-            sb.setSpan(ForegroundColorSpan(color(col)), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (c.status != WordStatus.OK) sb.setSpan(UnderlineSpan(), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        for (g in segs) {
+            val st = sb.length
+            sb.append(g.text)
+            val end = st + g.text.trimEnd().length
+            sb.setSpan(ForegroundColorSpan(color(toneColor(g.tone))), st, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (g.bold) sb.setSpan(StyleSpan(Typeface.BOLD), st, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (g.underline) sb.setSpan(UnderlineSpan(), st, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return sb
     }
+
+    /** Wynik ze wspólnej oceny → widok wyników na telefonie. */
+    private fun toOut(v: VResult): Out = Out(v.ex).also { o ->
+        o.headline = v.headline
+        o.headlineColor = toneColor(v.headlineTone)
+        v.cards.forEach { o.card(it.label, it.value, it.comment, toneColor(it.tone)) }
+        o.colored = v.colored?.let { spans(it) }
+        o.chart = v.chart
+        o.chartTitle = v.chartTitle
+        o.chartUnit = v.chartUnit
+        o.values = v.values
+        o.detail = v.detail
+    }
+
+    private fun words(h: VoskEngine.Hypothesis) = VoiceExerciseAnalyzer.words(h)
+    private fun speechCards(o: Out, m: SpeechMetrics.Result) {
+        val v = VResult(o.ex)
+        VoiceExerciseAnalyzer.speechCards(v, m)
+        v.cards.forEach { o.card(it.label, it.value, it.comment, toneColor(it.tone)) }
+    }
+    private fun coloredText(checks: List<SentenceMatcher.WordCheck>) = spans(VoiceExerciseAnalyzer.coloredText(checks))
+    private fun slowa(n: Int) = VoiceExerciseAnalyzer.slowa(n)
+    private fun tremorLabel(level: Int) = VoiceExerciseAnalyzer.tremorLabel(level)
 
     // ------------------------------------------------------- mówienie w rytm
 

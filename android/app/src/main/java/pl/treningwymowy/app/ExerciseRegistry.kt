@@ -104,11 +104,5 @@ object ExerciseRegistry {
     }
 
     /** Miary mowy spontanicznej jako mapa – do zapisu ćwiczeń, które je liczą (scenki, czytanie). */
-    fun speechValues(m: SpeechMetrics.Result): Map<String, Double?> = mapOf(
-        "duration" to m.durationSec, "words" to m.wordCount.toDouble(), "rate" to m.speechRate,
-        "articulation" to m.articulationRate, "pausesPerMin" to m.pausesPerMinute,
-        "longPauses" to m.longPauseCount.toDouble(), "loudness" to m.loudnessDb, "fade" to m.fadeDb,
-        "phraseDrop" to m.phraseEndDropDb, "pitchRange" to m.pitchRangeSt,
-        "clarity" to m.clarityPct?.toDouble(), "fillers" to m.fillerCount.toDouble()
-    )
+    fun speechValues(m: SpeechMetrics.Result): Map<String, Double?> = VoiceExerciseAnalyzer.speechValues(m)
 }
