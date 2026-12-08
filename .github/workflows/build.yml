@@ -1,0 +1,49 @@
+name: Budowanie
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Zbuduj APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Zmień nazwę
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk LepszaMowa-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: LepszaMowa-android.apk
+
+  release:
+    name: Wydanie „najnowsza”
+    needs: [android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Opublikuj pliki do pobrania
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release delete najnowsza --repo "$REPO" --cleanup-tag -y || true
+          gh release create najnowsza out/*/* --repo "$REPO" --target "$GITHUB_SHA" \
+            --title "Najnowsza wersja" \
+            --notes "Zbudowane automatycznie z ostatnich zmian. LepszaMowa-android.apk – aplikacja na telefon (Android 10+)."

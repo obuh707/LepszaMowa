@@ -1,0 +1,114 @@
+package pl.treningwymowy.app
+
+import pl.treningwymowy.app.SpontaneousHistory.Metric
+
+/** Wszystkie rodzaje ćwiczeń zapisywane w historii – z miarami do wykresów postępów. */
+object ExerciseRegistry {
+
+    class Info(val key: String, val title: String, val icon: String, val metrics: List<Metric>)
+
+    private val SPEECH = SpontaneousHistory.METRICS.filter { it.key != "score" }
+
+    val ALL: List<Info> = listOf(
+        Info("WORDS", "Słowa", "🔤", listOf(
+            Metric("firstTry", "Za 1. razem", "%", true), Metric("passed", "Zaliczone", "%", true))),
+        Info("SENTENCES", "Zdania", "📝", listOf(
+            Metric("firstTry", "Za 1. razem", "%", true), Metric("passed", "Zaliczone", "%", true))),
+        Info("TWISTERS", "Łamańce językowe", "👅", listOf(
+            Metric("firstTry", "Za 1. razem", "%", true), Metric("passed", "Zaliczone", "%", true))),
+        Info("STRESS", "Akcent w zdaniu", "❗", listOf(
+            Metric("firstTry", "Za 1. razem", "%", true), Metric("passed", "Zaliczone", "%", true))),
+    ) + SpontaneousContent.Task.values().map { t ->
+        Info(t.name, t.title, t.icon, listOf(Metric("score", scoreLabel(t), "", true)) + SPEECH)
+    } + listOf(
+        Info("VOWEL", "Długie „aaaa”", "🅰", listOf(
+            Metric("duration", "Czas", "s", true), Metric("loudness", "Głośność", "dB", true),
+            Metric("loudnessSd", "Wahania głośności", "dB", false), Metric("drop", "Słabnięcie", "dB", false),
+            Metric("pitchSd", "Wahania tonu", "półt.", false), Metric("tremorF0", "Drżenie tonu", "%", false),
+            Metric("tremorAmp", "Drżenie głośności", "%", false))),
+        Info(CheckupActivity.KEY, "Test tygodniowy", "📋", CheckupActivity.METRICS.map { Metric(it.key, it.label, it.unit, it.higher) }),
+        Info("TREMOR", "Drżenie głosu", "〰", listOf(
+            Metric("tremorF0", "Drżenie tonu", "%", false), Metric("tremorAmp", "Drżenie głośności", "%", false),
+            Metric("tremorHz", "Rytm drżenia", "Hz", null), Metric("jitter", "Jitter", "%", false),
+            Metric("shimmer", "Shimmer", "%", false), Metric("pitch", "Wysokość głosu", "Hz", null))),
+        Info("FATIGUE", "Test zmęczenia głosu", "🔋", listOf(
+            Metric("drop", "Spadek głośności", "dB", false), Metric("pitchChange", "Zmiana wysokości", "półt.", null),
+            Metric("count", "Doliczono do", "", true))),
+        Info("NOISE", "Mówienie w hałasie", "🔊", listOf(
+            Metric("inZone", "W strefie", "%", true), Metric("snr", "Przewaga nad szumem", "dB", true),
+            Metric("loudness", "Głośność", "dB", true))),
+        Info("WALK", "Mówienie w ruchu", "🚶", listOf(
+            Metric("loudDiff", "Zmiana głośności w ruchu", "dB", true), Metric("rateDiff", "Zmiana tempa w ruchu", "%", null),
+            Metric("clarityWalk", "Wyraźność w ruchu", "%", true))),
+        Info("MELODIC", "Mowa śpiewana", "🎶", listOf(
+            Metric("match", "Zgodność melodii", "%", true), Metric("step", "Różnica dźwięków", "półt.", true))),
+        Info("PACING", "Tablica tempa", "🟦", listOf(
+            Metric("accuracy", "Wyraźne słowa", "%", true), Metric("tapCv", "Nierówność tempa", "%", false),
+            Metric("rate", "Tempo", "syl/s", null))),
+        Info("COUNT", "Liczenie na oddechu", "🔢", listOf(
+            Metric("count", "Doliczono do", "", true), Metric("fade", "Słabnięcie głosu", "dB", false),
+            Metric("loudness", "Głośność", "dB", true))),
+        Info("ZONE", "Zielona strefa", "🟩", listOf(
+            Metric("inZone", "W strefie", "%", true), Metric("below", "Za cicho", "%", false),
+            Metric("loudness", "Głośność", "dB", true))),
+        Info("GLIDE", "Zjeżdżalnia tonu", "🎢", listOf(Metric("range", "Rozpiętość", "półtony", true))),
+        Info("INTONATION", "Pytanie/stwierdzenie", "❓", listOf(
+            Metric("correct", "Trafność", "%", true), Metric("change", "Zmiana tonu na końcu", "półt.", null))),
+        Info("DDK", "Pa-ta-ka", "🥁", listOf(
+            Metric("rate", "Sylaby na sekundę", "syl/s", true), Metric("regularity", "Nierówność", "%", false),
+            Metric("drop", "Słabnięcie", "dB", false))),
+        Info("RHYTHM", "Mówienie w rytm", "🎼", listOf(
+            Metric("deviation", "Odchylenie od rytmu", "%", false), Metric("accuracy", "Wyraźne słowa", "%", true),
+            Metric("fadeChange", "Zmiana tempa bez rytmu", "%", null), Metric("freeRate", "Tempo bez rytmu", "syl/s", null))),
+        Info("SCENE", "Scenki", "🎭", SPEECH),
+        Info("BREATH_WORDS", "Słowa na jednym oddechu", "🌬", listOf(
+            Metric("count", "Liczba słów", "", true), Metric("duration", "Czas wydechu", "s", true))),
+        Info("EXHALE", "Długi wydech", "🕯", listOf(
+            Metric("duration", "Czas", "s", true), Metric("loudnessSd", "Nierówność", "dB", false),
+            Metric("drop", "Słabnięcie", "dB", false))),
+        Info("PUFFS", "Migający płomień", "🔥", listOf(
+            Metric("puffs", "Liczba wydechów", "", true), Metric("rate", "Na sekundę", "", true))),
+        Info("RELAX", "Rozluźnienie", "🧘", listOf(Metric("minutes", "Czas", "min", true))),
+        Info("LOGOTOMY", "Sylaby (logotomy)", "🔡", listOf(
+            Metric("match", "Zgodność liczby sylab", "%", true), Metric("regularity", "Nierówność rytmu", "%", false),
+            Metric("drop", "Słabnięcie", "dB", false))),
+        Info("EMOTION", "Jedno zdanie – różne emocje", "🎭", listOf(
+            Metric("pitchSpread", "Różnica tonu", "półt.", true), Metric("loudSpread", "Różnica głośności", "dB", true),
+            Metric("range", "Melodia", "półt.", true))),
+        Info("LONG_READ", "Dłuższy tekst", "📄", listOf(
+            Metric("accuracy", "Poprawne słowa", "%", true)) + SPEECH)
+    )
+
+    fun get(key: String) = ALL.firstOrNull { it.key == key }
+
+    fun scoreLabel(t: SpontaneousContent.Task) = when (t) {
+        SpontaneousContent.Task.STORY3, SpontaneousContent.Task.RETELL -> "Słowa kluczowe %"
+        SpontaneousContent.Task.CATEGORY -> "Liczba słów"
+        SpontaneousContent.Task.PICTURE -> "Różne słowa"
+        SpontaneousContent.Task.QUESTION -> "Długość (słowa)"
+        SpontaneousContent.Task.STRUCTURE, SpontaneousContent.Task.SELL, SpontaneousContent.Task.SPINE -> "Kroki planu %"
+        SpontaneousContent.Task.BREVITY -> "Trafność długości %"
+        SpontaneousContent.Task.YES_AND -> "„Tak, i…” %"
+        SpontaneousContent.Task.SUMMARY -> "Najważniejsze informacje %"
+        SpontaneousContent.Task.WRONG_NAME -> "Nazwane przedmioty"
+        SpontaneousContent.Task.CALM_REPLY -> "Spokojna odpowiedź %"
+        SpontaneousContent.Task.HUMOR -> "Kroki planu %"
+        SpontaneousContent.Task.OPENING -> "Mocny początek %"
+        SpontaneousContent.Task.SENSES -> "Zmysły %"
+        SpontaneousContent.Task.SMALL_TALK -> "Pogawędka %"
+        SpontaneousContent.Task.OPEN_QUESTION -> "Pytanie otwarte %"
+        SpontaneousContent.Task.PUNCHLINE -> "Pauza i puenta %"
+        SpontaneousContent.Task.LETTER -> "Słowa na literę"
+        SpontaneousContent.Task.SPAN -> "Najdłuższe zdanie (słowa)"
+        SpontaneousContent.Task.AUTOMATIC -> "Poprawnie %"
+    }
+
+    /** Miary mowy spontanicznej jako mapa – do zapisu ćwiczeń, które je liczą (scenki, czytanie). */
+    fun speechValues(m: SpeechMetrics.Result): Map<String, Double?> = mapOf(
+        "duration" to m.durationSec, "words" to m.wordCount.toDouble(), "rate" to m.speechRate,
+        "articulation" to m.articulationRate, "pausesPerMin" to m.pausesPerMinute,
+        "longPauses" to m.longPauseCount.toDouble(), "loudness" to m.loudnessDb, "fade" to m.fadeDb,
+        "phraseDrop" to m.phraseEndDropDb, "pitchRange" to m.pitchRangeSt,
+        "clarity" to m.clarityPct?.toDouble(), "fillers" to m.fillerCount.toDouble()
+    )
+}

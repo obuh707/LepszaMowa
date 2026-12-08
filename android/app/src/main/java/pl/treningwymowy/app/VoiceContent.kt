@@ -1,0 +1,283 @@
+package pl.treningwymowy.app
+
+/** Treści ćwiczeń głosu i artykulacji. */
+object VoiceContent {
+
+    /** Sekcje menu ćwiczeń głosu (w kolejności). */
+    val SECTIONS = linkedMapOf(
+        "breath" to "Oddech",
+        "voice" to "Głos i głośność",
+        "melody" to "Melodia, rytm i tempo",
+        "art" to "Artykulacja",
+        "life" to "Mowa w prawdziwych warunkach",
+        "measure" to "Pomiary"
+    )
+
+    enum class Exercise(val title: String, val icon: String, val instruction: String, val section: String) {
+        EXHALE("Długi wydech – świeca", "🕯",
+            "Trzymaj telefon ok. 20 cm od ust. Weź szybki wdech nosem i wydychaj na „ffff” jak najdłużej i jak najrówniej – pasek ma się nie chwiać.", "breath"),
+        PUFFS("Migający płomień", "🔥",
+            "Dmuchaj krótkimi wydechami „f! f! fff! f!” – raz krótko, raz dłużej, jakbyś poruszał płomieniem świecy. Przez 10 sekund.", "breath"),
+        BREATH_WORDS("Ile słów na jednym oddechu", "🌬",
+            "Weź głęboki wdech i czytaj słowa po kolei na jednym wydechu, bez dobierania powietrza. Gdy zabraknie tchu – po prostu przestań.", "breath"),
+        COUNT("Liczenie na jednym oddechu", "🔢",
+            "Weź oddech i licz na głos „jeden, dwa, trzy…” na jednym wydechu – głośno do samego końca.", "breath"),
+        VOWEL("Długie „aaaa”", "🅰",
+            "Weź głęboki oddech i wydłużaj „aaaa” tak długo, jak możesz – równo i mocno, do końca oddechu.", "voice"),
+        ZONE("Zielona strefa głośności", "🟩",
+            "Czytaj tekst na głos tak, by wskaźnik głośności był w zielonej strefie.", "voice"),
+        EMOTION("Jedno zdanie – różne emocje", "🎭",
+            "Przeczytaj to samo zdanie trzy razy, za każdym razem z inną emocją. Przesadzaj śmiało – to ćwiczenie melodii i głośności.", "melody"),
+        GLIDE("Zjeżdżalnia tonu", "🎢",
+            "Na „aaaa” przejedź głosem od najniższego do najwyższego tonu i z powrotem w dół.", "melody"),
+        INTONATION("Pytanie czy stwierdzenie", "❓",
+            "Przeczytaj zdanie z właściwą intonacją: pytanie – ton w górę na końcu, stwierdzenie – w dół.", "melody"),
+        MELODIC("Mowa śpiewana (dwa dźwięki)", "🎶",
+            "Wypowiedz zwrot śpiewnie, na dwóch dźwiękach: sylaby ze strzałką ↑ wyżej, pozostałe niżej. Telefon wibracją podaje rytm – po jednej sylabie na wibrację. Najpierw posłuchaj wzoru (🔊).", "melody"),
+        RHYTHM("Mówienie w rytm", "🎼",
+            "Mów po jednej sylabie na każde uderzenie – podświetlona sylaba pokazuje, gdzie jesteś.", "melody"),
+        PACING("Tablica tempa", "🟦",
+            "Czytaj zdanie i przy każdym słowie dotknij kolejnego pola. Jedno słowo – jedno dotknięcie. To Ty nadajesz tempo – spokojnie i równo.", "melody"),
+        LOGOTOMY("Sylaby (logotomy)", "🔡",
+            "Czytaj sylaby wyraźnie i równo, w spokojnym tempie. Każda sylaba osobno, z pracą warg i języka.", "art"),
+        DDK("Pa-ta-ka", "🥁",
+            "Powtarzaj sylaby jak najszybciej, ale równo i wyraźnie, przez około 8 sekund.", "art"),
+        TWISTERS("Łamańce językowe", "👅",
+            "Czytaj łamańce językowe – każde słowo jest oceniane osobno.", "art"),
+        LONG_READ("Czytanie dłuższego tekstu", "📄",
+            "Przeczytaj cały tekst na głos. Sprawdzimy, czy głośność i wyraźność utrzymują się do końca.", "life"),
+        SCENE("Scenki z życia", "🎭",
+            "Lektor jest drugą osobą w rozmowie. Odpowiadaj pełnymi zdaniami.", "life"),
+        NOISE("Mówienie w hałasie", "🔊",
+            "Telefon włączy szum tła. Przez pierwsze 2 sekundy nic nie mów (pomiar szumu), potem czytaj tekst tak, żeby przebić się przez gwar – wskaźnik w zielonej strefie. Zacznij od cichego szumu i podnoś poziom, gdy będzie łatwo.", "life"),
+        WALK("Mówienie w ruchu", "🚶",
+            "Dwie próby po 30 sekund: najpierw mów na siedząco, potem to samo w czasie chodzenia. Trzymaj telefon w ręce, tak samo w obu próbach (nie w kieszeni).", "life"),
+        TREMOR("Drżenie głosu", "〰",
+            "Mów „aaaa” spokojnie, w wygodnej wysokości i zwykłej głośności, przez ok. 7 sekund. Nie rób crescendo – liczy się równy dźwięk. Telefon ok. 20 cm od ust.", "measure"),
+        FATIGUE("Test zmęczenia głosu", "🔋",
+            "Policz na głos od 1 do 50, w zwykłym tempie i głośności (oddech bierz, kiedy chcesz). Sprawdzimy, czy pod koniec głos słabnie lub zmienia wysokość.", "measure")
+    }
+
+    // ---------------------------------------------------------------- mowa śpiewana
+
+    /** Zwroty do intonowania na dwóch dźwiękach (sylaba akcentowana – wyżej). */
+    val MELODIC_PHRASES = listOf("dzień dobry", "dziękuję bardzo", "poproszę wodę", "dobranoc", "do widzenia",
+        "smacznego", "mam na imię", "chcę herbaty", "gdzie jest łazienka", "pomóż mi proszę", "miłego dnia",
+        "otwórz okno", "zamknij drzwi", "wszystkiego dobrego", "jestem głodny", "idę spać", "czekam na ciebie",
+        "dobrze się czuję", "zadzwoń do mnie", "kocham was bardzo", "jutro sobota", "piękna pogoda")
+
+    /** Sylaby zwrotu i to, czy są „wysokie” (przedostatnia sylaba słowa wielosylabowego). */
+    fun melodicPattern(phrase: String): List<Pair<String, Boolean>> {
+        val words = phrase.split(" ").filter { it.isNotBlank() }
+        val out = ArrayList<Pair<String, Boolean>>()
+        for (w in words) {
+            val syl = VoiceAnalysis.syllabify(w)
+            syl.forEachIndexed { i, s -> out.add(s to (syl.size >= 2 && i == syl.size - 2)) }
+        }
+        return out
+    }
+
+    // ---------------------------------------------------------------- hałas
+
+    class NoiseType(val key: String, val label: String)
+    val NOISES = listOf(NoiseType("cafe", "☕ gwar kawiarni"), NoiseType("street", "🚗 ulica"), NoiseType("tv", "📺 szum"))
+    /** Poziomy szumu (ok. 6 dB różnicy między kolejnymi). Zaczynamy od cichego i podnosimy, gdy idzie dobrze. */
+    val NOISE_LEVELS = listOf("1 bardzo cichy" to 0.025, "2 cichy" to 0.05, "3 średni" to 0.10, "4 głośny" to 0.18)
+    const val NOISE_DEFAULT = 0.05
+
+    // ---------------------------------------------------------------- mowa w ruchu
+
+    val WALK_TOPICS = listOf("Opowiadaj, co dziś jadłeś i co lubisz jeść.", "Opowiadaj, jak wygląda Twoje mieszkanie.",
+        "Opowiadaj o swoim ulubionym miejscu na spacer.", "Opisz, co robiłeś wczoraj od rana do wieczora.",
+        "Opowiadaj o swojej rodzinie.", "Opowiadaj o ostatnich wakacjach.", "Opowiadaj, jak przygotować Twoje ulubione danie.")
+    const val WALK_MS = 30_000
+
+    val TONGUE_TWISTERS = listOf(
+        "Stół z powyłamywanymi nogami.",
+        "Król Karol kupił królowej Karolinie korale koloru koralowego.",
+        "Czarna krowa w kropki bordo gryzła trawę, kręcąc mordą.",
+        "Szedł Sasza suchą szosą.",
+        "Trzy pstrągi w trzcinach trzepotały trzema płetwami.",
+        "Szczupły szczupak szczerzył szczęki w szuwarach.",
+        "Cieśla ciesał cienkie deski w cieniu cisów.",
+        "Rozrzucone rzodkiewki rzucały rzęsisty cień.",
+        "Pchła pchnęła pchłę, a pchła pchłę pchnęła.",
+        "Wróbel wrócił w wiosenny wieczór do wierzby.",
+        "Dzięcioł dziobał dziuplę w dziewięciu drzewach.",
+        "Grzegorz grzebał grzebieniem w grządce z grzybami.",
+        "Kasia kosiła kosą krzaki koło kościoła.",
+        "Żaba żuła żółte żołędzie na żwirze.",
+        // głoski szumiące
+        "Sześć szarych szczurów szuka szczypiorku w szopie.",
+        "Szymon szyje szare szorty z szorstkiego szalu.",
+        "Czujna czapla czeka, czy czarny czajnik czknie.",
+        "Pszczółka brzęczy w szczelinie zaszronionej szyby.",
+        // syczące i ciszące
+        "Zośka z Zuzią zbierały zioła za zagrodą.",
+        "Cicha ciocia ciągnie ciężkie ciasto z cieplarni.",
+        "Siedem sikorek siedziało na sośnie przy sianie.",
+        "Ćma ćwiczyła ćwierkanie z ćwierkającym wróblem.",
+        "Dźwig dźwiga dziesięć dzwonów do dzwonnicy.",
+        // r i l
+        "Rudy rak rano rwał różowe róże przy rowie.",
+        "Trzech tragarzy targało trzy trzeszczące skrzynie.",
+        "Lena lubi lody z lodówki w lilowej lodziarni.",
+        "Lata leciały, lecz lipa ledwo urosła.",
+        "Karol i Klara kroili kalarepę na kolację.",
+        // tylnojęzykowe i wargowe
+        "Kuba kupił kubek kakao w kiosku koło kina.",
+        "Gruby gołąb gruchał głośno na gałęzi grabu.",
+        "Chudy chomik chrupał chrupki w chłodnej chatce.",
+        "Mama myje miskę, a Michał myje miotłę.",
+        "Bardzo bogaty baran bawił się bębenkiem.",
+        "Wesoła wiewiórka wiozła wiśnie wiklinowym wózkiem.",
+        "Fryderyk fruwał fantazyjnie na fioletowym fotelu.",
+        // nosowe i zbitki
+        "Pięć pięknych pąków przy płocie pękło w południe.",
+        "Gęś gęga, gąsior gęga, gąsięta też gęgają.",
+        "Krzysiek krzyczał, że krzesło skrzypi w przedpokoju.",
+        "Strzyżyk strzepnął strzępek z pstrokatego płaszcza.",
+        "Pstrokaty pstrąg prześlizgnął się pod przęsłem."
+    )
+
+    class IntonationItem(val text: String, val question: Boolean)
+
+    /** Te same słowa – raz jako pytanie, raz jako stwierdzenie. */
+    val INTONATION_BASES = listOf(
+        "Idziesz do domu", "Mama już wróciła", "Jutro będzie padać", "To jest twoja książka",
+        "Kupiłeś chleb", "Zamknąłeś drzwi", "Pociąg już odjechał", "Masz wolny wieczór",
+        "Obiad jest gotowy", "Dzwonił do ciebie lekarz", "Lubisz kawę z mlekiem", "Spotkamy się w niedzielę",
+        "Dzieci już śpią", "Sklep jest otwarty", "Babcia przyjedzie w sobotę", "Pada śnieg",
+        "Wyłączyłeś światło", "Zjesz z nami kolację", "Pies był na spacerze", "Autobus się spóźnia",
+        "Lubisz pierogi", "Czytałeś tę książkę", "Kot wszedł na dach", "Masz bilet",
+        "Woda już się gotuje", "Jedziemy jutro nad jezioro", "Dostałeś moją wiadomość", "Listonosz już był",
+        "Znasz drogę", "To był twój pomysł"
+    )
+
+    fun intonationItems(): List<IntonationItem> =
+        INTONATION_BASES.flatMap { listOf(IntonationItem("$it?", true), IntonationItem("$it.", false)) }
+
+    val DDK_VARIANTS = listOf("pa-pa-pa", "ta-ta-ta", "ka-ka-ka", "pa-ta-ka")
+
+    /** Zdania neutralne do czytania z różnymi emocjami (ćwiczenie interpretacyjne). */
+    val EMOTION_SENTENCES = listOf(
+        "Wróciłeś wcześniej.", "Jutro jedziemy nad morze.", "To jest twój prezent.", "Pociąg już przyjechał.",
+        "Zostało nam tylko pięć minut.", "Dzwonił do ciebie sąsiad.", "Kupiłam nowy płaszcz.",
+        "Dziś będzie padał śnieg.", "Spotkamy się w sobotę.", "Ktoś zostawił otwarte okno.",
+        "Obiad stoi na stole.", "Wygraliśmy ten mecz.",
+        "Ktoś puka do drzwi.", "Zgasło światło.", "Babcia przyjedzie jutro.", "Skończyło się mleko.",
+        "Dostałem list z urzędu.", "Pada deszcz.", "Autobus właśnie odjechał.", "Wygrałam sto złotych.",
+        "Kot przyniósł mysz.", "Zaprosili nas na wesele.", "Sklep jest już zamknięty.", "Ten film trwa trzy godziny.",
+        "Sąsiedzi znowu robią remont.", "Mamy nowego wnuka.", "Klucze zostały w domu.", "Lekarz chce się ze mną zobaczyć.",
+        "Spadł pierwszy śnieg.", "To już ostatni kawałek ciasta."
+    )
+
+    /** (polecenie, krótka nazwa) – po trzy losowe na jedną rundę. */
+    val EMOTIONS = listOf(
+        "z radością" to "radość", "ze smutkiem" to "smutek", "ze zdziwieniem" to "zdziwienie",
+        "ze złością" to "złość", "spokojnie, jak lektor wiadomości" to "spokój",
+        "z dumą" to "duma", "z obawą" to "obawa"
+    )
+
+    /**
+     * Logotomy – sylaby bez znaczenia do ćwiczeń dykcyjnych, generowane:
+     * spółgłoska + szereg samogłosek (a, o, e, u, i, y) w kilku układach.
+     * Zwraca (tekst do przeczytania, oczekiwana liczba sylab).
+     */
+    enum class LogoPattern(val label: String) { CV("pa po pe…"), VCV("apa opo…"), CVC("pap pop…"), CLUSTER("tra tro…") }
+
+    private val VOWELS6 = listOf("a", "o", "e", "u", "i", "y")
+    // spółgłoski twarde: po nich zamiast „i” piszemy „y” tam, gdzie „i” nie występuje (sz, cz, ż, rz, c, s, z, dz)
+    private val HARD = listOf("sz", "cz", "ż", "rz", "c", "s", "z", "dz")
+    private val CONSONANTS = listOf("p", "b", "m", "t", "d", "n", "k", "g", "l", "r", "f", "w", "ch",
+        "s", "z", "c", "sz", "ż", "cz")
+    private val SOFT = listOf("ś" to "si", "ź" to "zi", "ć" to "ci", "dź" to "dzi", "ń" to "ni")
+    private val CLUSTERS = listOf("tr", "kr", "pr", "br", "dr", "gr", "pl", "bl", "kl", "st", "sk", "szcz",
+        "strz", "pt", "tk", "wzd", "chrz", "spr")
+
+    private fun vowelsFor(c: String) = if (c in HARD) listOf("a", "o", "e", "u", "y") else VOWELS6
+
+    fun logotomy(pattern: LogoPattern): Pair<String, Int> = when (pattern) {
+        LogoPattern.CV -> {
+            if (Math.random() < 0.25) {
+                val (_, sp) = SOFT.random()                    // np. sia sio sie siu si
+                listOf("${sp}a", "${sp}o", "${sp}e", "${sp}u", sp).joinToString("  ") to 5
+            } else {
+                val c = CONSONANTS.random()
+                val v = vowelsFor(c)
+                v.joinToString("  ") { c + it } to v.size
+            }
+        }
+        LogoPattern.VCV -> {
+            // tylko spółgłoski, które wyraźnie przerywają dźwięk – inaczej „ala” zlewa się w jedną sylabę
+            val c = listOf("p", "b", "t", "d", "k", "g", "f", "s", "sz").random()
+            val v = vowelsFor(c)
+            v.joinToString("  ") { it + c + it } to v.size * 2
+        }
+        LogoPattern.CVC -> {
+            val c = listOf("p", "b", "t", "d", "k", "g", "m", "n", "l", "r", "f", "s", "sz", "cz").random()
+            val v = vowelsFor(c)
+            v.joinToString("  ") { c + it + c } to v.size
+        }
+        LogoPattern.CLUSTER -> {
+            val c = CLUSTERS.random()
+            val v = if (c.endsWith("cz") || c.endsWith("rz") || c.endsWith("z")) listOf("a", "o", "e", "u", "y")
+                else VOWELS6
+            v.joinToString("  ") { c + it } to v.size
+        }
+    }
+
+    class Scene(val title: String, val lines: List<Pair<String, String>>)   // (kwestia lektora, podpowiedź)
+
+    val SCENES = listOf(
+        Scene("W kawiarni", listOf(
+            "Dzień dobry! Co podać?" to "np. kawę, herbatę, ciastko",
+            "Dużą czy małą?" to "wybierz i powiedz, z czym",
+            "Coś jeszcze do tego?" to "może coś słodkiego?",
+            "Płaci pan kartą czy gotówką?" to "odpowiedz i podziękuj",
+            "Dziękuję, smacznego! Zapraszam ponownie." to "pożegnaj się")),
+        Scene("Telefon do przychodni", listOf(
+            "Przychodnia, słucham?" to "przedstaw się i powiedz, w jakiej sprawie dzwonisz",
+            "Do którego lekarza chce się pan zapisać?" to "podaj lekarza lub specjalność",
+            "Jaki jest pana numer telefonu?" to "podaj numer, cyfra po cyfrze",
+            "Pasuje wtorek o dziesiątej?" to "zgódź się albo zaproponuj inny termin",
+            "Dobrze, zapisałam. Proszę przyjść dziesięć minut wcześniej." to "podziękuj i pożegnaj się")),
+        Scene("Pytanie o drogę", listOf(
+            "Przepraszam, czy wie pan, jak dojść na dworzec?" to "wytłumacz drogę",
+            "Czy to daleko? Zdążę dojść w dziesięć minut?" to "oceń odległość",
+            "A jest tam po drodze jakiś sklep?" to "opisz, co jest po drodze",
+            "Bardzo dziękuję za pomoc!" to "odpowiedz uprzejmie")),
+        Scene("W sklepie", listOf(
+            "Dzień dobry, w czym mogę pomóc?" to "powiedz, czego szukasz",
+            "Jaki rozmiar pan nosi?" to "podaj rozmiar lub opisz",
+            "Mamy w kolorze czarnym i granatowym. Który woli pan?" to "wybierz i uzasadnij",
+            "Przymierzalnia jest po lewej. Pasuje?" to "powiedz, czy pasuje",
+            "Czy zapakować na prezent?" to "odpowiedz")),
+        Scene("Rozmowa z sąsiadem", listOf(
+            "Dzień dobry! Dawno pana nie widziałem. Co słychać?" to "opowiedz, co u ciebie",
+            "A jak zdrowie rodziny?" to "opowiedz o bliskich",
+            "Wybiera się pan gdzieś w weekend?" to "powiedz o planach",
+            "Słyszał pan, że będą remontować naszą ulicę?" to "wyraź swoje zdanie",
+            "No to do zobaczenia!" to "pożegnaj się")),
+        Scene("U lekarza", listOf(
+            "Dzień dobry, proszę usiąść. Co pana do mnie sprowadza?" to "opisz, co dolega",
+            "Od kiedy to trwa?" to "podaj, od kiedy",
+            "Czy bierze pan jakieś leki?" to "wymień leki lub powiedz, że nie",
+            "Dobrze, wypiszę receptę. Ma pan jeszcze jakieś pytania?" to "zadaj pytanie lub podziękuj"))
+    )
+
+    /** Teksty do dłuższego czytania i do „zielonej strefy”. */
+    val READING_TEXTS: List<Pair<String, String>> =
+        SpontaneousContent.STORIES.map { it.title to it.text } + listOf(
+            "Jesień w parku" to "Jesienią park wygląda zupełnie inaczej niż latem. Liście na drzewach zmieniają kolor " +
+                "na żółty, pomarańczowy i czerwony. Wiatr strąca je na alejki, a dzieci z radością biegają po " +
+                "szeleszczących stertach. Wiewiórki zbierają orzechy i chowają je na zimę. Starsi ludzie siadają " +
+                "na ławkach i wystawiają twarze do ostatnich ciepłych promieni słońca. Wieczorem robi się chłodno, " +
+                "więc spacerowicze zapinają płaszcze i wracają do domów na gorącą herbatę.",
+            "Targ w sobotę" to "W każdą sobotę na rynku odbywa się targ. Rolnicy przywożą świeże warzywa, owoce, jajka " +
+                "i domowe sery. Pani Krystyna sprzedaje miód z własnej pasieki, a jej mąż – kiszone ogórki. " +
+                "Klienci przychodzą wcześnie rano, żeby wybrać najlepsze produkty. Można tu porozmawiać, " +
+                "zapytać o przepis i spróbować czegoś nowego. Koło południa stragany pustoszeją, " +
+                "a sprzedawcy pakują skrzynki i odjeżdżają do domów."
+        )
+}

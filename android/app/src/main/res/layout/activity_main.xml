@@ -1,0 +1,593 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <!-- Ekran startowy: kafelki działów -->
+    <ScrollView
+        android:id="@+id/homePanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:paddingTop="22dp"
+            android:paddingBottom="18dp">
+
+            <TextView
+                android:id="@+id/greetingText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="30sp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/accent_dark" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textSize="17sp"
+                android:textColor="@color/accent" />
+
+            <TextView
+                android:id="@+id/streakPill"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_pill"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:textSize="17sp"
+                android:textColor="@color/accent_dark" />
+
+            <TextView
+                android:id="@+id/weekText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:lineSpacingExtra="3dp"
+                android:textSize="15sp"
+                android:textColor="@color/text"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/tileWords"
+                    style="@style/Tile"
+                    android:layout_marginEnd="12dp">
+
+                    <TextView style="@style/TileIcon" android:text="🔤" />
+                    <TextView style="@style/TileTitle" android:text="Słowa i zdania" />
+                    <TextView style="@style/TileSub" android:text="wymowa, akcent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileSpontaneous"
+                    style="@style/Tile">
+
+                    <TextView style="@style/TileIcon" android:text="💬" />
+                    <TextView style="@style/TileTitle" android:text="Mowa spontaniczna" />
+                    <TextView style="@style/TileSub" android:text="pytania, scenki" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/tileVoice"
+                    style="@style/Tile"
+                    android:layout_marginEnd="12dp">
+
+                    <TextView style="@style/TileIcon" android:text="🎵" />
+                    <TextView style="@style/TileTitle" android:text="Ćwiczenia głosu" />
+                    <TextView style="@style/TileSub" android:text="głośność, rytm" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileRelax"
+                    style="@style/Tile">
+
+                    <TextView style="@style/TileIcon" android:text="🧘" />
+                    <TextView style="@style/TileTitle" android:text="Oddech i luz" />
+                    <TextView style="@style/TileSub" android:text="rozluźnienie" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/tilePlan"
+                    style="@style/Tile"
+                    android:layout_marginEnd="12dp">
+
+                    <TextView style="@style/TileIcon" android:text="📅" />
+                    <TextView style="@style/TileTitle" android:text="Plan dnia" />
+                    <TextView style="@style/TileSub" android:text="10 minut dziennie" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileProgress"
+                    style="@style/Tile">
+
+                    <TextView style="@style/TileIcon" android:text="📈" />
+                    <TextView style="@style/TileTitle" android:text="Postępy" />
+                    <TextView style="@style/TileSub" android:text="wykresy" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/tileCheckup"
+                    style="@style/Tile"
+                    android:layout_marginEnd="12dp">
+
+                    <TextView style="@style/TileIcon" android:text="📋" />
+                    <TextView style="@style/TileTitle" android:text="Test tygodniowy" />
+                    <TextView android:id="@+id/tileCheckupSub" style="@style/TileSub" android:text="raport dla logopedy" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileSwallow"
+                    style="@style/Tile">
+
+                    <TextView style="@style/TileIcon" android:text="💧" />
+                    <TextView style="@style/TileTitle" android:text="Przełykanie" />
+                    <TextView android:id="@+id/tileSwallowSub" style="@style/TileSub" android:text="przypomnienia" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/homePlanButton"
+                style="@style/PrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:layout_marginTop="18dp"
+                android:text="▶  Zacznij plan dnia"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/versionText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:textSize="13sp"
+                android:textColor="@color/text_secondary" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Ustawienia ćwiczeń ze słowami i zdaniami -->
+    <ScrollView
+        android:id="@+id/startPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/backHomeButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minHeight="44dp"
+                    android:text="‹ Menu"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:text="Słowa i zdania"
+                    android:textSize="26sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/accent_dark" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/startInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:textSize="18sp"
+                android:textColor="@color/text_secondary" />
+
+            <TextView
+                style="@style/SectionLabel"
+                android:text="@string/label_mode" />
+
+            <RadioGroup
+                android:id="@+id/modeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/modeWords"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/mode_words"
+                    android:textSize="20sp" />
+
+                <RadioButton
+                    android:id="@+id/modeSentences"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/mode_sentences"
+                    android:textSize="20sp" />
+            </RadioGroup>
+
+            <CheckBox
+                android:id="@+id/stressCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/stress_option"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/stressInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="32dp"
+                android:paddingBottom="8dp"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary" />
+
+            <Button
+                android:id="@+id/setButton"
+                style="@style/PrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginBottom="8dp"
+                android:textSize="18sp"
+                android:maxLines="1"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="11sp"
+                android:autoSizeMaxTextSize="18sp" />
+
+            <Button
+                android:id="@+id/editListButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/edit_list"
+                android:textSize="18sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="18sp" />
+
+            <TextView
+                style="@style/SectionLabel"
+                android:text="@string/label_options" />
+
+            <CheckBox
+                android:id="@+id/lectorCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lector"
+                android:textSize="19sp" />
+
+            <CheckBox
+                android:id="@+id/warmupCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Najpierw minuta spokojnego oddechu"
+                android:textSize="19sp" />
+
+            <CheckBox
+                android:id="@+id/manualCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mikrofon włączam sam („Mów teraz”)"
+                android:textSize="19sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Długość sesji"
+                android:textSize="16sp"
+                android:textColor="@color/text_secondary" />
+
+            <RadioGroup
+                android:id="@+id/lengthGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/len10"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="10"
+                    android:textSize="18sp" />
+
+                <RadioButton
+                    android:id="@+id/len20"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="20"
+                    android:textSize="18sp" />
+
+                <RadioButton
+                    android:id="@+id/lenAll"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="wszystkie"
+                    android:textSize="18sp" />
+            </RadioGroup>
+
+            <CheckBox
+                android:id="@+id/shuffleCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/shuffle"
+                android:textSize="19sp" />
+
+            <CheckBox
+                android:id="@+id/recordCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/save_recordings"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/recordInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="32dp"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary" />
+
+            <TextView
+                style="@style/SectionLabel"
+                android:text="@string/label_engine" />
+
+            <RadioGroup
+                android:id="@+id/engineGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <RadioButton
+                    android:id="@+id/engineOffline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/engine_offline"
+                    android:textSize="19sp" />
+
+                <RadioButton
+                    android:id="@+id/engineGoogle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/engine_google"
+                    android:textSize="19sp" />
+            </RadioGroup>
+
+            <ProgressBar
+                android:id="@+id/downloadProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:max="100"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/engineInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="32dp"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary" />
+
+            <Button
+            style="@style/PrimaryButton"
+                android:id="@+id/startButton"
+                android:layout_width="match_parent"
+                android:layout_height="68dp"
+                android:layout_marginTop="24dp"
+                android:text="@string/start"
+                android:textSize="26sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="26sp" />
+
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Ekran ćwiczenia -->
+    <LinearLayout
+        android:id="@+id/exercisePanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/progressText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="18sp"
+            android:textColor="@color/text_secondary" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/wordText"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textSize="64sp"
+                android:textStyle="bold"
+                android:textColor="@color/text"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="32sp"
+                android:autoSizeMaxTextSize="72sp"
+                android:maxLines="1" />
+
+            <TextView
+                android:id="@+id/sentenceText"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:textColor="@color/text"
+                android:lineSpacingExtra="6dp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/micLevel"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="80dp"
+            android:gravity="center"
+            android:textSize="21sp"
+            android:textColor="@color/text" />
+
+        <Button
+            android:id="@+id/myRecordingButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/play_mine"
+            android:textSize="18sp"
+            android:visibility="gone"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="18sp" />
+
+        <Button
+            style="@style/PrimaryButton"
+            android:id="@+id/listenButton"
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:layout_marginTop="8dp"
+            android:text="@string/speak_now"
+            android:textSize="22sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="22sp" />
+
+        <LinearLayout
+                android:baselineAligned="false"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/replayButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:text="@string/replay"
+                android:textSize="18sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="18sp" />
+
+            <Button
+                android:id="@+id/skipButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:text="@string/skip"
+                android:textSize="18sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="18sp" />
+
+            <Button
+                android:id="@+id/finishButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="@string/finish"
+                android:textSize="18sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="18sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
