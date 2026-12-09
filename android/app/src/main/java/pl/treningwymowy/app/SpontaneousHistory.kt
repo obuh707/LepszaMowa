@@ -26,12 +26,17 @@ object SpontaneousHistory {
         Metric("pausesPerMin", "Przerwy", "na min", false),
         Metric("pitchRange", "Melodia", "półtony", true),
         Metric("clarity", "Zrozumiałość", "%", true),
-        Metric("score", "Wynik zadania", "", true)
+        Metric("score", "Wynik zadania", "", true),
+        Metric("syntax", "Składnia (AI)", "/5", true),
+        Metric("sense", "Sens i spójność (AI)", "/5", true),
+        Metric("onTopic", "Zgodność z zadaniem (AI)", "/5", true)
     )
 
-    fun append(ctx: Context, task: SpontaneousContent.Task, m: SpeechMetrics.Result, score: Double?, detail: String) {
+    /** Zapis wypowiedzi; zwraca czas wpisu (do późniejszego dopisania ocen AI – [amend]). */
+    fun append(ctx: Context, task: SpontaneousContent.Task, m: SpeechMetrics.Result, score: Double?, detail: String): Long {
+        val time = System.currentTimeMillis()
         val o = JSONObject().apply {
-            put("time", System.currentTimeMillis())
+            put("time", time)
             put("task", task.name)
             put("duration", m.durationSec)
             put("words", m.wordCount)
@@ -49,6 +54,23 @@ object SpontaneousHistory {
             put("detail", detail)
         }
         File(ctx.filesDir, FILE).appendText(o.toString() + "\n")
+        return time
+    }
+
+    /** Dopisuje wartości do istniejącego wpisu (np. oceny AI, które przychodzą po zapisie wypowiedzi). */
+    @Synchronized
+    fun amend(ctx: Context, time: Long, task: String, values: Map<String, Double?>) {
+        val f = File(ctx.filesDir, FILE)
+        if (!f.exists()) return
+        var changed = false
+        val lines = f.readLines().map { line ->
+            val o = runCatching { JSONObject(line) }.getOrNull() ?: return@map line
+            if (changed || o.optLong("time") != time || o.optString("task") != task) return@map line
+            for ((k, v) in values) if (v != null && !v.isNaN()) o.put(k, v)
+            changed = true
+            o.toString()
+        }
+        if (changed) f.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
     /** Zapis dowolnego ćwiczenia: klucz z ExerciseRegistry i wartości miar. */

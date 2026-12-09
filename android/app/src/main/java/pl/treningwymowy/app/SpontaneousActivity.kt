@@ -76,6 +76,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var resultContainer: LinearLayout
     private var photosButton: Button? = null
     private var unsplashButton: Button? = null
+    private var llmButton: Button? = null
     private lateinit var taskCredit: TextView
 
     // --- stan ---
@@ -275,6 +276,15 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 updatePhotosButton()
             }
         }
+        llmButton = Button(this).apply {
+            textSize = 17f
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60))
+                .apply { topMargin = dp(24) }
+            setOnClickListener { llmSettings() }
+        }
+        menuList.addView(llmButton)
+        updateLlmButton()
         menuList.addView(Button(this).apply {
             text = getString(R.string.progress_button)
             textSize = 20f
@@ -334,6 +344,91 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             .setNegativeButton("Anuluj", null)
             .show()
+    }
+
+    // ------------------------------------------------------- analiza AI
+
+    private fun updateLlmButton() {
+        val cfg = SpeechLlm.config(this)
+        llmButton?.text = "🤖 Składnia i sens (AI): " + if (cfg.ready) "włączona – ${cfg.provider.label.substringBefore(" (")}" else "wyłączona"
+    }
+
+    /** Wybór dostawcy modelu językowego, klucz API, model i włączenie analizy składni i sensu. */
+    private fun llmSettings() {
+        val cfg = SpeechLlm.config(this)
+        val pad = dp(16)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val group = android.widget.RadioGroup(this)
+        val ids = HashMap<Int, SpeechLlm.Provider>()
+        for (p in SpeechLlm.Provider.values()) {
+            val rb = android.widget.RadioButton(this).apply { text = p.label; textSize = 15f; id = View.generateViewId() }
+            ids[rb.id] = p
+            group.addView(rb)
+            if (p == cfg.provider) rb.isChecked = true
+        }
+        fun label(t: String) = TextView(this).apply { text = t; textSize = 14f; setPadding(0, dp(10), 0, 0)
+            setTextColor(ContextCompat.getColor(this@SpontaneousActivity, R.color.text_secondary)) }
+        val keyLabel = label("")
+        val keyEdit = android.widget.EditText(this).apply {
+            isSingleLine = true; textSize = 15f
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val modelEdit = android.widget.EditText(this).apply { isSingleLine = true; textSize = 15f }
+        val urlLabel = label("Adres serwera (np. https://openrouter.ai/api/v1):")
+        val urlEdit = android.widget.EditText(this).apply { isSingleLine = true; textSize = 15f; setText(cfg.url) }
+        val on = android.widget.CheckBox(this).apply {
+            text = "Oceniaj składnię i sens po każdej wypowiedzi"
+            isChecked = cfg.on || cfg.key.isEmpty()
+        }
+        var current = cfg.provider
+        fun showProvider(p: SpeechLlm.Provider) {
+            current = p
+            keyLabel.text = "Klucz API (${p.keyHint}):"
+            keyEdit.setText(SpeechLlm.keyFor(this, p))
+            modelEdit.setText(SpeechLlm.modelFor(this, p))
+            val openai = p == SpeechLlm.Provider.OPENAI
+            urlLabel.visibility = if (openai) View.VISIBLE else View.GONE
+            urlEdit.visibility = if (openai) View.VISIBLE else View.GONE
+        }
+        group.setOnCheckedChangeListener { _, id -> ids[id]?.let { showProvider(it) } }
+        box.addView(group)
+        box.addView(keyLabel); box.addView(keyEdit)
+        box.addView(label("Model:")); box.addView(modelEdit)
+        box.addView(urlLabel); box.addView(urlEdit)
+        box.addView(on)
+        showProvider(cfg.provider)
+        fun save() {
+            SpeechLlm.save(this, current, keyEdit.text.toString(), modelEdit.text.toString(), urlEdit.text.toString(), on.isChecked)
+            updateLlmButton()
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Analiza składni i sensu (AI)")
+            .setMessage("Po wypowiedzi rozpoznany TEKST (bez nagrania) jest wysyłany do wybranego modelu językowego, " +
+                "który ocenia budowę zdań, logikę i zgodność z zadaniem oraz podpowiada, jak powiedzieć to lepiej. " +
+                "Działa w zadaniach z mówieniem pełnymi zdaniami. Potrzebny jest internet i własny klucz API – zostaje tylko w telefonie.")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Zapisz") { _, _ -> save() }
+            .setNeutralButton("Sprawdź", null)
+            .setNegativeButton("Anuluj", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { btn ->
+                btn.isEnabled = false
+                val test = SpeechLlm.Config(current, keyEdit.text.toString().trim(),
+                    modelEdit.text.toString().trim().ifEmpty { current.defaultModel },
+                    urlEdit.text.toString().trim().ifEmpty { SpeechLlm.DEFAULT_OPENAI_URL }, true)
+                Thread {
+                    val r = runCatching { SpeechLlm.test(test) }
+                    handler.post {
+                        btn.isEnabled = true
+                        if (isFinishing) return@post
+                        r.onSuccess { info("Połączenie działa ✅", "Model ${test.model} odpowiedział: „${it.take(60)}”") }
+                            .onFailure { info("Nie działa", it.message ?: "brak połączenia") }
+                    }
+                }.start()
+            }
+        }
+        dlg.show()
     }
 
     private fun managePhotos() {
@@ -951,7 +1046,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 RecordingStore.save(this, "Mowa_spontaniczna", "${stamp}_${t.name.lowercase()}", result.pcm)
             }
             if (analysis != null && !brevityInterim && t != Task.SPAN) {
-                runCatching { SpontaneousHistory.append(this, t, analysis.metrics, analysis.score, analysis.detail) }
+                analysis.historyTime = runCatching {
+                    SpontaneousHistory.append(this, t, analysis.metrics, analysis.score, analysis.detail)
+                }.getOrNull()
+                analysis.llmSlot = SpeechLlm.enabled(this) && SpeechLlm.applies(analysis)
             }
             handler.post {
                 if (myToken != token) return@post
@@ -987,15 +1085,30 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         taskPanel.visibility = View.GONE
         resultPanel.visibility = View.VISIBLE
         resultContainer.removeAllViews()
+        for (item in SpontaneousAnalyzer.report(a)) {
+            if (item is SpontaneousAnalyzer.Item.Slot) {
+                val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                resultContainer.addView(box)
+                startLlm(a, box)
+            } else addItem(resultContainer, item)
+        }
+        findViewById<Button>(R.id.playRecordingButton).isEnabled = lastWav?.exists() == true
+    }
+
+
+
+
+    private fun addItem(container: LinearLayout, item: SpontaneousAnalyzer.Item) {
         fun color(res: Int) = ContextCompat.getColor(this, res)
-        for (item in SpontaneousAnalyzer.report(a)) when (item) {
-            is SpontaneousAnalyzer.Item.Line -> resultContainer.addView(TextView(this).apply {
+        when (item) {
+            is SpontaneousAnalyzer.Item.Line -> container.addView(TextView(this).apply {
                 text = item.text; textSize = item.size
                 setTextColor(color(toneColor(item.tone)))
                 if (item.bold) setTypeface(typeface, Typeface.BOLD)
                 setPadding(0, dp(item.top), 0, dp(4))
+                setTextIsSelectable(true)
             })
-            is SpontaneousAnalyzer.Item.Segs -> resultContainer.addView(TextView(this).apply {
+            is SpontaneousAnalyzer.Item.Segs -> container.addView(TextView(this).apply {
                 val sb = SpannableStringBuilder()
                 for (g in item.segs) {
                     val st = sb.length
@@ -1024,17 +1137,32 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (item.comment.isNotEmpty()) card.addView(TextView(this).apply {
                     text = item.comment; textSize = 16f; setTextColor(color(R.color.text))
                 })
-                resultContainer.addView(card)
+                container.addView(card)
             }
+            SpontaneousAnalyzer.Item.Slot -> {}
         }
-        findViewById<Button>(R.id.playRecordingButton).isEnabled = lastWav?.exists() == true
     }
 
-
-
+    /** Ocena składni i sensu przez model językowy – w osobnym wątku (sieć), wynik trafia do [box]. */
+    private fun startLlm(a: Analysis, box: LinearLayout) {
+        SpeechLlm.waitingItems().forEach { addItem(box, it) }
+        val my = token
+        val cfg = SpeechLlm.config(this)
+        Thread {
+            val r = runCatching { SpeechLlm.analyze(cfg, a) }
+            r.getOrNull()?.let { fb ->
+                a.historyTime?.let { tm -> runCatching { SpontaneousHistory.amend(this, tm, a.task.name, SpeechLlm.historyValues(fb)) } }
+            }
+            handler.post {
+                if (my != token || state != State.RESULT || isFinishing) return@post
+                box.removeAllViews()
+                r.onSuccess { fb -> SpeechLlm.items(fb).forEach { addItem(box, it) } }
+                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { addItem(box, it) } }
+            }
+        }.start()
+    }
 
     // ---------------------------------------------------------------- wyniki
-
 
 
     /** „Coraz dłuższe zdania”: zaliczona próba wydłuża zdanie, dwie nieudane z rzędu kończą. */

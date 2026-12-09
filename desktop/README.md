@@ -8,6 +8,8 @@ analiza głosu, ocena wymowy i treści ćwiczeń pochodzą wprost z `../android/
 - **Słowa i zdania** – czytanie na głos z oceną wymowy, lektor, zestawy głosek, własna lista, powtórka nieudanych.
 - **Mowa spontaniczna** – wszystkie zadania z telefonu (podstawy, plany wypowiedzi, opowiadanie, rozmowa, humor,
   słowa i pamięć); w „Opisie obrazka” losowe zdjęcia z Unsplash (ten sam klucz co w telefonie) albo zdjęcia z dysku.
+  Opcjonalnie **ocena składni i sensu przez AI** (Gemini, Claude, serwer zgodny z OpenAI albo lokalnie Ollama /
+  LM Studio) – przycisk „Składnia i sens (AI)” w menu; opis w [android/README.md](../android/README.md).
 - **Ćwiczenia głosu** – oddech (wydech, płomień, słowa na oddechu, liczenie), głos (aaa, zielona strefa),
   melodia i rytm (emocje, zjeżdżalnia, intonacja, mowa śpiewana, mówienie w rytm, tablica tempa – klik lub spacja),
   artykulacja (logotomy, pa-ta-ka, łamańce), mowa w hałasie i dłuższy tekst, pomiary (**drżenie głosu**, zmęczenie).

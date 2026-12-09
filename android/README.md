@@ -53,6 +53,24 @@ porównanie ostatnich sesji z wcześniejszymi i eksport CSV. Nagrania (jeśli w�
 `Muzyka/TreningWymowy/Mowa_spontaniczna/`.
 Głośność zależy od odległości od telefonu – dla porównywalnych wyników trzymaj go zawsze podobnie (ok. 30 cm).
 
+## Składnia i sens wypowiedzi (AI, opcjonalnie)
+W menu mowy spontanicznej: **„🤖 Składnia i sens (AI)”**. Po włączeniu, w zadaniach z mówieniem pełnymi zdaniami
+(pytania, historyjki, opis obrazka, opowiadanie, plany wypowiedzi, rozmowa, humor), rozpoznany **tekst** wypowiedzi
+(bez nagrania) trafia do modelu językowego, który zwraca (`SpeechLlm.kt`, kod wspólny z wersją na Windows):
+- **Składnia** 1–5 – odmiana, zgoda i rząd, szyk, urwane zdania, ciągi „i… i… i…”,
+- **Sens i spójność** 1–5 – logika, kolejność myśli, zrozumiałość dla słuchacza,
+- **Zgodność z zadaniem** 1–5 – np. czy streszczenie oddaje sens historyjki, czy padły kroki planu,
+- do 3 zdań „Można powiedzieć lepiej” (oryginał → poprawka → dlaczego), mocne strony, wskazówkę i przykładową wersję.
+
+Model wie, że to transkrypcja mowy (bez interpunkcji, możliwe błędy rozpoznawania, wtrącenia „yyy”) i ma ich nie
+liczyć jako błędów. Oceny zapisują się w historii (miary „Składnia (AI)”, „Sens i spójność (AI)”,
+„Zgodność z zadaniem (AI)” w „Postępach”).
+
+Dostawcy (własny klucz API, zostaje na urządzeniu): **Gemini** (Google AI Studio – jest darmowy limit),
+**Claude** (Anthropic), albo dowolny serwer **zgodny z OpenAI** (OpenAI, OpenRouter, Groq; na komputerze także
+lokalne Ollama / LM Studio, np. `http://localhost:11434/v1` – wtedy nic nie wychodzi poza komputer).
+Nazwę modelu można zmienić; przycisk „Sprawdź” testuje połączenie. Bez klucza aplikacja działa jak dotąd.
+
 ## Ćwiczenia głosu (przycisk „🎵 Ćwiczenia głosu”)
 Podgląd głosu na żywo (`LiveMeterView`): pasek głośności, a w ćwiczeniach melodii – linia tonu.
 1. **Długie „aaaa”** – czas, głośność, równość, słabnięcie, stabilność tonu; rekord.

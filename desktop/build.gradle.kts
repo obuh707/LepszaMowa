@@ -3,7 +3,7 @@ plugins {
     application
 }
 
-version = "1.1.1"
+version = "1.2.0"
 
 dependencies {
     implementation("com.alphacephei:vosk:0.3.45")       // rozpoznawanie mowy offline (biblioteki dla Windows w środku)
@@ -19,7 +19,7 @@ dependencies {
 val shared = listOf(
     "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
     "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
-    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash"
+    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm"
 )
 
 sourceSets {

@@ -3,6 +3,7 @@ name: Budowanie
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -69,6 +70,8 @@ jobs:
   release:
     name: Wydanie „najnowsza”
     needs: [android, windows]
+    # wydanie tylko z gałęzi main – pull requesty są tylko budowane (pliki w zakładce Actions → Artifacts)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

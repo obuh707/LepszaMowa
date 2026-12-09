@@ -7,6 +7,7 @@ import pl.treningwymowy.app.SpontaneousAnalyzer.Analysis
 import pl.treningwymowy.app.SpontaneousContent
 import pl.treningwymowy.app.SpontaneousContent.Task
 import pl.treningwymowy.app.SpontaneousHistory
+import pl.treningwymowy.app.SpeechLlm
 import pl.treningwymowy.app.Unsplash
 import pl.treningwymowy.app.WordMatcher
 import java.awt.BorderLayout
@@ -148,6 +149,12 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             RoundButton("Losowe zdjęcia z Unsplash: " + if (Unsplash.enabled(App)) "włączone" else "wyłączone").apply {
                 addActionListener { unsplashSettings(); showMenu() }
             }))
+        col.add(gap(6))
+        val llm = SpeechLlm.config(App)
+        col.add(row(RoundButton("Składnia i sens (AI): " +
+            if (llm.ready) "włączona – ${llm.provider.label.substringBefore(" (")}" else "wyłączona").apply {
+                addActionListener { llmSettings(); showMenu() }
+            }))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
     }
@@ -166,6 +173,65 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val r = JOptionPane.showOptionDialog(this, box, "Zdjęcia z Unsplash", JOptionPane.DEFAULT_OPTION,
             JOptionPane.PLAIN_MESSAGE, null, arrayOf("Zapisz", "Anuluj"), "Zapisz")
         if (r == 0) Unsplash.save(App, keyField.text, on.isSelected)
+    }
+
+    /** Dostawca modelu językowego, klucz API, model i włączenie oceny składni i sensu – jak w telefonie. */
+    private fun llmSettings() {
+        val cfg = SpeechLlm.config(App)
+        val providers = SpeechLlm.Provider.values()
+        val providerBox = javax.swing.JComboBox(providers.map { it.label }.toTypedArray()).apply {
+            font = Fonts.plain(15); selectedIndex = providers.indexOf(cfg.provider)
+        }
+        val keyField = javax.swing.JPasswordField(32).apply { font = Fonts.plain(15) }
+        val modelField = javax.swing.JTextField(32).apply { font = Fonts.plain(15) }
+        val urlField = javax.swing.JTextField(cfg.url, 32).apply { font = Fonts.plain(15) }
+        val keyLabel = wrapLabel(" ", 14, Palette.textSecondary, width = 460)
+        val urlLabel = wrapLabel("Adres serwera (np. https://openrouter.ai/api/v1, a dla Ollama: http://localhost:11434/v1):",
+            14, Palette.textSecondary, width = 460)
+        val on = javax.swing.JCheckBox("Oceniaj składnię i sens po każdej wypowiedzi").apply {
+            font = Fonts.plain(15); isSelected = cfg.on || cfg.key.isEmpty()
+        }
+        fun current() = providers[providerBox.selectedIndex.coerceAtLeast(0)]
+        fun showProvider() {
+            val p = current()
+            keyLabel.setHtml("Klucz API (${escape(p.keyHint)}):", 460)
+            keyField.text = SpeechLlm.keyFor(App, p)
+            modelField.text = SpeechLlm.modelFor(App, p)
+            urlLabel.isVisible = p == SpeechLlm.Provider.OPENAI
+            urlField.isVisible = p == SpeechLlm.Provider.OPENAI
+            javax.swing.SwingUtilities.getWindowAncestor(providerBox)?.pack()
+        }
+        providerBox.addActionListener { showProvider() }
+        val testBtn = RoundButton("Sprawdź połączenie", size = 14)
+        testBtn.addActionListener {
+            testBtn.isEnabled = false
+            val p = current()
+            val test = SpeechLlm.Config(p, String(keyField.password).trim(), modelField.text.trim().ifEmpty { p.defaultModel },
+                urlField.text.trim().ifEmpty { SpeechLlm.DEFAULT_OPENAI_URL }, true)
+            Thread {
+                val r = runCatching { SpeechLlm.test(test) }
+                App.ui {
+                    testBtn.isEnabled = true
+                    r.onSuccess { JOptionPane.showMessageDialog(testBtn, "Działa ✓ – model ${test.model} odpowiedział: „${it.take(60)}”") }
+                        .onFailure { JOptionPane.showMessageDialog(testBtn, "Nie działa: ${it.message ?: "brak połączenia"}") }
+                }
+            }.apply { isDaemon = true }.start()
+        }
+        val box = JPanel().apply { layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS) }
+        fun left(c: javax.swing.JComponent) = c.apply { alignmentX = Component.LEFT_ALIGNMENT }
+        box.add(left(wrapLabel("Po wypowiedzi rozpoznany TEKST (bez nagrania) jest wysyłany do wybranego modelu językowego, " +
+            "który ocenia budowę zdań, logikę i zgodność z zadaniem oraz podpowiada, jak powiedzieć to lepiej. " +
+            "Działa w zadaniach z mówieniem pełnymi zdaniami. Klucz zostaje tylko na tym komputerze. " +
+            "Z lokalnym modelem (Ollama, LM Studio) nic nie wychodzi poza komputer.", 15, width = 460)))
+        box.add(gap(10)); box.add(left(providerBox))
+        box.add(gap(8)); box.add(left(keyLabel)); box.add(left(keyField))
+        box.add(gap(6)); box.add(left(wrapLabel("Model:", 14, Palette.textSecondary))); box.add(left(modelField))
+        box.add(gap(6)); box.add(left(urlLabel)); box.add(left(urlField))
+        box.add(gap(6)); box.add(left(on)); box.add(gap(6)); box.add(left(testBtn))
+        showProvider()
+        val r = JOptionPane.showOptionDialog(this, box, "Analiza składni i sensu (AI)", JOptionPane.DEFAULT_OPTION,
+            JOptionPane.PLAIN_MESSAGE, null, arrayOf("Zapisz", "Anuluj"), "Zapisz")
+        if (r == 0) SpeechLlm.save(App, current(), String(keyField.password), modelField.text, urlField.text, on.isSelected)
     }
 
     private fun photos(): List<File> = (prefs.getString("photos", "") ?: "").split("\n").filter { it.isNotBlank() }.map { File(it) }.filter { it.exists() }
@@ -585,7 +651,10 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val my = token
         App.worker.execute {
             val a = runCatching { SpontaneousAnalyzer.analyze(ctx, r.pcmForVosk, r.raw, zone) }.getOrNull()
-            if (a != null && !interim && t != Task.SPAN) runCatching { SpontaneousHistory.append(App, t, a.metrics, a.score, a.detail) }
+            if (a != null && !interim && t != Task.SPAN) {
+                a.historyTime = runCatching { SpontaneousHistory.append(App, t, a.metrics, a.score, a.detail) }.getOrNull()
+                a.llmSlot = SpeechLlm.enabled(App) && SpeechLlm.applies(a)
+            }
             App.ui {
                 if (my != token) return@ui
                 when {
@@ -683,16 +752,15 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         analyzing = false
         body.removeAll()
         val col = column()
-        for (item in SpontaneousAnalyzer.report(a)) when (item) {
-            is SpontaneousAnalyzer.Item.Line -> {
-                if (item.top > 0) col.add(gap(item.top))
-                col.add(wrapLabel(plain(item.text), item.size.toInt(), toneColor(item.tone), item.bold, width = 760))
-            }
-            is SpontaneousAnalyzer.Item.Segs -> {
-                if (item.top > 0) col.add(gap(item.top))
-                col.add(htmlLabel(segsHtml(item.segs), item.size.toInt(), width = 760))
-            }
-            is SpontaneousAnalyzer.Item.Card -> { col.add(gap(8)); col.add(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone))) }
+        for (item in SpontaneousAnalyzer.report(a)) {
+            if (item is SpontaneousAnalyzer.Item.Slot) {
+                val box = JPanel().apply {
+                    layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
+                    isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+                }
+                col.add(box)
+                startLlm(a, box)
+            } else addItem(col, item)
         }
         col.add(gap(14))
         playBtn.isEnabled = lastRaw != null
@@ -702,6 +770,42 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             RoundButton("‹  Lista zadań").apply { addActionListener { showMenu() } }))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
+    }
+
+    private fun addItem(col: JPanel, item: SpontaneousAnalyzer.Item) {
+        when (item) {
+            is SpontaneousAnalyzer.Item.Line -> {
+                if (item.top > 0) col.add(gap(item.top))
+                col.add(wrapLabel(plain(item.text), item.size.toInt(), toneColor(item.tone), item.bold, width = 760))
+            }
+            is SpontaneousAnalyzer.Item.Segs -> {
+                if (item.top > 0) col.add(gap(item.top))
+                col.add(htmlLabel(segsHtml(item.segs), item.size.toInt(), width = 760))
+            }
+            is SpontaneousAnalyzer.Item.Card -> { col.add(gap(8)); col.add(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone))) }
+            SpontaneousAnalyzer.Item.Slot -> {}
+        }
+    }
+
+    /** Ocena składni i sensu przez model językowy – w osobnym wątku (sieć), wynik trafia do [box]. */
+    private fun startLlm(a: Analysis, box: JPanel) {
+        SpeechLlm.waitingItems().forEach { addItem(box, it) }
+        val my = token
+        val cfg = SpeechLlm.config(App)
+        Thread {
+            val r = runCatching { SpeechLlm.analyze(cfg, a) }
+            r.getOrNull()?.let { fb ->
+                a.historyTime?.let { tm -> runCatching { SpontaneousHistory.amend(App, tm, a.task.name, SpeechLlm.historyValues(fb)) } }
+            }
+            App.ui {
+                if (my != token) return@ui
+                box.removeAll()
+                r.onSuccess { fb -> SpeechLlm.items(fb).forEach { addItem(box, it) } }
+                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { addItem(box, it) } }
+                box.revalidate(); box.repaint()
+                body.revalidate(); body.repaint()
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun stopAll() {
