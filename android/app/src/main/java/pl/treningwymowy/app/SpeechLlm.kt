@@ -23,7 +23,7 @@ object SpeechLlm {
 
     enum class Provider(val label: String, val defaultModel: String, val keyHint: String) {
         ANTHROPIC("Claude (Anthropic)", "claude-haiku-5-5", "klucz z console.anthropic.com"),
-        GEMINI("Gemini (Google)", "gemini-2.5-flash", "klucz z aistudio.google.com (jest darmowy limit)"),
+        GEMINI("Gemini (Google)", "gemini-3.5-flash-lite", "klucz z aistudio.google.com (jest darmowy limit)"),
         OPENAI("Zgodny z OpenAI (OpenAI, OpenRouter, Ollama, LM Studio…)", "gpt-4.1-mini",
             "klucz dostawcy; dla Ollama / LM Studio może być pusty")
     }
@@ -54,7 +54,7 @@ object SpeechLlm {
         return Config(
             provider,
             p.getString("key_${provider.name}", "")?.trim() ?: "",
-            p.getString("model_${provider.name}", "")?.trim().orEmpty().ifEmpty { provider.defaultModel },
+            modelFor(ctx, provider),
             p.getString("url", "")?.trim().orEmpty().ifEmpty { DEFAULT_OPENAI_URL },
             p.getBoolean("on", false)
         )
@@ -65,8 +65,13 @@ object SpeechLlm {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("key_${provider.name}", "")?.trim() ?: ""
 
     fun modelFor(ctx: Context, provider: Provider): String =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("model_${provider.name}", "")?.trim().orEmpty()
-            .ifEmpty { provider.defaultModel }
+        upgrade(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("model_${provider.name}", "")?.trim().orEmpty()
+            .ifEmpty { provider.defaultModel }, provider)
+
+    /** Dawne domyślne modele, które dostawca wycofał – zamieniane na obecny domyślny. */
+    private val RETIRED = setOf("gemini-2.5-flash")
+
+    private fun upgrade(model: String, provider: Provider) = if (model in RETIRED) provider.defaultModel else model
 
     fun save(ctx: Context, provider: Provider, key: String, model: String, url: String, on: Boolean) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
