@@ -5,7 +5,10 @@ analiza głosu, ocena wymowy i treści ćwiczeń pochodzą wprost z `../android/
 (te pliki nie zależą od Androida) – poprawka w jednym miejscu działa w obu wersjach.
 
 ## Co jest w tej wersji
-- **Słowa i zdania** – czytanie na głos z oceną wymowy, lektor, zestawy głosek, własna lista, powtórka nieudanych.
+Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba kolumn zależy od szerokości), tekst zawija się do okna.
+
+- **Słowa i zdania** – czytanie na głos z oceną wymowy, lektor, zestawy głosek, własna lista, powtórka nieudanych;
+  **ćwiczenie akcentu w zdaniu** (jak w telefonie: lektor czyta z naciskiem, kliknięciem wybierasz inne słowo).
 - **Mowa spontaniczna** – wszystkie zadania z telefonu (podstawy, plany wypowiedzi, opowiadanie, rozmowa, humor,
   słowa i pamięć); w „Opisie obrazka” losowe zdjęcia z Unsplash (ten sam klucz co w telefonie) albo zdjęcia z dysku.
   Opcjonalnie **ocena składni i sensu przez AI** (Gemini, Claude, serwer zgodny z OpenAI albo lokalnie Ollama /

@@ -159,6 +159,35 @@ object VoiceContent {
 
     val DDK_VARIANTS = listOf("pa-pa-pa", "ta-ta-ta", "ka-ka-ka", "pa-ta-ka")
 
+    /**
+     * „Zjeżdżalnia tonu”: samogłoska albo grupa samogłosek. W grupie samogłoski zmienia się płynnie w trakcie
+     * jazdy w górę (i w odwrotnej kolejności w dół) – bez przerywania głosu. Ocena (rozpiętość tonu) jest ta sama.
+     */
+    class GlideSound(val key: String, val vowels: List<String>) {
+        val isGroup get() = vowels.size > 1
+        val label get() = vowels.joinToString("–")
+        val prompt get() = if (isGroup) vowels.joinToString(" → ") { it.repeat(3) } + "  ↗\n" +
+            vowels.reversed().joinToString(" → ") { it.repeat(3) } + "  ↘"
+            else "${vowels[0].repeat(3)}  ↗  ↘"
+        val instruction get() = if (isGroup)
+            "Jedź głosem od najniższego do najwyższego tonu, płynnie zmieniając samogłoski: " +
+                vowels.joinToString(" → ") { "„$it”" } + ". W dół – w odwrotnej kolejności. Nie przerywaj głosu."
+            else "Na „${vowels[0].repeat(4)}” przejedź głosem od najniższego do najwyższego tonu i z powrotem w dół."
+    }
+
+    val GLIDE_SOUNDS = listOf(
+        GlideSound("a", listOf("a")), GlideSound("o", listOf("o")), GlideSound("u", listOf("u")),
+        GlideSound("e", listOf("e")), GlideSound("i", listOf("i")), GlideSound("y", listOf("y")),
+        GlideSound("uoa", listOf("u", "o", "a")), GlideSound("aou", listOf("a", "o", "u")),
+        GlideSound("iea", listOf("i", "e", "a")), GlideSound("ui", listOf("u", "i")),
+        GlideSound("oi", listOf("o", "i")), GlideSound("aeiou", listOf("a", "e", "i", "o", "u"))
+    )
+
+    /** Klucz ustawienia „losowo” – nowa samogłoska / grupa przy każdym „Inne”. */
+    const val GLIDE_RANDOM = "random"
+
+    fun glideSound(key: String): GlideSound = GLIDE_SOUNDS.firstOrNull { it.key == key } ?: GLIDE_SOUNDS.first()
+
     /** Zdania neutralne do czytania z różnymi emocjami (ćwiczenie interpretacyjne). */
     val EMOTION_SENTENCES = listOf(
         "Wróciłeś wcześniej.", "Jutro jedziemy nad morze.", "To jest twój prezent.", "Pociąg już przyjechał.",

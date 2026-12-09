@@ -56,6 +56,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     private var reading = VoiceContent.READING_TEXTS.first()
     private var intonation = VoiceContent.intonationItems().first()
     private var ddkVariant = prefs.getString("ddk", "pa-ta-ka") ?: "pa-ta-ka"
+    private var glideMode = prefs.getString("glide", "a") ?: "a"
+    private var glideSound = if (glideMode == VoiceContent.GLIDE_RANDOM) VoiceContent.GLIDE_SOUNDS.random() else VoiceContent.glideSound(glideMode)
     private var logoPattern = VoiceContent.LogoPattern.CV
     private var logo = "pa  po  pe  pu  pi  py" to 6
     private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
@@ -76,7 +78,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     private var rhythmFree = false
     private var lastCuedRate: Double? = null
 
-    private val prompt = JLabel(" ").apply { font = Fonts.bold(32); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
+    private val prompt = WrapLabel(" ").apply { font = Fonts.bold(32); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
     private val bigNumber = JLabel(" ").apply { font = Fonts.bold(30); foreground = Palette.accent; alignmentX = Component.LEFT_ALIGNMENT }
     private val status = wrapLabel(" ", 17, Palette.textSecondary)
     private val meter = LiveMeter()
@@ -109,22 +111,17 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         inExercise = false
         body.removeAll()
         val col = column()
-        var section = ""
-        for (e in available) {
-            if (e.section != section) {
-                section = e.section
-                col.add(gap(if (col.componentCount == 0) 0 else 12))
-                col.add(wrapLabel(VoiceContent.SECTIONS[section] ?: "", 19, Palette.accent, bold = true))
-                col.add(gap(6))
-            }
-            col.add(RoundButton(plain(e.title), size = 17).apply {
-                alignmentX = Component.LEFT_ALIGNMENT; horizontalAlignment = SwingConstants.LEFT
-                maximumSize = Dimension(520, 50); preferredSize = Dimension(520, 50)
-                addActionListener { open(e) }
+        val sections = available.map { it.section }.distinct()
+        sections.forEachIndexed { i, section ->
+            val hue = Hues.ALL[(i + 2) % Hues.ALL.size]
+            if (i > 0) col.add(gap(18))
+            col.add(sectionHeader(VoiceContent.SECTIONS[section] ?: "", "", hue))
+            col.add(TileGrid(minTile = 290, maxCols = 4, tileHeight = 118).apply {
+                for (e in available.filter { it.section == section })
+                    add(Tile(e.icon, plain(e.title), desktopText(e.instruction), hue, big = false) { open(e) })
             })
-            col.add(gap(6))
         }
-        col.add(gap(8))
+        col.add(gap(14))
         col.add(wrapLabel("Pomiary z mikrofonu komputera są orientacyjne. Najlepiej używać zawsze tego samego mikrofonu " +
             "(np. słuchawek z mikrofonem) i ćwiczyć w cichym pomieszczeniu – wtedy wyniki można porównywać. " +
             "Scenki i mówienie w ruchu są w aplikacji na telefonie.", 14, Palette.textSecondary, width = 720))
@@ -157,6 +154,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
                 emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
                 emoList = VoiceContent.EMOTIONS.shuffled().take(3); emoTakes.clear()
             }
+            Exercise.GLIDE -> if (glideMode == VoiceContent.GLIDE_RANDOM)
+                glideSound = VoiceContent.GLIDE_SOUNDS.filter { it != glideSound }.random()
             Exercise.MELODIC -> {
                 melodicPhrase = VoiceContent.MELODIC_PHRASES.filter { it != melodicPhrase }.random()
                 melodic = VoiceContent.melodicPattern(melodicPhrase)
@@ -182,10 +181,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         val col = column()
         col.add(wrapLabel(plain(ex.title), 24, Palette.accent, bold = true))
         col.add(gap(4))
-        col.add(wrapLabel(ex.instruction.replace("Telefon wibracją podaje rytm", "Podświetlenie podaje rytm")
-            .replace("Telefon ok. 20 cm", "Mikrofon ok. 20 cm").replace("Trzymaj telefon", "Trzymaj mikrofon")
-            .replace("Telefon włączy", "Komputer włączy").replace("dotknij kolejnego pola", "kliknij kolejne pole (albo naciśnij spację)")
-            .replace("Jedno słowo – jedno dotknięcie", "Jedno słowo – jedno kliknięcie"), 16, width = 760))
+        col.add(wrapLabel(desktopText(if (ex == Exercise.GLIDE) glideSound.instruction else ex.instruction), 16, width = 760))
         col.add(gap(6))
         buildOptions()
         col.add(options)
@@ -252,6 +248,13 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             }
             Exercise.DDK -> VoiceContent.DDK_VARIANTS.forEach { v -> options.add(chip(v, v == ddkVariant) {
                 ddkVariant = v; prefs.edit().putString("ddk", v).apply(); showExercise() }) }
+            Exercise.GLIDE -> {
+                VoiceContent.GLIDE_SOUNDS.forEach { g -> options.add(chip(g.label, glideMode == g.key) {
+                    glideMode = g.key; glideSound = g; prefs.edit().putString("glide", g.key).apply(); showExercise() }) }
+                options.add(chip("losowo", glideMode == VoiceContent.GLIDE_RANDOM) {
+                    glideMode = VoiceContent.GLIDE_RANDOM; glideSound = VoiceContent.GLIDE_SOUNDS.random()
+                    prefs.edit().putString("glide", glideMode).apply(); showExercise() })
+            }
             Exercise.LOGOTOMY -> VoiceContent.LogoPattern.values().forEach { p -> options.add(chip(p.label, p == logoPattern) {
                 logoPattern = p; newContent(); showExercise() }) }
             Exercise.NOISE -> {
@@ -286,7 +289,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         buildOptions()
     }
 
-    private fun html(t: String, w: Int = 760) = "<html><div style='width:${w}px'>${escape(t).replace("\n", "<br>")}</div></html>"
+    private fun html(t: String, w: Int = 760) = "<html><div>${escape(t).replace("\n", "<br>")}</div></html>"
 
     private fun updatePrompt(current: Int) {
         prompt.font = Fonts.bold(32)
@@ -294,7 +297,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.VOWEL -> "aaaaaa…"
             Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
-            Exercise.GLIDE -> "aaa  ↗  ↘"
+            Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
+                escape(glideSound.prompt).replace("\n", "<br>") + "</div></html>" }
             Exercise.FATIGUE -> "1, 2, 3 … 50"
             Exercise.EXHALE -> "fffffffff…"
             Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
@@ -308,14 +312,14 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
                     "${escape(emoList[k].first.uppercase())}</span><br>„${escape(emoSentence)}”</html>"
             }
             Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> { prompt.font = Fonts.plain(20); html(reading.second) }
-            Exercise.BREATH_WORDS -> { prompt.font = Fonts.plain(19); "<html><div style='width:760px'>${segsHtml(VoiceExerciseAnalyzer.breathWordsSegs(-1))}</div></html>" }
+            Exercise.BREATH_WORDS -> { prompt.font = Fonts.plain(19); "<html><div>${segsHtml(VoiceExerciseAnalyzer.breathWordsSegs(-1))}</div></html>" }
             Exercise.MELODIC -> "<html>" + melodic.mapIndexed { i, (syl, high) ->
                 val c = when { i == current -> Palette.accent; i < current -> Palette.textSecondary; else -> Palette.text }
                 val t = (if (high) "↑" else "") + escape(syl)
                 "<span style='color:${Palette.hex(c)}'>${if (high) "<b><sup>$t</sup></b>" else t}</span>"
             }.joinToString("&nbsp;&nbsp;") + "</html>"
             Exercise.PACING -> { prompt.font = Fonts.bold(26); html(pacingSentence) }
-            Exercise.RHYTHM -> "<html><div style='width:760px'>" + rhythmSyl.mapIndexed { i, (syl, end) ->
+            Exercise.RHYTHM -> "<html><div>" + rhythmSyl.mapIndexed { i, (syl, end) ->
                 val c = when { i == current -> Palette.accent; i < current -> Palette.textSecondary; else -> Palette.text }
                 val t = if (i == current) "<u>${escape(syl)}</u>" else escape(syl)
                 "<span style='color:${Palette.hex(c)}'>$t</span>" + if (i < rhythmSyl.size - 1) (if (end) "&nbsp;&nbsp; " else "·") else ""
@@ -414,6 +418,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         if (!record(endSilence, maxMs, if (ex == Exercise.NOISE) 30_000 else 10_000, pitch, hook) { onRecorded(it) }) { Synth.stop(); return }
         setStatus(when (ex) {
             Exercise.VOWEL -> "Weź oddech i mów „aaaa”…"
+            Exercise.GLIDE -> if (glideSound.isGroup) "W górę: ${glideSound.label}, w dół na odwrót…"
+                else "„${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
             Exercise.COUNT -> "Weź oddech i licz…"
             Exercise.DDK -> "Powtarzaj „$ddkVariant” przez 8 sekund…"
             Exercise.ZONE -> "Czytaj – trzymaj pasek w zielonym polu. Stop na końcu."
@@ -741,3 +747,9 @@ class PacingBoard : JComponent() {
         }
     }
 }
+
+/** Polecenia pisane dla telefonu → wersja na komputer. */
+fun desktopText(s: String): String = s.replace("Telefon wibracją podaje rytm", "Podświetlenie podaje rytm")
+    .replace("Telefon ok. 20 cm", "Mikrofon ok. 20 cm").replace("Trzymaj telefon", "Trzymaj mikrofon")
+    .replace("Telefon włączy", "Komputer włączy").replace("dotknij kolejnego pola", "kliknij kolejne pole (albo naciśnij spację)")
+    .replace("Jedno słowo – jedno dotknięcie", "Jedno słowo – jedno kliknięcie")

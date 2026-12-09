@@ -87,15 +87,13 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
         col.add(gap(4))
         col.add(week)
         col.add(gap(20))
-        val grid = Compact(GridLayout(0, 2, 18, 18)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(Tile("Aa", "Słowa i zdania", "czytanie na głos z oceną wymowy") { win.open(WordsScreen(win)) })
-            add(Tile("“ ”", "Mowa spontaniczna", "opowiadanie, rozmowa, humor, pamięć") { win.open(SpontaneousScreen(win)) })
-            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, drżenie, głośność, rytm, tempo") { win.open(VoiceScreen(win)) })
-            add(Tile("~", "Oddech i luz", "rozluźnienie, oddech, przełykanie") { win.open(RelaxScreen(win)) })
-            add(Tile("✓", "Test tygodniowy", "raport dla logopedy") { win.open(CheckupScreen(win)) })
-            add(Tile("↗", "Postępy", "wykresy wyników") { win.open(ProgressScreen(win)) })
+        val grid = TileGrid(minTile = 270, maxCols = 3, tileHeight = 200, gapPx = 18).apply {
+            add(Tile("Aa", "Słowa i zdania", "Czytanie na głos z oceną wymowy, akcent w zdaniu, własne listy", Hues.TEAL) { win.open(WordsScreen(win)) })
+            add(Tile("“ ”", "Mowa spontaniczna", "Opowiadanie, rozmowa, humor, pamięć – z oceną AI składni i sensu", Hues.BLUE) { win.open(SpontaneousScreen(win)) })
+            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, zjeżdżalnia tonu, głośność, rytm, tempo, drżenie", Hues.VIOLET) { win.open(VoiceScreen(win)) })
+            add(Tile("≈", "Oddech i luz", "Rozluźnienie, oddech, gimnastyka buzi, przełykanie", Hues.GREEN) { win.open(RelaxScreen(win)) })
+            add(Tile("✓", "Test tygodniowy", "Cztery krótkie próby i raport dla logopedy", Hues.AMBER) { win.open(CheckupScreen(win)) })
+            add(Tile("↗", "Postępy", "Wykresy wyników wszystkich ćwiczeń", Hues.ROSE) { win.open(ProgressScreen(win)) })
         }
         col.add(grid)
         col.add(gap(18))

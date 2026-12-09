@@ -234,4 +234,38 @@ object ProsodyAnalyzer {
     /** Pomocniczo: najmniejsza i największa wyrazistość – do skalowania czcionki. */
     fun range(r: Result): Pair<Double, Double> =
         r.words.minOf { it.prominence } to r.words.maxOf { it.prominence }
+
+    /** Wynik ćwiczenia akcentu w zdaniu: werdykt jak przy wymowie, komunikat i pomiary (gdy były). */
+    class SentenceStress(val verdict: WordMatcher.Verdict, val reason: String?, val result: Result?, val strongestWord: String?)
+
+    /**
+     * Ocena akcentu w przeczytanym zdaniu (wspólna dla komputera; telefon ma odpowiednik w MainActivity):
+     * najpierw wymowa, potem czy słowo [target] zabrzmiało najmocniej.
+     */
+    fun evaluateSentence(
+        ev: SentenceMatcher.Evaluation, starts: List<Double?>, ends: List<Double?>, pcm: ByteArray, target: Int
+    ): SentenceStress {
+        val targetWord = ev.words.getOrNull(target)?.word?.trim { !it.isLetterOrDigit() } ?: ""
+        if (ev.verdict == WordMatcher.Verdict.NOTHING_HEARD || ev.verdict == WordMatcher.Verdict.WRONG)
+            return SentenceStress(ev.verdict, null, null, null)
+        val spans = ev.words.mapIndexedNotNull { k, c ->
+            val h = c.hypIndex ?: return@mapIndexedNotNull null
+            if (c.status == SentenceMatcher.WordStatus.MISSING) return@mapIndexedNotNull null
+            val st = starts.getOrNull(h) ?: return@mapIndexedNotNull null
+            val en = ends.getOrNull(h) ?: return@mapIndexedNotNull null
+            Span(k, WordMatcher.normalize(c.word), st, en)
+        }
+        if (spans.none { it.wordIndex == target })
+            return SentenceStress(WordMatcher.Verdict.UNCLEAR, "Nie rozpoznałem słowa „$targetWord”, więc nie mogę ocenić akcentu.", null, null)
+        val r = analyze(bytesToShorts(pcm), spans, target)
+            ?: return SentenceStress(WordMatcher.Verdict.UNCLEAR, "Za mało rozpoznanych słów, by ocenić akcent.", null, null)
+        val strongest = ev.words.getOrNull(r.strongest.wordIndex)?.word?.trim { !it.isLetterOrDigit() } ?: ""
+        return when (r.verdict) {
+            StressVerdict.CORRECT -> SentenceStress(WordMatcher.Verdict.CORRECT, "Akcent na „$targetWord” – dobrze!", r, strongest)
+            StressVerdict.WEAK -> SentenceStress(WordMatcher.Verdict.UNCLEAR,
+                "Akcent za słaby. Mocniej podkreśl „$targetWord” – wyżej, głośniej i trochę dłużej.", r, strongest)
+            StressVerdict.WRONG -> SentenceStress(WordMatcher.Verdict.WRONG,
+                "Akcent padł na „$strongest”, a powinien na „$targetWord”.", r, strongest)
+        }
+    }
 }

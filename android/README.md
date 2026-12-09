@@ -76,7 +76,7 @@ Podgląd głosu na żywo (`LiveMeterView`): pasek głośności, a w ćwiczeniach
 1. **Długie „aaaa”** – czas, głośność, równość, słabnięcie, stabilność tonu; rekord.
 2. **Liczenie na jednym oddechu** – do ilu doliczono (rozpoznawanie liczb, także „dwadzieścia jeden”).
 3. **Zielona strefa głośności** – czytanie tekstu z paskiem i strefą (zmiana ±2 dB); % czasu w strefie.
-4. **Zjeżdżalnia tonu** – rozpiętość głosu w półtonach.
+4. **Zjeżdżalnia tonu** – rozpiętość głosu w półtonach; do wyboru samogłoski (a, o, u, e, i, y), grupy samogłosek zmieniane w trakcie jazdy (u–o–a, a–o–u, i–e–a, u–i, o–i, a–e–i–o–u) albo „losowo”.
 5. **Pytanie czy stwierdzenie** – czy ton na końcu poszedł w górę/w dół (24 zdania).
 6. **Pa-ta-ka** – 4 warianty; sylaby/s, równość rytmu, słabnięcie.
 7. **Łamańce językowe** – 14 łamańców oceniane słowo po słowie (tryb zdań).

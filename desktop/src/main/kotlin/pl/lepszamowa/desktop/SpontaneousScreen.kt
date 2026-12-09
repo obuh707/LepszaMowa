@@ -95,7 +95,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private var wnTimer: Timer? = null
 
     // widoki zadania
-    private val prompt = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.bold(28); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
+    private val prompt = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; font = Fonts.bold(28); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
     private val image = JLabel().apply { alignmentX = Component.LEFT_ALIGNMENT }
     private val credit = row()
     private val status = wrapLabel(" ", 17, Palette.textSecondary)
@@ -126,25 +126,18 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         inTask = false
         body.removeAll()
         val col = column()
-        var section = ""
-        for (t in Task.values()) {
-            if (t.section != section) {
-                section = t.section
-                val sec = SpontaneousContent.SECTIONS[section]!!
-                col.add(gap(if (section == "basic") 0 else 14))
-                col.add(wrapLabel(sec.title, 20, Palette.accent, bold = true))
-                if (sec.info.isNotEmpty()) col.add(wrapLabel(sec.info, 14, Palette.textSecondary, width = 740))
-                col.add(gap(6))
-            }
-            col.add(RoundButton(plain(t.title), size = 17).apply {
-                alignmentX = Component.LEFT_ALIGNMENT
-                horizontalAlignment = SwingConstants.LEFT
-                maximumSize = Dimension(520, 50); preferredSize = Dimension(520, 50)
-                addActionListener { open(t) }
+        val sections = Task.values().map { it.section }.distinct()
+        sections.forEachIndexed { i, section ->
+            val sec = SpontaneousContent.SECTIONS[section]!!
+            val hue = Hues.ALL[i % Hues.ALL.size]
+            if (i > 0) col.add(gap(18))
+            col.add(sectionHeader(sec.title, sec.info, hue))
+            col.add(TileGrid(minTile = 290, maxCols = 4, tileHeight = 118).apply {
+                for (t in Task.values().filter { it.section == section })
+                    add(Tile(t.icon, plain(t.title), t.instruction, hue, big = false) { open(t) })
             })
-            col.add(gap(6))
         }
-        col.add(gap(8))
+        col.add(gap(18))
         col.add(row(RoundButton("Zdjęcia z dysku do „Opisu obrazka”…").apply { addActionListener { choosePhotos() } },
             RoundButton("Losowe zdjęcia z Unsplash: " + if (Unsplash.enabled(App)) "włączone" else "wyłączone").apply {
                 addActionListener { unsplashSettings(); showMenu() }
@@ -349,7 +342,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     }
 
     private fun html(t: String, size: Int = 0, width: Int = 740, center: Boolean = false) =
-        "<html><div style='width:${width}px;${if (center) "text-align:left;" else ""}${if (size > 0) "font-size:${size}pt" else ""}'>" +
+        "<html><div style='${if (center) "text-align:left;" else ""}${if (size > 0) "font-size:${size}pt" else ""}'>" +
             escape(t).replace("\n", "<br>") + "</div></html>"
 
     private fun showPrompt() {
@@ -373,7 +366,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.SENSES -> html("$sensesTopic\n\nwzrok · słuch · węch · smak · dotyk")
             Task.SMALL_TALK -> html("„$smallTalk”")
             Task.OPEN_QUESTION -> html("Zamiast:\n„${openQ!!.closed}”\n\nzapytaj tak, żeby ktoś opowiedział historię.")
-            Task.PUNCHLINE -> "<html><div style='width:740px'>${escape(joke!!.setup)} … <span style='color:${Palette.hex(Palette.accent)}'><b>${escape(joke!!.punch)}</b></span></div></html>"
+            Task.PUNCHLINE -> "<html><div>${escape(joke!!.setup)} … <span style='color:${Palette.hex(Palette.accent)}'><b>${escape(joke!!.punch)}</b></span></div></html>"
             Task.LETTER -> html("Litera:  $letter")
             Task.SPAN -> html("Posłuchaj i powtórz\n\nZdanie z $spanLen słów" + if (spanBest > 0) "\n(najlepiej: $spanBest)" else "")
             Task.AUTOMATIC -> series!!.let { if (it.proverb) html("„${it.prompt}”\n\nDokończ przysłowie") else html(it.prompt) }
@@ -463,7 +456,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     }
 
     private fun stepsHtml(): String {
-        val sb = StringBuilder("<html><div style='width:740px'>")
+        val sb = StringBuilder("<html><div>")
         sb.append("<span style='font-size:20pt'>${escape(stepHeader())}</span>")
         if (task == Task.STRUCTURE) sb.append("<br><span style='font-size:13pt;color:${Palette.hex(Palette.textSecondary)}'>Plan: ${escape(scenario!!.plan.name)}</span>")
         sb.append("<br>")
