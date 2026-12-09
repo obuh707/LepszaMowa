@@ -190,7 +190,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             override fun handleOnBackPressed() { if (state == State.MENU) finish() else showMenu() }
         })
 
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
         tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 70) }.getOrNull()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)

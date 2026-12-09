@@ -214,7 +214,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         })
 
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
         intent.getStringExtra(EXTRA_TASK)?.let { key ->
             runCatching { Task.valueOf(key) }.getOrNull()?.let { t -> ensureModel { task = t; newContent(); showTask() } }
         }

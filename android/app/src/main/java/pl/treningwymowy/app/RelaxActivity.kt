@@ -87,7 +87,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 else if (menu.visibility == View.VISIBLE) finish() else showMenu()
             }
         })
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
         val idx = intent.getIntExtra(EXTRA_SESSION, -1)
         if (idx in RelaxContent.SESSIONS.indices) pendingSessionIndex = idx   // start po gotowości lektora
         warmup = intent.getBooleanExtra(EXTRA_WARMUP, false)

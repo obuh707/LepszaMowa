@@ -13,6 +13,8 @@ Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba k
   słowa i pamięć); w „Opisie obrazka” losowe zdjęcia z Unsplash (ten sam klucz co w telefonie) albo zdjęcia z dysku.
   Opcjonalnie **ocena składni i sensu przez AI** (Gemini, Claude, serwer zgodny z OpenAI albo lokalnie Ollama /
   LM Studio) – przycisk „Składnia i sens (AI)” w menu; opis w [android/README.md](../android/README.md).
+- **Głos lektora** – oprócz głosu Windows (Paulina) naturalne głosy Piper (pobierane raz, ok. 20 MB, bez internetu);
+  przycisk „Głos lektora” na ekranie głównym.
 - **Ćwiczenia głosu** – oddech (wydech, płomień, słowa na oddechu, liczenie), głos (aaa, zielona strefa),
   melodia i rytm (emocje, zjeżdżalnia, intonacja, mowa śpiewana, mówienie w rytm, tablica tempa – klik lub spacja),
   artykulacja (logotomy, pa-ta-ka, łamańce), mowa w hałasie i dłuższy tekst, pomiary (**drżenie głosu**, zmęczenie).

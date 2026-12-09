@@ -53,6 +53,17 @@ porównanie ostatnich sesji z wcześniejszymi i eksport CSV. Nagrania (jeśli w�
 `Muzyka/TreningWymowy/Mowa_spontaniczna/`.
 Głośność zależy od odległości od telefonu – dla porównywalnych wyników trzymaj go zawsze podobnie (ok. 30 cm).
 
+## Głos lektora – naturalne głosy Piper
+Przycisk **„🔊 Głos lektora”** na ekranie głównym (telefon) / **„Głos lektora”** (Windows). Do wyboru głos systemowy
+(Google / Microsoft Paulina) albo naturalne polskie głosy **Piper**: Gosia, Żeński, Justyna (kobiece), Męski, Jarvis,
+Darkman, Bass (męskie). Każdy pobiera się raz (ok. 20 MB, wersja int8 z wydań sherpa-onnx) i działa bez internetu.
+- Synteza: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.6 (2.x nie ma już wbudowanej wymowy espeak-ng);
+  biblioteka pobierana przy budowaniu do `libs/` (nie ma jej w Maven Central). Wspólny kod: `PiperVoices.kt`.
+- Telefon: aplikacja zawiera własny **silnik syntezy mowy Androida** (`PiperTtsService`) – ekrany używają go jak
+  silnika Google (tempo, ton i głośność działają, także podkreślenie słowa w ćwiczeniu akcentu). Można go też
+  wybrać w Ustawieniach Androida → Zamiana tekstu na mowę dla innych aplikacji.
+- Windows: `Piper.kt` – synteza i odtwarzanie w programie; w ćwiczeniu akcentu słowo czytane wolniej, wyżej i głośniej.
+
 ## Składnia i sens wypowiedzi (AI, opcjonalnie)
 W menu mowy spontanicznej: **„🤖 Składnia i sens (AI)”**. Po włączeniu, w zadaniach z mówieniem pełnymi zdaniami
 (pytania, historyjki, opis obrazka, opowiadanie, plany wypowiedzi, rozmowa, humor), rozpoznany **tekst** wypowiedzi

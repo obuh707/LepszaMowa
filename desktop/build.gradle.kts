@@ -5,7 +5,26 @@ plugins {
 
 version = "1.2.0"
 
+/**
+ * Naturalne głosy lektora (Piper) przez sherpa-onnx – tej biblioteki nie ma w Maven Central,
+ * więc pobieramy ją raz z wydań na GitHubie do folderu libs/ (pomijany w gicie).
+ */
+val sherpaVersion = "1.13.6"   // 2.x nie ma już wbudowanej wymowy (espeak-ng) potrzebnej głosom Piper
+fun sherpaJar(name: String): File {
+    val f = file("libs/$name")
+    if (!f.exists()) {
+        f.parentFile.mkdirs()
+        val tmp = File(f.path + ".part")
+        uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/$name").toURL().openStream()
+            .use { i -> tmp.outputStream().use { i.copyTo(it) } }
+        tmp.renameTo(f)
+    }
+    return f
+}
+
 dependencies {
+    implementation(files(sherpaJar("sherpa-onnx-jvm-$sherpaVersion.jar"), sherpaJar("sherpa-onnx-native-lib-win-x64-$sherpaVersion.jar")))
+    implementation("org.apache.commons:commons-compress:1.27.1")   // rozpakowanie głosów (.tar.bz2)
     implementation("com.alphacephei:vosk:0.3.45")       // rozpoznawanie mowy offline (biblioteki dla Windows w środku)
     implementation("net.java.dev.jna:jna:5.13.0")
     implementation("org.json:json:20240303")
@@ -19,7 +38,7 @@ dependencies {
 val shared = listOf(
     "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
     "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
-    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm"
+    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm", "PiperVoices"
 )
 
 sourceSets {
