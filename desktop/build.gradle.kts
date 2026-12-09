@@ -43,7 +43,7 @@ java {
 application {
     mainClass.set("pl.lepszamowa.desktop.MainKt")
     applicationName = "LepszaMowa"
-    applicationDefaultJvmArgs = listOf("-Dfile.encoding=UTF-8", "-Dsun.java2d.uiScale.enabled=true")
+    applicationDefaultJvmArgs = listOf("-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8", "-Dsun.java2d.uiScale.enabled=true")
 }
 
 /** Moduły Javy dołączane do programu (okna, dźwięk, HTTPS do pobrania modelu, polskie daty, JNA). */
@@ -61,7 +61,7 @@ tasks.register<Exec>("windowsApp") {
         "--input", lib.absolutePath, "--main-jar", "LepszaMowa-${project.version}.jar",
         "--main-class", "pl.lepszamowa.desktop.MainKt",
         "--icon", file("packaging/LepszaMowa.ico").absolutePath,
-        "--java-options", "-Dfile.encoding=UTF-8",
+        "--java-options", "-Dfile.encoding=UTF-8", "--java-options", "-Djna.encoding=UTF-8",
         "--add-modules", runtimeModules,
         "--dest", out.absolutePath)
 }
@@ -78,7 +78,7 @@ tasks.register<Exec>("windowsMsi") {
         "--input", lib.absolutePath, "--main-jar", "LepszaMowa-${project.version}.jar",
         "--main-class", "pl.lepszamowa.desktop.MainKt",
         "--icon", file("packaging/LepszaMowa.ico").absolutePath,
-        "--java-options", "-Dfile.encoding=UTF-8",
+        "--java-options", "-Dfile.encoding=UTF-8", "--java-options", "-Djna.encoding=UTF-8",
         "--add-modules", runtimeModules,
         "--win-menu", "--win-shortcut", "--win-dir-chooser", "--win-per-user-install",
         "--win-menu-group", "LepszaMowa",

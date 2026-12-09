@@ -17,6 +17,9 @@ import javax.swing.UIManager
 import javax.swing.WindowConstants
 
 fun main() {
+    // Vosk zwraca tekst w UTF-8; JNA domyślnie czyta go w kodowaniu Windows (cp1250) i psuje polskie litery
+    // („zarzÄ…d” zamiast „zarząd”). Musi być ustawione, zanim JNA się załaduje.
+    System.setProperty("jna.encoding", "UTF-8")
     System.setProperty("awt.useSystemAAFontSettings", "on")
     runCatching { FlatLightLaf.setup() }
     UIManager.put("Button.arc", 18)

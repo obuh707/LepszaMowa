@@ -166,6 +166,25 @@ object VoskEngine {
      * Podaje nagranie porcjami; przy dłuższych wypowiedziach Vosk dzieli je na fragmenty
      * (po pauzach) – zbieramy wyniki wszystkich fragmentów.
      */
+    /**
+     * Zabezpieczenie: gdy tekst z Vosk (UTF-8) został odczytany w kodowaniu systemu (np. cp1250 na Windows),
+     * odwraca to („zarzÄ…d” → „zarząd”). Poprawny tekst nie jest poprawnym UTF-8 po takim przekodowaniu – zostaje bez zmian.
+     */
+    private fun fixUtf8(s: String): String {
+        val enc = System.getProperty("native.encoding") ?: return s
+        if (s.all { it.code < 128 }) return s
+        return runCatching {
+            val cs = java.nio.charset.Charset.forName(enc)
+            if (cs == Charsets.UTF_8) return s
+            val bytes = cs.newEncoder()
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .encode(java.nio.CharBuffer.wrap(s))
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(bytes).toString()
+        }.getOrDefault(s)
+    }
+
     private fun decode(rec: Recognizer, pcm: ByteArray): Hypothesis {
         rec.setWords(true)
         val jsons = ArrayList<String>()
@@ -174,10 +193,10 @@ object VoskEngine {
         while (off < pcm.size) {
             val n = minOf(chunk, pcm.size - off)
             val part = pcm.copyOfRange(off, off + n)
-            if (rec.acceptWaveForm(part, n)) jsons.add(rec.result)
+            if (rec.acceptWaveForm(part, n)) jsons.add(fixUtf8(rec.result))
             off += n
         }
-        jsons.add(rec.finalResult)
+        jsons.add(fixUtf8(rec.finalResult))
 
         val texts = ArrayList<String>()
         var conf: Float? = null
