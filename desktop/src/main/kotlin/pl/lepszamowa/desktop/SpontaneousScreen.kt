@@ -835,7 +835,7 @@ fun segsHtml(segs: List<pl.treningwymowy.app.Seg>): String = segs.joinToString("
  * Okna Javy nie pokazują kolorowych emoji – zamieniamy popularne znaczki na zwykłe symbole, resztę emoji pomijamy.
  */
 fun plain(s: String): String {
-    val r = s.replace("✅", "✓").replace("❌", "✗").replace("➖", "–").replace("🎉", "").replace("⏸", "")
+    val r = arrows(s).replace("✅", "✓").replace("❌", "✗").replace("➖", "–").replace("🎉", "").replace("⏸", "")
     val sb = StringBuilder()
     var i = 0
     while (i < r.length) {
@@ -846,3 +846,6 @@ fun plain(s: String): String {
     }
     return sb.toString().replace(Regex("^\\s+"), "").replace(Regex(" {3,}"), "  ")
 }
+
+/** Ukośnych strzałek ↗ ↘ nie ma w czcionce Segoe UI (wychodzi pusty kwadrat) – zamieniamy na ↑ ↓. */
+fun arrows(s: String): String = s.replace("↗", "↑").replace("↘", "↓")

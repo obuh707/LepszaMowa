@@ -23,6 +23,7 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 import javax.swing.SwingConstants
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 
@@ -498,21 +499,32 @@ class LiveMeter : JComponent() {
         val c = zoneDb?.let { z -> if (level < z - 6) Palette.warn else if (level > z + 6) Palette.bad else Palette.accent } ?: Palette.accent
         g2.color = c
         g2.fillRoundRect(0, y0, max(lv, 0), barH, 14, 14)
-        if (showPitch && pitch.isNotEmpty()) {
-            val top = 4; val h = y0 - 10
-            val v = pitch.filter { it > 0 }
-            if (v.size >= 2) {
-                val lo = min(v.min(), 80.0); val hi = max(v.max(), lo + 60)
-                g2.color = Palette.accentDark
-                g2.stroke = BasicStroke(2.2f)
-                var prev: Pair<Int, Int>? = null
-                pitch.forEachIndexed { i, hz ->
-                    if (hz <= 0) { prev = null; return@forEachIndexed }
-                    val px = (i * w / 150.0).toInt()
-                    val py = top + (h - (hz - lo) / (hi - lo) * h).toInt()
-                    prev?.let { (ax, ay) -> g2.drawLine(ax, ay, px, py) }
-                    prev = px to py
-                }
+        if (showPitch) {
+            // ton: 70–450 Hz w skali logarytmicznej (jak w telefonie) – stała skala z opisanymi liniami
+            val top = 6.0; val bottom = (y0 - 8).toDouble()
+            if (bottom - top < 40) return
+            val lo = ln(70.0); val hi = ln(450.0)
+            fun y(hz: Double) = (bottom - (bottom - top) * ((ln(hz) - lo) / (hi - lo)).coerceIn(0.0, 1.0)).toInt()
+            g2.font = Fonts.plain(11)
+            for (hz in listOf(100, 150, 200, 300)) {
+                val yy = y(hz.toDouble())
+                g2.color = Color(0xDDE8E5)
+                g2.stroke = BasicStroke(1f)
+                g2.drawLine(44, yy, w, yy)
+                g2.color = Palette.textSecondary
+                g2.drawString("$hz Hz", 0, yy + 4)
+            }
+            g2.color = Palette.accentDark
+            g2.stroke = BasicStroke(2.2f)
+            var prev: Pair<Int, Int>? = null
+            pitch.forEachIndexed { i, hz ->
+                // pojedynczy punkt między przerwami to zwykle trzask, nie głos
+                val isolated = pitch.getOrElse(i - 1) { 0.0 } <= 0 && pitch.getOrElse(i + 1) { 0.0 } <= 0
+                if (hz <= 0 || isolated) { prev = null; return@forEachIndexed }
+                val px = 48 + (i * (w - 48) / 150.0).toInt()
+                val py = y(hz)
+                prev?.let { (ax, ay) -> g2.drawLine(ax, ay, px, py) }
+                prev = px to py
             }
         }
     }

@@ -99,7 +99,10 @@ class Recorder(
                 if (withPitch) {
                     System.arraycopy(ring, FRAME, ring, 0, ring.size - FRAME)
                     System.arraycopy(frame, 0, ring, ring.size - FRAME, FRAME)
-                    if (frames % 2 == 0) hz = if (db > -50) ProsodyAnalyzer.pitchOfWindow(ring) else 0.0
+                    // ton tylko z ramek wyraźnie głośniejszych od tła (szum z mikrofonu komputera dawał linię „u góry”);
+                    // wynik na samej granicy zakresu (≥ 390 Hz) to zwykle szum, nie głos
+                    if (frames % 2 == 0) hz = if (frames > 10 && db > -55 && db > noise + 8)
+                        ProsodyAnalyzer.pitchOfWindow(ring).let { if (it >= 390.0) 0.0 else it } else 0.0
                 }
                 if (!cancelled) onFrame(db, hz)
                 val ms = frames * 20

@@ -298,14 +298,14 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
             Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
-                escape(glideSound.prompt).replace("\n", "<br>") + "</div></html>" }
+                escape(arrows(glideSound.prompt)).replace("\n", "<br>") + "</div></html>" }
             Exercise.FATIGUE -> "1, 2, 3 … 50"
             Exercise.EXHALE -> "fffffffff…"
             Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
             Exercise.DDK -> ddkVariant
             Exercise.LOGOTOMY -> logo.first
             Exercise.INTONATION -> "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>" +
-                (if (intonation.question) "PYTANIE ↗" else "STWIERDZENIE ↘") + "</span><br>${escape(intonation.text)}</html>"
+                (if (intonation.question) "PYTANIE ↑" else "STWIERDZENIE ↓") + "</span><br>${escape(intonation.text)}</html>"
             Exercise.EMOTION -> {
                 val k = emoTakes.size.coerceAtMost(2)
                 "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>Wersja ${k + 1} z 3: " +
