@@ -67,11 +67,14 @@ object ProsodyAnalyzer {
         val minLag = (rate / F0_MAX).toInt()
         val maxLag = (rate / F0_MIN).toInt()
         val energies = energyTrack(x)
-        // ignoruj ramki o 30 dB cichsze od najgłośniejszej oraz bliskie szumowi tła (10. percentyl energii + 6 dB) –
-        // przy głośniejszym tle (mikrofon komputera, wentylator) szum dawał fałszywy, bardzo wysoki ton
+        // ignoruj ramki o 30 dB cichsze od najgłośniejszej oraz bliskie szumowi tła – przy głośniejszym tle
+        // (mikrofon komputera, wentylator) szum dawał fałszywy, bardzo wysoki ton. Tło = 5. percentyl energii,
+        // ale tylko gdy w nagraniu jest prawdziwa cisza (≥ 20 dB poniżej maksimum) – przy długim „aaaa”
+        // najcichsze ramki to nadal głos i nie wolno ich wycinać (test drżenia).
+        val maxE = energies.maxOrNull() ?: 0.0
         val sorted = energies.sorted()
-        val floor = sorted.getOrNull(sorted.size / 10) ?: -120.0
-        val loud = maxOf((energies.maxOrNull() ?: 0.0) - 30.0, floor + 6.0)
+        val floor = sorted.getOrNull(sorted.size / 20) ?: -120.0
+        val loud = if (maxE - floor >= 20.0) maxOf(maxE - 30.0, floor + 6.0) else maxE - 30.0
         val buf = DoubleArray(WIN + maxLag)
         for (f in 0 until frames) {
             if (f % frameStep != 0 || energies[f] < loud) continue
