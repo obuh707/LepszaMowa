@@ -513,7 +513,10 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         results.removeAll()
         results.add(wrapLabel(plain(o.headline), 24, toneColor(o.headlineTone), bold = true, width = 760))
         results.add(gap(8))
-        o.cards.forEach { results.add(resultCard(it.label, plain(it.value), plain(it.comment), toneColor(it.tone))); results.add(gap(8)) }
+        if (o.cards.isNotEmpty()) {
+            results.add(CardGrid().apply { o.cards.forEach { addCard(resultCard(it.label, plain(it.value), plain(it.comment), toneColor(it.tone))) } })
+            results.add(gap(8))
+        }
         o.colored?.let {
             results.add(wrapLabel(when (ex) {
                 Exercise.BREATH_WORDS -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"

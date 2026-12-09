@@ -65,16 +65,7 @@ open class WrapLabel(text: String = "") : JLabel(text) {
     var fallbackWidth = 0
     var maxWidth = 1300
 
-    private fun available(): Int {
-        var extra = 0
-        var c: java.awt.Container? = parent
-        while (c != null) {
-            if (c is Column) return c.width - c.insets.left - c.insets.right - extra
-            extra += c.insets.left + c.insets.right
-            c = c.parent
-        }
-        return fallbackWidth
-    }
+    private fun available(): Int = contentWidth(this).let { if (it > 0) it else fallbackWidth }
 
     override fun getPreferredSize(): Dimension {
         if (isPreferredSizeSet) return super.getPreferredSize()
@@ -92,6 +83,77 @@ open class WrapLabel(text: String = "") : JLabel(text) {
     }
 
     override fun getMaximumSize(): Dimension = preferredSize
+}
+
+/** Komórka o z góry ustalonej szerokości (np. w [CardGrid]) – tekst w środku zawija się do niej, a nie do okna. */
+interface FixedWidth { val fixedWidth: Int }
+
+/**
+ * Szerokość, jaką ma do dyspozycji [comp]: najbliższa komórka [FixedWidth] albo kolumna ekranu ([Column]),
+ * minus marginesy kontenerów po drodze. 0 – nieznana (np. okno dialogowe).
+ */
+fun contentWidth(comp: Component): Int {
+    var extra = 0
+    var c: java.awt.Container? = comp.parent
+    while (c != null) {
+        if (c is FixedWidth && c.fixedWidth > 0) return c.fixedWidth - c.insets.left - c.insets.right - extra
+        if (c is Column) return c.width - c.insets.left - c.insets.right - extra
+        extra += c.insets.left + c.insets.right
+        c = c.parent
+    }
+    return 0
+}
+
+/**
+ * Karty wyników obok siebie: tyle kolumn, ile się zmieści (karta ≥ [minCell] px, najwyżej [maxCols]);
+ * karty w jednym rzędzie mają równą wysokość.
+ */
+class CardGrid(private val minCell: Int = 300, private val maxCols: Int = 3, private val gapPx: Int = 12) : JPanel(null) {
+    private class Cell(content: JComponent) : JPanel(BorderLayout()), FixedWidth {
+        override var fixedWidth = 0
+        init { isOpaque = false; add(content, BorderLayout.CENTER) }
+    }
+
+    init { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
+
+    fun addCard(card: JComponent) { card.maximumSize = null; add(Cell(card)) }
+
+    private fun avail() = contentWidth(this).let { if (it > 0) it else if (width > 0) width else 900 }
+    private fun cols(w: Int) = ((w + gapPx) / (minCell + gapPx)).coerceIn(1, maxCols).coerceAtMost(componentCount.coerceAtLeast(1))
+    private fun cellW(w: Int, n: Int) = (w - (n - 1) * gapPx) / n
+
+    /** Wysokości rzędów przy szerokości [w] (ustawia też szerokość komórek, żeby tekst dobrze się zawinął). */
+    private fun rows(w: Int): List<Int> {
+        val n = cols(w); val cw = cellW(w, n)
+        components.forEach { c ->
+            val cell = c as Cell
+            if (cell.fixedWidth != cw) { cell.fixedWidth = cw; invalidateDown(cell) }   // zapamiętane rozmiary są już nieaktualne
+        }
+        return components.toList().chunked(n).map { r -> r.maxOf { it.preferredSize.height } }
+    }
+
+    override fun getPreferredSize(): Dimension {
+        val w = avail()
+        val r = rows(w)
+        return Dimension(w, r.sum() + (r.size - 1).coerceAtLeast(0) * gapPx)
+    }
+    override fun getMaximumSize(): Dimension = Dimension(Int.MAX_VALUE, preferredSize.height)
+    override fun getMinimumSize(): Dimension = Dimension(minCell, preferredSize.height)
+
+    override fun doLayout() {
+        val n = cols(width); val cw = cellW(width, n)
+        val r = rows(width)
+        var y = 0
+        components.toList().chunked(n).forEachIndexed { ri, row ->
+            row.forEachIndexed { i, c -> c.setBounds(i * (cw + gapPx), y, cw, r[ri]) }
+            y += r[ri] + gapPx
+        }
+    }
+}
+
+private fun invalidateDown(c: java.awt.Container) {
+    c.invalidate()
+    for (k in c.components) if (k is java.awt.Container) invalidateDown(k)
 }
 
 /** Tekst z zawijaniem (HTML w JLabel). [width] – szerokość zawijania tylko poza ekranem z kolumną (dialogi). */
@@ -125,6 +187,11 @@ fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">"
 
 /** Zaokrąglony przycisk: główny (turkusowy) albo zwykły (biały z obwódką). */
 class RoundButton(text: String, val primary: Boolean = false, size: Int = 17) : JButton(text) {
+    /** ▶ i ⏸ nie ma w czcionce Segoe UI (wychodzi pusty kwadrat) – zamieniamy na znaki, które są. */
+    override fun setText(text: String?) {
+        super.setText(text?.replace("▶", "►")?.replace("⏸", "||")?.replace("⏹", "■"))
+    }
+
     init {
         font = Fonts.bold(size)
         foreground = if (primary) Color.WHITE else Palette.accentDark
@@ -337,16 +404,7 @@ class TileGrid(private val minTile: Int = 300, private val maxCols: Int = 4, pri
                private val gapPx: Int = 14) : JPanel(null) {
     init { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
 
-    private fun avail(): Int {
-        var extra = 0
-        var c: java.awt.Container? = parent
-        while (c != null) {
-            if (c is Column) return c.width - c.insets.left - c.insets.right - extra
-            extra += c.insets.left + c.insets.right
-            c = c.parent
-        }
-        return if (width > 0) width else 1000
-    }
+    private fun avail(): Int = contentWidth(this).let { if (it > 0) it else if (width > 0) width else 1000 }
 
     private fun cols(w: Int) = ((w + gapPx) / (minTile + gapPx)).coerceIn(1, maxCols)
 

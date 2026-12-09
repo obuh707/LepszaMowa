@@ -349,6 +349,11 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         prompt.font = Fonts.bold(26)
         prompt.horizontalAlignment = SwingConstants.LEFT
         image.icon = null
+        if (task != Task.PICTURE) {
+            // podpis zdjęcia (autor / Unsplash) tylko przy „Opisie obrazka”; przerywa też trwające pobieranie
+            photoToken++
+            credit.removeAll(); credit.revalidate(); credit.repaint()
+        }
         textBtn.text = if (textVisible) "Ukryj tekst" else "Pokaż tekst"
         prompt.text = when (task) {
             Task.QUESTION -> html(question)
@@ -745,15 +750,17 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         analyzing = false
         body.removeAll()
         val col = column()
+        var grid: CardGrid? = null
         for (item in SpontaneousAnalyzer.report(a)) {
             if (item is SpontaneousAnalyzer.Item.Slot) {
+                grid = null
                 val box = JPanel().apply {
                     layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
                     isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
                 }
                 col.add(box)
                 startLlm(a, box)
-            } else addItem(col, item)
+            } else grid = addItem(col, item, grid)
         }
         col.add(gap(14))
         playBtn.isEnabled = lastRaw != null
@@ -765,7 +772,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         body.revalidate(); body.repaint()
     }
 
-    private fun addItem(col: JPanel, item: SpontaneousAnalyzer.Item) {
+    /** Dodaje element raportu. Kolejne karty trafiają do wspólnej siatki – zwraca ją (albo null po innym elemencie). */
+    private fun addItem(col: JPanel, item: SpontaneousAnalyzer.Item, grid: CardGrid? = null): CardGrid? {
         when (item) {
             is SpontaneousAnalyzer.Item.Line -> {
                 if (item.top > 0) col.add(gap(item.top))
@@ -775,9 +783,14 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
                 if (item.top > 0) col.add(gap(item.top))
                 col.add(htmlLabel(segsHtml(item.segs), item.size.toInt(), width = 760))
             }
-            is SpontaneousAnalyzer.Item.Card -> { col.add(gap(8)); col.add(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone))) }
+            is SpontaneousAnalyzer.Item.Card -> {
+                val g = grid ?: CardGrid().also { col.add(gap(8)); col.add(it) }
+                g.addCard(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone)))
+                return g
+            }
             SpontaneousAnalyzer.Item.Slot -> {}
         }
+        return null
     }
 
     /** Ocena składni i sensu przez model językowy – w osobnym wątku (sieć), wynik trafia do [box]. */
@@ -793,8 +806,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             App.ui {
                 if (my != token) return@ui
                 box.removeAll()
-                r.onSuccess { fb -> SpeechLlm.items(fb).forEach { addItem(box, it) } }
-                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { addItem(box, it) } }
+                var g: CardGrid? = null
+                r.onSuccess { fb -> SpeechLlm.items(fb).forEach { g = addItem(box, it, g) } }
+                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { g = addItem(box, it, g) } }
                 box.revalidate(); box.repaint()
                 body.revalidate(); body.repaint()
             }
