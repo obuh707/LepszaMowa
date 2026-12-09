@@ -11,8 +11,8 @@ android {
         applicationId = "pl.treningwymowy.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 19
-        versionName = "2.5.2"
+        versionCode = 20
+        versionName = "2.5.3"
     }
 
     // stały klucz – wersje z GitHuba i zbudowane u siebie można instalować jedna na drugiej (bez utraty historii)

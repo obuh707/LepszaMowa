@@ -1,8 +1,6 @@
 package pl.treningwymowy.app
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -107,18 +105,12 @@ object Unsplash {
         runCatching { get(photo.downloadLocation, key) }
     }
 
-    /** Wczytuje zdjęcie prosto z adresu Unsplash (hotlinking), pomniejszone do maxDim. */
+    /** Pobiera zdjęcie prosto z adresu Unsplash (hotlinking). */
     @Throws(IOException::class)
-    fun loadBitmap(url: String, maxDim: Int = 1400): Bitmap {
+    fun loadBytes(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10000
         c.readTimeout = 20000
-        val bytes = try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: throw IOException("Nie udało się odczytać zdjęcia.")
+        return try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
     }
 }
