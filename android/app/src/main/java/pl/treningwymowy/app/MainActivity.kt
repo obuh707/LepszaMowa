@@ -238,6 +238,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<View>(R.id.tileCheckup).setOnClickListener { open(CheckupActivity::class.java) }
         findViewById<View>(R.id.tileSwallow).setOnClickListener { SwallowService.showDialog(this) }
         findViewById<Button>(R.id.homePlanButton).setOnClickListener { open(DailyPlanActivity::class.java) }
+        findViewById<Button>(R.id.lectorVoiceButton).setOnClickListener { LectorVoiceDialog.show(this) { restartTts(sample = true) } }
+        updateLectorButton()
         findViewById<Button>(R.id.backHomeButton).setOnClickListener { showHome() }
         supportActionBar?.hide()
         // z ekranu wyników / planu / łamańców – od razu ustawienia słów i zdań
@@ -275,7 +277,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             showSummary()
         }
 
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
         ensureAudioPermission()
 
         findViewById<TextView>(R.id.versionText).text = BuildConfigInfo.version(this)
@@ -379,6 +381,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     // ------------------------------------------------------------------ TTS
 
+    private var speakSampleOnInit = false
+
+    private fun updateLectorButton() {
+        findViewById<Button>(R.id.lectorVoiceButton).text =
+            "🔊  Głos lektora: " + (PiperVoices.selected(this)?.name ?: "systemowy")
+    }
+
+    /** Po zmianie głosu: nowy lektor (silnik Piper albo systemowy) i – jeśli [sample] – próbka głosu. */
+    private fun restartTts(sample: Boolean) {
+        updateLectorButton()
+        runCatching { tts.stop(); tts.shutdown() }
+        ttsReady = false
+        speakSampleOnInit = sample
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
+    }
+
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
             showInfoDialog("Synteza mowy niedostępna",
@@ -389,8 +407,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
             AlertDialog.Builder(this)
                 .setTitle("Brak polskiego głosu")
-                .setMessage("Zainstaluj polski głos w ustawieniach syntezy mowy (Ustawienia → Ułatwienia dostępu → Zamiana tekstu na mowę).")
-                .setPositiveButton("Zainstaluj") { _, _ ->
+                .setMessage("Pobierz naturalny polski głos lektora (ok. 20 MB, potem działa bez internetu) albo zainstaluj " +
+                    "polski głos w ustawieniach Androida (Ułatwienia dostępu → Zamiana tekstu na mowę).")
+                .setPositiveButton("Pobierz głos") { _, _ -> LectorVoiceDialog.show(this) { restartTts(sample = true) } }
+                .setNeutralButton("Ustawienia Androida") { _, _ ->
                     runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
                 }
                 .setNegativeButton("Później", null)
@@ -414,6 +434,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         })
         ttsReady = true
+        if (speakSampleOnInit) {
+            speakSampleOnInit = false
+            tts.speak(PiperVoices.SAMPLE, TextToSpeech.QUEUE_FLUSH, null, UTT_INFO + (utteranceCounter++))
+        }
     }
 
     /** Lektor czyta bieżące słowo/zdanie; jeśli thenListen – potem włącza mikrofon. */

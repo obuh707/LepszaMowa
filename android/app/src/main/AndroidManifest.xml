@@ -85,6 +85,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- Silnik syntezy mowy z naturalnymi głosami Piper (sherpa-onnx) – widoczny też w ustawieniach Androida -->
+        <service
+            android:name=".PiperTtsService"
+            android:exported="true"
+            android:label="LepszaMowa – głosy Piper">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech.tts"
+                android:resource="@xml/tts_engine" />
+        </service>
+
         <activity
             android:name=".SummaryActivity"
             android:exported="false"

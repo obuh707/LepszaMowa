@@ -53,12 +53,41 @@ porównanie ostatnich sesji z wcześniejszymi i eksport CSV. Nagrania (jeśli w�
 `Muzyka/TreningWymowy/Mowa_spontaniczna/`.
 Głośność zależy od odległości od telefonu – dla porównywalnych wyników trzymaj go zawsze podobnie (ok. 30 cm).
 
+## Głos lektora – naturalne głosy Piper
+Przycisk **„🔊 Głos lektora”** na ekranie głównym (telefon) / **„Głos lektora”** (Windows). Do wyboru głos systemowy
+(Google / Microsoft Paulina) albo naturalne polskie głosy **Piper**: Gosia, Żeński, Justyna (kobiece), Męski, Jarvis,
+Darkman, Bass (męskie). Każdy pobiera się raz (ok. 20 MB, wersja int8 z wydań sherpa-onnx) i działa bez internetu.
+- Synteza: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.6 (2.x nie ma już wbudowanej wymowy espeak-ng);
+  biblioteka pobierana przy budowaniu do `libs/` (nie ma jej w Maven Central). Wspólny kod: `PiperVoices.kt`.
+- Telefon: aplikacja zawiera własny **silnik syntezy mowy Androida** (`PiperTtsService`) – ekrany używają go jak
+  silnika Google (tempo, ton i głośność działają, także podkreślenie słowa w ćwiczeniu akcentu). Można go też
+  wybrać w Ustawieniach Androida → Zamiana tekstu na mowę dla innych aplikacji.
+- Windows: `Piper.kt` – synteza i odtwarzanie w programie; w ćwiczeniu akcentu słowo czytane wolniej, wyżej i głośniej.
+
+## Składnia i sens wypowiedzi (AI, opcjonalnie)
+W menu mowy spontanicznej: **„🤖 Składnia i sens (AI)”**. Po włączeniu, w zadaniach z mówieniem pełnymi zdaniami
+(pytania, historyjki, opis obrazka, opowiadanie, plany wypowiedzi, rozmowa, humor), rozpoznany **tekst** wypowiedzi
+(bez nagrania) trafia do modelu językowego, który zwraca (`SpeechLlm.kt`, kod wspólny z wersją na Windows):
+- **Składnia** 1–5 – odmiana, zgoda i rząd, szyk, urwane zdania, ciągi „i… i… i…”,
+- **Sens i spójność** 1–5 – logika, kolejność myśli, zrozumiałość dla słuchacza,
+- **Zgodność z zadaniem** 1–5 – np. czy streszczenie oddaje sens historyjki, czy padły kroki planu,
+- do 3 zdań „Można powiedzieć lepiej” (oryginał → poprawka → dlaczego), mocne strony, wskazówkę i przykładową wersję.
+
+Model wie, że to transkrypcja mowy (bez interpunkcji, możliwe błędy rozpoznawania, wtrącenia „yyy”) i ma ich nie
+liczyć jako błędów. Oceny zapisują się w historii (miary „Składnia (AI)”, „Sens i spójność (AI)”,
+„Zgodność z zadaniem (AI)” w „Postępach”).
+
+Dostawcy (własny klucz API, zostaje na urządzeniu): **Gemini** (Google AI Studio – jest darmowy limit),
+**Claude** (Anthropic), albo dowolny serwer **zgodny z OpenAI** (OpenAI, OpenRouter, Groq; na komputerze także
+lokalne Ollama / LM Studio, np. `http://localhost:11434/v1` – wtedy nic nie wychodzi poza komputer).
+Nazwę modelu można zmienić; przycisk „Sprawdź” testuje połączenie. Bez klucza aplikacja działa jak dotąd.
+
 ## Ćwiczenia głosu (przycisk „🎵 Ćwiczenia głosu”)
 Podgląd głosu na żywo (`LiveMeterView`): pasek głośności, a w ćwiczeniach melodii – linia tonu.
 1. **Długie „aaaa”** – czas, głośność, równość, słabnięcie, stabilność tonu; rekord.
 2. **Liczenie na jednym oddechu** – do ilu doliczono (rozpoznawanie liczb, także „dwadzieścia jeden”).
 3. **Zielona strefa głośności** – czytanie tekstu z paskiem i strefą (zmiana ±2 dB); % czasu w strefie.
-4. **Zjeżdżalnia tonu** – rozpiętość głosu w półtonach.
+4. **Zjeżdżalnia tonu** – rozpiętość głosu w półtonach; do wyboru samogłoski (a, o, u, e, i, y), grupy samogłosek zmieniane w trakcie jazdy (u–o–a, a–o–u, i–e–a, u–i, o–i, a–e–i–o–u) albo „losowo”.
 5. **Pytanie czy stwierdzenie** – czy ton na końcu poszedł w górę/w dół (24 zdania).
 6. **Pa-ta-ka** – 4 warianty; sylaby/s, równość rytmu, słabnięcie.
 7. **Łamańce językowe** – 14 łamańców oceniane słowo po słowie (tryb zdań).

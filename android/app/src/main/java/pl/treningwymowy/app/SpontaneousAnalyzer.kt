@@ -59,6 +59,10 @@ object SpontaneousAnalyzer {
         var spanLog: List<Triple<String, Boolean, String>> = emptyList()
         var series: SpontaneousContent.Series? = null
         var checks: List<SentenceMatcher.WordCheck> = emptyList()
+        /** Miejsce na ocenę składni i sensu przez AI (wypełniane, gdy przyjdzie odpowiedź). */
+        var llmSlot = false
+        /** Czas zapisu w historii – żeby dopisać do tego wpisu wyniki AI. */
+        var historyTime: Long? = null
     }
 
     /** Głośność (dB) fragmentu nagrania 16 kHz / 16 bit, czasy w sekundach. */
@@ -262,6 +266,8 @@ object SpontaneousAnalyzer {
         class Line(val text: String, val size: Float, val tone: Tone, val bold: Boolean, val top: Int) : Item()
         class Segs(val segs: List<Seg>, val size: Float, val top: Int) : Item()
         class Card(val label: String, val value: String, val comment: String, val tone: Tone) : Item()
+        /** Miejsce na wyniki analizy AI (składnia i sens) – przychodzą później, z internetu. */
+        object Slot : Item()
     }
 
     /** Wyniki wypowiedzi: wynik zadania, „tak Cię zrozumiałem” i karty miar. */
@@ -466,6 +472,8 @@ object SpontaneousAnalyzer {
                 }, bold = hl, underline = unsure && !SpeechMetrics.isFiller(w.text))
         }, 19f)
         text("Pomarańczowe, podkreślone – słowa rozpoznane niepewnie (prawdopodobnie niewyraźne).", 14f, Tone.SECONDARY)
+
+        if (a.llmSlot) out += Item.Slot
 
         if (a.task == Task.WRONG_NAME) {
             text("Wyniki zapisano – porównasz je na ekranie „Postępy”.", 14f, Tone.SECONDARY, top = 12)

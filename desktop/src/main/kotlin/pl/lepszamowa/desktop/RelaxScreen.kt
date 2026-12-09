@@ -60,21 +60,18 @@ class RelaxScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         stop()
         body.removeAll()
         val col = column()
-        fun section(t: String) { col.add(gap(10)); col.add(wrapLabel(t, 19, Palette.accent, bold = true)); col.add(gap(6)) }
-        fun button(t: String, onClick: () -> Unit) {
-            col.add(RoundButton(t, size = 17).apply {
-                alignmentX = Component.LEFT_ALIGNMENT; horizontalAlignment = SwingConstants.LEFT
-                maximumSize = Dimension(560, 50); preferredSize = Dimension(560, 50)
-                addActionListener { onClick() }
-            })
-            col.add(gap(6))
+        fun grid(title: String, hue: Pair<java.awt.Color, java.awt.Color>, tiles: List<Tile>) {
+            if (col.componentCount > 0) col.add(gap(18))
+            col.add(sectionHeader(title, "", hue))
+            col.add(TileGrid(minTile = 290, maxCols = 4, tileHeight = 118).apply { tiles.forEach { add(it) } })
         }
-        section("Rozluźnienie i oddech (z lektorem)")
-        RelaxContent.SESSIONS.forEach { s -> button(plain(s.title)) { start(s) } }
-        section("Gimnastyka buzi i rezonans (z lektorem)")
-        RelaxContent.ARTIC_SESSIONS.forEach { s -> button(plain(s.title)) { start(s) } }
-        section("Codzienne wsparcie")
-        button("Przypomnienie o przełykaniu" + if (SwallowTimer.running) "  (włączone)" else "") { SwallowTimer.showDialog(this) }
+        grid("Rozluźnienie i oddech (z lektorem)", Hues.GREEN,
+            RelaxContent.SESSIONS.map { s -> Tile(s.icon, plain(s.title), s.intro, Hues.GREEN, big = false) { start(s) } })
+        grid("Gimnastyka buzi i rezonans (z lektorem)", Hues.VIOLET,
+            RelaxContent.ARTIC_SESSIONS.map { s -> Tile(s.icon, plain(s.title), s.intro, Hues.VIOLET, big = false) { start(s) } })
+        grid("Codzienne wsparcie", Hues.BLUE, listOf(
+            Tile("⏰", "Przypomnienie o przełykaniu", if (SwallowTimer.running) "Włączone – kliknij, aby zmienić" else
+                "Sygnał i dymek przy zegarze co kilka minut", Hues.BLUE, big = false) { SwallowTimer.showDialog(this); showMenu() }))
         col.add(gap(6))
         col.add(row(cues))
         if (!Tts.available) col.add(wrapLabel("Bez polskiego głosu lektora polecenia są tylko na ekranie.", 14, Palette.warn))

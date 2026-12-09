@@ -1,6 +1,7 @@
 package pl.lepszamowa.desktop
 
 import pl.treningwymowy.app.ExerciseLists
+import pl.treningwymowy.app.ProsodyAnalyzer
 import pl.treningwymowy.app.SentenceMatcher
 import pl.treningwymowy.app.SentenceMatcher.WordStatus
 import pl.treningwymowy.app.SpontaneousHistory
@@ -49,6 +50,8 @@ class WordsScreen(
     private val lenBox = JComboBox(arrayOf("10 pozycji", "20 pozycji", "wszystkie")).apply { font = Fonts.plain(16) }
     private val lector = JCheckBox("Lektor czyta przed nagraniem").apply { font = Fonts.plain(16); isOpaque = false }
     private val shuffle = JCheckBox("Losowa kolejność").apply { font = Fonts.plain(16); isOpaque = false }
+    private val stressBox = JCheckBox("Ćwiczenie akcentu w zdaniu").apply { font = Fonts.plain(16); isOpaque = false }
+    private val stressInfo = wrapLabel("", 14, Palette.textSecondary, width = 700)
 
     // sesja
     private var items = listOf<Item>()
@@ -59,11 +62,17 @@ class WordsScreen(
     private var lastRaw: ShortArray? = null
     private var grammar: List<String> = emptyList()
     private var token = 0
+    // akcent w zdaniu
+    private var stressMode = false
+    private var stressTarget = 0                      // numer słowa w SentenceMatcher.tokens
+    private var lastStress: ProsodyAnalyzer.Result? = null
+    private var lastChecks: List<SentenceMatcher.WordCheck>? = null
+    private val stressRow = Compact(WrapLayout(java.awt.FlowLayout.CENTER, 6, 4)).apply { isOpaque = false; alignmentX = Component.CENTER_ALIGNMENT }
 
     private val progress = JLabel(" ").apply { font = Fonts.plain(16); foreground = Palette.textSecondary }
-    private val itemLabel = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.bold(48); foreground = Palette.text }
-    private val status = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.plain(19); foreground = Palette.textSecondary }
-    private val colored = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.plain(22) }
+    private val itemLabel = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; maxWidth = 1100; font = Fonts.bold(48); foreground = Palette.text }
+    private val status = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; maxWidth = 1100; font = Fonts.plain(19); foreground = Palette.textSecondary }
+    private val colored = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; maxWidth = 1100; font = Fonts.plain(22) }
     private val meter = LiveMeter()
     private val listenBtn = RoundButton("▶  Posłuchaj")
     private val recBtn = RoundButton("●  Nagraj", primary = true)
@@ -80,6 +89,10 @@ class WordsScreen(
         lenBox.selectedIndex = prefs.getInt("len", 0)
         lector.isSelected = prefs.getBoolean("lector", true)
         shuffle.isSelected = prefs.getBoolean("shuffle", false)
+        stressBox.isSelected = prefs.getBoolean("stress", false)
+        modeWords.addActionListener { updateStressBox() }
+        modeSentences.addActionListener { updateStressBox() }
+        updateStressBox()
         listenBtn.addActionListener { if (recorder == null) Tts.speak(items[idx].text, rate = if (sentences) -1 else -2) }
         recBtn.addActionListener { if (recorder != null) recorder?.stop() else startRecording() }
         mineBtn.addActionListener { lastRaw?.let { Sound.play(it) } }
@@ -88,6 +101,14 @@ class WordsScreen(
     }
 
     private fun mode() = if (modeSentences.isSelected) ExerciseLists.MODE_SENTENCES else ExerciseLists.MODE_WORDS
+
+    private fun updateStressBox() {
+        stressBox.isEnabled = modeSentences.isSelected
+        stressInfo.setHtml(if (modeSentences.isSelected)
+            "Program losuje w każdym zdaniu słowo do zaakcentowania (możesz kliknąć inne). Lektor czyta je z naciskiem, " +
+                "a po nagraniu sprawdzam, które słowo zabrzmiało najmocniej – ton, głośność i długość."
+            else "Akcent ćwiczy się na zdaniach – wybierz „Zdania”.")
+    }
 
     // ------------------------------------------------------------ ustawienia
 
@@ -109,6 +130,9 @@ class WordsScreen(
         card.add(row(lenBox))
         card.add(gap(8))
         card.add(row(lector, shuffle))
+        card.add(gap(6))
+        card.add(row(stressBox))
+        card.add(stressInfo)
         col.add(card)
         col.add(gap(16))
         col.add(row(RoundButton("▶  Start", primary = true, size = 19).apply { addActionListener { start(null) } },
@@ -145,7 +169,9 @@ class WordsScreen(
         val setId = setIds[setBox.selectedIndex]
         ExerciseLists.setSelectedSet(App, setId)
         prefs.edit().putString("mode", if (sentences) "sentences" else "words").putInt("len", lenBox.selectedIndex)
-            .putBoolean("lector", lector.isSelected).putBoolean("shuffle", shuffle.isSelected).apply()
+            .putBoolean("lector", lector.isSelected).putBoolean("shuffle", shuffle.isSelected)
+            .putBoolean("stress", stressBox.isSelected).apply()
+        stressMode = sentences && stressBox.isSelected
         val source = retry ?: ExerciseLists.loadSet(App, m, setId)
         val len = when (lenBox.selectedIndex) { 0 -> 10; 1 -> 20; else -> 0 }
         // kolejne sesje zaczynają się tam, gdzie skończyła poprzednia
@@ -174,6 +200,7 @@ class WordsScreen(
     private fun startPreset() {
         val list = preset!!.second
         sentences = true
+        stressMode = false
         grammar = list.flatMap { SentenceMatcher.tokens(it) }.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }.distinct()
         items = list.shuffled().take(10).map { Item(it) }
         idx = 0
@@ -197,7 +224,7 @@ class WordsScreen(
             layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
-            add(itemLabel); add(gap(20)); add(colored); add(gap(16)); add(status)
+            add(itemLabel); add(gap(10)); add(stressRow); add(gap(10)); add(colored); add(gap(16)); add(status)
         }
         col.add(center)
         col.add(gap(20))
@@ -211,15 +238,25 @@ class WordsScreen(
         body.revalidate(); body.repaint()
     }
 
-    private fun setStatus(t: String, c: java.awt.Color = Palette.textSecondary) { status.foreground = c; status.text = t }
+    private fun setStatus(t: String, c: java.awt.Color = Palette.textSecondary) {
+        status.foreground = c
+        status.text = "<html><div style='text-align:center'>${escape(t)}</div></html>"
+    }
 
     private fun showItem() {
         val it = items[idx]
         attempts = 0
         progress.text = "${if (sentences) "Zdanie" else "Słowo"} ${idx + 1} z ${items.size}"
         itemLabel.font = if (sentences) Fonts.bold(30) else Fonts.bold(52)
-        itemLabel.text = if (sentences) "<html><div style='text-align:center;width:640px'>${escape(it.text)}</div></html>" else it.text
+        itemLabel.text = if (sentences) "<html><div style='text-align:center'>${escape(it.text)}</div></html>" else it.text
         colored.text = " "
+        lastStress = null; lastChecks = null
+        stressRow.removeAll()
+        if (stressMode) {
+            stressTarget = pickStressTarget(it.text)
+            showStressSentence()
+        }
+        stressRow.isVisible = stressMode
         mineBtn.isEnabled = false
         lastRaw = null
         readThenRecord()
@@ -230,12 +267,72 @@ class WordsScreen(
         if (lector.isSelected && Tts.available) {
             setStatus("Posłuchaj…")
             recBtn.isEnabled = false
-            Tts.speak(items[idx].text, rate = if (sentences) -1 else -2) {
-                App.ui { if (my == token) { recBtn.isEnabled = true; startRecording() } }
-            }
+            val done = { App.ui { if (my == token) { recBtn.isEnabled = true; startRecording() } } }
+            if (stressMode) Tts.speakStressed(SentenceMatcher.tokens(items[idx].text), stressTarget, rate = -1) { done() }
+            else Tts.speak(items[idx].text, rate = if (sentences) -1 else -2) { done() }
         } else {
-            setStatus("Naciśnij „Nagraj” i przeczytaj na głos.")
+            setStatus(if (stressMode) "Naciśnij „Nagraj” i przeczytaj zdanie z naciskiem na „${stressWord()}”."
+                else "Naciśnij „Nagraj” i przeczytaj na głos.")
         }
+    }
+
+    // ------------------------------------------------------------ akcent
+
+    private fun stressWord(): String =
+        SentenceMatcher.tokens(items[idx].text).getOrNull(stressTarget)?.trim { !it.isLetterOrDigit() } ?: ""
+
+    /** Słowo do zaakcentowania: dłuższe niż 2 litery i znane rozpoznawaniu mowy. */
+    private fun pickStressTarget(item: String): Int {
+        val tokens = SentenceMatcher.tokens(item)
+        val good = tokens.indices.filter { val n = WordMatcher.normalize(tokens[it]); n.length >= 3 && VoskEngine.inVocabulary(n) }
+        return good.ifEmpty { tokens.indices.toList() }.random()
+    }
+
+    /**
+     * Zdanie w trybie akcentu: słowo docelowe pogrubione i podkreślone. Po próbie: kolory wymowy,
+     * wielkość słów według zmierzonej wyrazistości, a najmocniejsze słowo – pogrubione.
+     * Pod spodem przyciski słów – kliknięcie zmienia słowo do zaakcentowania.
+     */
+    private fun showStressSentence() {
+        val tokens = SentenceMatcher.tokens(items[idx].text)
+        val stress = lastStress
+        val (minP, maxP) = stress?.let { ProsodyAnalyzer.range(it) } ?: (0.0 to 0.0)
+        val html = tokens.mapIndexed { k, w ->
+            val st = lastChecks?.getOrNull(k)?.status
+            val c = when (st) {
+                null -> if (k == stressTarget) Palette.accent else Palette.text
+                WordStatus.OK -> Palette.good
+                WordStatus.UNCLEAR -> Palette.warn
+                WordStatus.SKIPPED -> Palette.textSecondary
+                else -> Palette.bad
+            }
+            val p = stress?.words?.firstOrNull { it.wordIndex == k }?.prominence
+            val size = if (p != null && maxP > minP) (100 * (0.8 + 0.6 * (p - minP) / (maxP - minP))).roundToInt() else 100
+            var t = escape(w)
+            if (k == stressTarget) t = "<u>$t</u>"
+            if ((stress == null && k == stressTarget) || stress?.strongest?.wordIndex == k) t = "<b>$t</b>"
+            "<span style='color:${Palette.hex(c)};font-size:$size%'>$t</span>"
+        }.joinToString(" ")
+        itemLabel.text = "<html><div style='text-align:center'>$html</div></html>"
+        stressRow.removeAll()
+        stressRow.add(JLabel("Akcent na:").apply { font = Fonts.plain(14); foreground = Palette.textSecondary })
+        tokens.forEachIndexed { k, w ->
+            stressRow.add(RoundButton(w.trim { !it.isLetterOrDigit() }, primary = k == stressTarget, size = 13).apply {
+                addActionListener { selectStressTarget(k) }
+            })
+        }
+        stressRow.revalidate(); stressRow.repaint()
+    }
+
+    private fun selectStressTarget(k: Int) {
+        if (k == stressTarget) return
+        stopAll()
+        stressTarget = k
+        lastStress = null; lastChecks = null
+        colored.text = " "
+        showStressSentence()
+        setStatus("Akcent na „${stressWord()}”.")
+        later(700) { readThenRecord() }
     }
 
     private fun startRecording() {
@@ -263,18 +360,24 @@ class WordsScreen(
         val item = items[idx]
         val my = token
         val sent = sentences
+        val stressOn = stressMode
+        val target = stressTarget
+        var stressRes: ProsodyAnalyzer.SentenceStress? = null
+        var checks: List<SentenceMatcher.WordCheck>? = null
         App.worker.execute {
             val res: Pair<Verdict, String?> = runCatching {
                 val hyp = VoskEngine.recognize(r.pcmForVosk, grammar)
                 if (sent) {
                     val ev = SentenceMatcher.evaluate(item.text, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
+                    checks = ev.words
+                    if (stressOn) stressRes = ProsodyAnalyzer.evaluateSentence(ev, hyp.starts, hyp.ends, r.pcmForVosk, target)
                     item.html = ev.words.joinToString(" ") { w ->
                         val c = when (w.status) {
                             WordStatus.OK -> Palette.good; WordStatus.UNCLEAR -> Palette.warn; else -> Palette.bad
                         }
                         "<span style='color:${Palette.hex(c)}'>${escape(w.word)}</span>"
                     }
-                    ev.verdict to ev.heardText.ifEmpty { null }
+                    (stressRes?.verdict ?: ev.verdict) to ev.heardText.ifEmpty { null }
                 } else {
                     val text = hyp.text.replace("[unk]", "").trim()
                     if (WordMatcher.normalize(text).isEmpty()) Verdict.UNCLEAR to null
@@ -282,18 +385,23 @@ class WordsScreen(
                         WordMatcher.VOSK_LOW_CONFIDENCE).let { it.verdict to it.heard }
                 }
             }.getOrElse { Verdict.NOTHING_HEARD to null }
-            App.ui { if (my == token) handle(item, res.first, res.second) }
+            App.ui {
+                if (my != token) return@ui
+                if (stressOn) { lastChecks = checks; lastStress = stressRes?.result; showStressSentence() }
+                handle(item, res.first, res.second, stressRes?.reason)
+            }
         }
     }
 
-    private fun handle(item: Item, v: Verdict, heard: String?) {
+    private fun handle(item: Item, v: Verdict, heard: String?, reason: String? = null) {
         item.heard = heard
-        if (sentences && item.html != null) colored.text = "<html><div style='text-align:center;width:640px'>${item.html}</div></html>"
+        if (sentences && item.html != null && !stressMode) colored.text = "<html><div style='text-align:center'>${item.html}</div></html>"
+        if (stressMode && heard != null) colored.text = "<html><div style='text-align:center'>Usłyszałem: „${escape(heard)}”</div></html>"
         when (v) {
             Verdict.CORRECT -> {
                 if (attempts == 0) item.firstTry = true
                 item.passed = true
-                setStatus("✓  Dobrze!", Palette.good)
+                setStatus(if (reason != null) "✓  $reason" else "✓  Dobrze!", Palette.good)
                 later(1400) { next() }
             }
             else -> {
@@ -302,6 +410,11 @@ class WordsScreen(
                     Verdict.WRONG -> "Usłyszałem coś innego${heard?.let { ": „$it”" } ?: ""}."
                     Verdict.NOTHING_HEARD -> "Nie rozpoznałem słów."
                     else -> "Niewyraźnie${heard?.let { " (usłyszałem „$it”)" } ?: ""}."
+                }
+                if (reason != null && v != Verdict.NOTHING_HEARD) {
+                    if (attempts < 3) { setStatus("$reason  Spróbuj jeszcze raz.", Palette.warn); later(2400) { readThenRecord() } }
+                    else { setStatus("$reason  Przechodzimy dalej – wrócisz do tego na końcu.", Palette.bad); later(2600) { next() } }
+                    return
                 }
                 if (attempts < 3) {
                     setStatus("$what  Powtórz, proszę – spokojnie i wyraźnie.", Palette.warn)
@@ -337,7 +450,7 @@ class WordsScreen(
         val first = 100.0 * items.count { it.firstTry } / n
         val passed = 100.0 * items.count { it.passed } / n
         if (items.isNotEmpty()) runCatching {
-            SpontaneousHistory.appendGeneric(App, historyKey ?: if (sentences) "SENTENCES" else "WORDS",
+            SpontaneousHistory.appendGeneric(App, historyKey ?: if (stressMode) "STRESS" else if (sentences) "SENTENCES" else "WORDS",
                 mapOf("firstTry" to first, "passed" to passed), preset?.first ?: ExerciseLists.setTitle(setIds[setBox.selectedIndex]))
         }
         body.removeAll()

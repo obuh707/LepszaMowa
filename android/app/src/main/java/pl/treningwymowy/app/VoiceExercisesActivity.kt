@@ -84,6 +84,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     private var readingText: Pair<String, String> = VoiceContent.READING_TEXTS.first()
     private var intonationItem = VoiceContent.intonationItems().first()
     private var ddkVariant = "pa-ta-ka"
+    private var glideMode = "a"                       // klucz samogłoski/grupy albo „random”
+    private var glideSound = VoiceContent.GLIDE_SOUNDS.first()
     private var rhythmRate = 2.5
     private var rhythmCue = "sound"            // sound / vibrate / visual
     private var rhythmStress = false           // sylaba akcentowana z mocniejszym impulsem
@@ -168,6 +170,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         rhythmCue = prefs.getString("rhythmCue", "sound") ?: "sound"
         rhythmStress = prefs.getBoolean("rhythmStress", false)
         ddkVariant = prefs.getString("ddk", "pa-ta-ka") ?: "pa-ta-ka"
+        glideMode = prefs.getString("glide", "a") ?: "a"
+        glideSound = if (glideMode == VoiceContent.GLIDE_RANDOM) VoiceContent.GLIDE_SOUNDS.random() else VoiceContent.glideSound(glideMode)
         noiseType = prefs.getString("noiseType", "cafe") ?: "cafe"
         // poziom zapisany w starszej wersji (głośniejsze poziomy) – zaczynamy od cichego
         noiseLevel = prefs.getFloat("noiseLevel", VoiceContent.NOISE_DEFAULT.toFloat()).toDouble()
@@ -186,7 +190,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             override fun handleOnBackPressed() { if (state == State.MENU) finish() else showMenu() }
         })
 
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, LectorVoiceDialog.engine(this))
         tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 70) }.getOrNull()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
@@ -271,6 +275,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 walkTopic = VoiceContent.WALK_TOPICS.filter { it != walkTopic }.random()
                 walkPhase = 0; walkTakes.clear(); walkMotion.clear()
             }
+            Exercise.GLIDE -> if (glideMode == VoiceContent.GLIDE_RANDOM)
+                glideSound = VoiceContent.GLIDE_SOUNDS.filter { it != glideSound }.random()
             Exercise.MELODIC -> {
                 melodicPhrase = VoiceContent.MELODIC_PHRASES.filter { it != melodicPhrase }.random()
                 melodic = VoiceContent.melodicPattern(melodicPhrase)
@@ -326,6 +332,15 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.DDK -> for (v in VoiceContent.DDK_VARIANTS) options.addView(chip(v, v == ddkVariant) {
                 ddkVariant = v; prefs.putString("ddk", v).apply(); showExercise()
             })
+            Exercise.GLIDE -> {
+                for (g in VoiceContent.GLIDE_SOUNDS) options.addView(chip(g.label, glideMode == g.key) {
+                    glideMode = g.key; glideSound = g; prefs.putString("glide", g.key).apply(); showExercise()
+                })
+                options.addView(chip("🎲 losowo", glideMode == VoiceContent.GLIDE_RANDOM) {
+                    glideMode = VoiceContent.GLIDE_RANDOM; glideSound = VoiceContent.GLIDE_SOUNDS.random()
+                    prefs.putString("glide", glideMode).apply(); showExercise()
+                })
+            }
             Exercise.RHYTHM -> {
                 for ((key, label) in listOf("sound" to "🔔 dźwięk", "vibrate" to "📳 wibracja", "visual" to "👁 tylko światło"))
                     options.addView(chip(label, rhythmCue == key) {
@@ -436,7 +451,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         resultPanel.visibility = View.GONE
         exercisePanel.visibility = View.VISIBLE
         titleView.text = "${ex.icon}  ${ex.title}"
-        instruction.text = ex.instruction
+        instruction.text = if (ex == Exercise.GLIDE) glideSound.instruction else ex.instruction
         buildOptions()
         updateTempoBar()
         updatePacingBoard()
@@ -453,7 +468,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaaaa…"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
-            Exercise.GLIDE -> "aaa ↗ ↘"
+            Exercise.GLIDE -> { prompt.textSize = if (glideSound.vowels.size > 3) 22f else 28f; glideSound.prompt }
             Exercise.INTONATION -> intonationPrompt()
             Exercise.DDK -> ddkVariant
             Exercise.RHYTHM -> rhythmPrompt(-1)
@@ -657,6 +672,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.WALK -> speak(walkTopic, UTT_SAMPLE)
             Exercise.SCENE -> if (state == State.SCENE && turn < scene.lines.size) speak(scene.lines[turn].first, UTT_SAMPLE)
                 else speak(ex.instruction, UTT_SAMPLE)
+            Exercise.GLIDE -> speak(glideSound.instruction, UTT_SAMPLE)
             else -> speak(ex.instruction, UTT_SAMPLE)
         }
     }
@@ -780,7 +796,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.VOWEL -> "🎤 Weź oddech i mów „aaaa”…"
             Exercise.COUNT -> "🎤 Weź oddech i licz…"
             Exercise.DDK -> "🎤 Powtarzaj „$ddkVariant” przez $DDK_SECONDS sekund…"
-            Exercise.GLIDE -> "🎤 Od najniższego do najwyższego tonu…"
+            Exercise.GLIDE -> if (glideSound.isGroup) "🎤 W górę: ${glideSound.label}, w dół na odwrót…"
+                else "🎤 „${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
             Exercise.ZONE -> "🎤 Czytaj – trzymaj wskaźnik w zielonej strefie"
             Exercise.LONG_READ -> "🎤 Czytaj cały tekst – naciśnij Stop na końcu"
             Exercise.BREATH_WORDS -> "🎤 Weź wdech i czytaj na jednym oddechu…"

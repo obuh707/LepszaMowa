@@ -7,6 +7,7 @@ import pl.treningwymowy.app.SpontaneousAnalyzer.Analysis
 import pl.treningwymowy.app.SpontaneousContent
 import pl.treningwymowy.app.SpontaneousContent.Task
 import pl.treningwymowy.app.SpontaneousHistory
+import pl.treningwymowy.app.SpeechLlm
 import pl.treningwymowy.app.Unsplash
 import pl.treningwymowy.app.WordMatcher
 import java.awt.BorderLayout
@@ -94,7 +95,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private var wnTimer: Timer? = null
 
     // widoki zadania
-    private val prompt = JLabel(" ", SwingConstants.CENTER).apply { font = Fonts.bold(28); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
+    private val prompt = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; font = Fonts.bold(28); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
     private val image = JLabel().apply { alignmentX = Component.LEFT_ALIGNMENT }
     private val credit = row()
     private val status = wrapLabel(" ", 17, Palette.textSecondary)
@@ -125,28 +126,27 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         inTask = false
         body.removeAll()
         val col = column()
-        var section = ""
-        for (t in Task.values()) {
-            if (t.section != section) {
-                section = t.section
-                val sec = SpontaneousContent.SECTIONS[section]!!
-                col.add(gap(if (section == "basic") 0 else 14))
-                col.add(wrapLabel(sec.title, 20, Palette.accent, bold = true))
-                if (sec.info.isNotEmpty()) col.add(wrapLabel(sec.info, 14, Palette.textSecondary, width = 740))
-                col.add(gap(6))
-            }
-            col.add(RoundButton(plain(t.title), size = 17).apply {
-                alignmentX = Component.LEFT_ALIGNMENT
-                horizontalAlignment = SwingConstants.LEFT
-                maximumSize = Dimension(520, 50); preferredSize = Dimension(520, 50)
-                addActionListener { open(t) }
+        val sections = Task.values().map { it.section }.distinct()
+        sections.forEachIndexed { i, section ->
+            val sec = SpontaneousContent.SECTIONS[section]!!
+            val hue = Hues.ALL[i % Hues.ALL.size]
+            if (i > 0) col.add(gap(18))
+            col.add(sectionHeader(sec.title, sec.info, hue))
+            col.add(TileGrid(minTile = 290, maxCols = 4, tileHeight = 118).apply {
+                for (t in Task.values().filter { it.section == section })
+                    add(Tile(t.icon, plain(t.title), t.instruction, hue, big = false) { open(t) })
             })
-            col.add(gap(6))
         }
-        col.add(gap(8))
+        col.add(gap(18))
         col.add(row(RoundButton("Zdjęcia z dysku do „Opisu obrazka”…").apply { addActionListener { choosePhotos() } },
             RoundButton("Losowe zdjęcia z Unsplash: " + if (Unsplash.enabled(App)) "włączone" else "wyłączone").apply {
                 addActionListener { unsplashSettings(); showMenu() }
+            }))
+        col.add(gap(6))
+        val llm = SpeechLlm.config(App)
+        col.add(row(RoundButton("Składnia i sens (AI): " +
+            if (llm.ready) "włączona – ${llm.provider.label.substringBefore(" (")}" else "wyłączona").apply {
+                addActionListener { llmSettings(); showMenu() }
             }))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
@@ -166,6 +166,65 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val r = JOptionPane.showOptionDialog(this, box, "Zdjęcia z Unsplash", JOptionPane.DEFAULT_OPTION,
             JOptionPane.PLAIN_MESSAGE, null, arrayOf("Zapisz", "Anuluj"), "Zapisz")
         if (r == 0) Unsplash.save(App, keyField.text, on.isSelected)
+    }
+
+    /** Dostawca modelu językowego, klucz API, model i włączenie oceny składni i sensu – jak w telefonie. */
+    private fun llmSettings() {
+        val cfg = SpeechLlm.config(App)
+        val providers = SpeechLlm.Provider.values()
+        val providerBox = javax.swing.JComboBox(providers.map { it.label }.toTypedArray()).apply {
+            font = Fonts.plain(15); selectedIndex = providers.indexOf(cfg.provider)
+        }
+        val keyField = javax.swing.JPasswordField(32).apply { font = Fonts.plain(15) }
+        val modelField = javax.swing.JTextField(32).apply { font = Fonts.plain(15) }
+        val urlField = javax.swing.JTextField(cfg.url, 32).apply { font = Fonts.plain(15) }
+        val keyLabel = wrapLabel(" ", 14, Palette.textSecondary, width = 460)
+        val urlLabel = wrapLabel("Adres serwera (np. https://openrouter.ai/api/v1, a dla Ollama: http://localhost:11434/v1):",
+            14, Palette.textSecondary, width = 460)
+        val on = javax.swing.JCheckBox("Oceniaj składnię i sens po każdej wypowiedzi").apply {
+            font = Fonts.plain(15); isSelected = cfg.on || cfg.key.isEmpty()
+        }
+        fun current() = providers[providerBox.selectedIndex.coerceAtLeast(0)]
+        fun showProvider() {
+            val p = current()
+            keyLabel.setHtml("Klucz API (${escape(p.keyHint)}):", 460)
+            keyField.text = SpeechLlm.keyFor(App, p)
+            modelField.text = SpeechLlm.modelFor(App, p)
+            urlLabel.isVisible = p == SpeechLlm.Provider.OPENAI
+            urlField.isVisible = p == SpeechLlm.Provider.OPENAI
+            javax.swing.SwingUtilities.getWindowAncestor(providerBox)?.pack()
+        }
+        providerBox.addActionListener { showProvider() }
+        val testBtn = RoundButton("Sprawdź połączenie", size = 14)
+        testBtn.addActionListener {
+            testBtn.isEnabled = false
+            val p = current()
+            val test = SpeechLlm.Config(p, String(keyField.password).trim(), modelField.text.trim().ifEmpty { p.defaultModel },
+                urlField.text.trim().ifEmpty { SpeechLlm.DEFAULT_OPENAI_URL }, true)
+            Thread {
+                val r = runCatching { SpeechLlm.test(test) }
+                App.ui {
+                    testBtn.isEnabled = true
+                    r.onSuccess { JOptionPane.showMessageDialog(testBtn, "Działa ✓ – model ${test.model} odpowiedział: „${it.take(60)}”") }
+                        .onFailure { JOptionPane.showMessageDialog(testBtn, "Nie działa: ${it.message ?: "brak połączenia"}") }
+                }
+            }.apply { isDaemon = true }.start()
+        }
+        val box = JPanel().apply { layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS) }
+        fun left(c: javax.swing.JComponent) = c.apply { alignmentX = Component.LEFT_ALIGNMENT }
+        box.add(left(wrapLabel("Po wypowiedzi rozpoznany TEKST (bez nagrania) jest wysyłany do wybranego modelu językowego, " +
+            "który ocenia budowę zdań, logikę i zgodność z zadaniem oraz podpowiada, jak powiedzieć to lepiej. " +
+            "Działa w zadaniach z mówieniem pełnymi zdaniami. Klucz zostaje tylko na tym komputerze. " +
+            "Z lokalnym modelem (Ollama, LM Studio) nic nie wychodzi poza komputer.", 15, width = 460)))
+        box.add(gap(10)); box.add(left(providerBox))
+        box.add(gap(8)); box.add(left(keyLabel)); box.add(left(keyField))
+        box.add(gap(6)); box.add(left(wrapLabel("Model:", 14, Palette.textSecondary))); box.add(left(modelField))
+        box.add(gap(6)); box.add(left(urlLabel)); box.add(left(urlField))
+        box.add(gap(6)); box.add(left(on)); box.add(gap(6)); box.add(left(testBtn))
+        showProvider()
+        val r = JOptionPane.showOptionDialog(this, box, "Analiza składni i sensu (AI)", JOptionPane.DEFAULT_OPTION,
+            JOptionPane.PLAIN_MESSAGE, null, arrayOf("Zapisz", "Anuluj"), "Zapisz")
+        if (r == 0) SpeechLlm.save(App, current(), String(keyField.password), modelField.text, urlField.text, on.isSelected)
     }
 
     private fun photos(): List<File> = (prefs.getString("photos", "") ?: "").split("\n").filter { it.isNotBlank() }.map { File(it) }.filter { it.exists() }
@@ -283,13 +342,18 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     }
 
     private fun html(t: String, size: Int = 0, width: Int = 740, center: Boolean = false) =
-        "<html><div style='width:${width}px;${if (center) "text-align:left;" else ""}${if (size > 0) "font-size:${size}pt" else ""}'>" +
+        "<html><div style='${if (center) "text-align:left;" else ""}${if (size > 0) "font-size:${size}pt" else ""}'>" +
             escape(t).replace("\n", "<br>") + "</div></html>"
 
     private fun showPrompt() {
         prompt.font = Fonts.bold(26)
         prompt.horizontalAlignment = SwingConstants.LEFT
         image.icon = null
+        if (task != Task.PICTURE) {
+            // podpis zdjęcia (autor / Unsplash) tylko przy „Opisie obrazka”; przerywa też trwające pobieranie
+            photoToken++
+            credit.removeAll(); credit.revalidate(); credit.repaint()
+        }
         textBtn.text = if (textVisible) "Ukryj tekst" else "Pokaż tekst"
         prompt.text = when (task) {
             Task.QUESTION -> html(question)
@@ -307,7 +371,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.SENSES -> html("$sensesTopic\n\nwzrok · słuch · węch · smak · dotyk")
             Task.SMALL_TALK -> html("„$smallTalk”")
             Task.OPEN_QUESTION -> html("Zamiast:\n„${openQ!!.closed}”\n\nzapytaj tak, żeby ktoś opowiedział historię.")
-            Task.PUNCHLINE -> "<html><div style='width:740px'>${escape(joke!!.setup)} … <span style='color:${Palette.hex(Palette.accent)}'><b>${escape(joke!!.punch)}</b></span></div></html>"
+            Task.PUNCHLINE -> "<html><div>${escape(joke!!.setup)} … <span style='color:${Palette.hex(Palette.accent)}'><b>${escape(joke!!.punch)}</b></span></div></html>"
             Task.LETTER -> html("Litera:  $letter")
             Task.SPAN -> html("Posłuchaj i powtórz\n\nZdanie z $spanLen słów" + if (spanBest > 0) "\n(najlepiej: $spanBest)" else "")
             Task.AUTOMATIC -> series!!.let { if (it.proverb) html("„${it.prompt}”\n\nDokończ przysłowie") else html(it.prompt) }
@@ -397,7 +461,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     }
 
     private fun stepsHtml(): String {
-        val sb = StringBuilder("<html><div style='width:740px'>")
+        val sb = StringBuilder("<html><div>")
         sb.append("<span style='font-size:20pt'>${escape(stepHeader())}</span>")
         if (task == Task.STRUCTURE) sb.append("<br><span style='font-size:13pt;color:${Palette.hex(Palette.textSecondary)}'>Plan: ${escape(scenario!!.plan.name)}</span>")
         sb.append("<br>")
@@ -585,7 +649,10 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val my = token
         App.worker.execute {
             val a = runCatching { SpontaneousAnalyzer.analyze(ctx, r.pcmForVosk, r.raw, zone) }.getOrNull()
-            if (a != null && !interim && t != Task.SPAN) runCatching { SpontaneousHistory.append(App, t, a.metrics, a.score, a.detail) }
+            if (a != null && !interim && t != Task.SPAN) {
+                a.historyTime = runCatching { SpontaneousHistory.append(App, t, a.metrics, a.score, a.detail) }.getOrNull()
+                a.llmSlot = SpeechLlm.enabled(App) && SpeechLlm.applies(a)
+            }
             App.ui {
                 if (my != token) return@ui
                 when {
@@ -683,16 +750,17 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         analyzing = false
         body.removeAll()
         val col = column()
-        for (item in SpontaneousAnalyzer.report(a)) when (item) {
-            is SpontaneousAnalyzer.Item.Line -> {
-                if (item.top > 0) col.add(gap(item.top))
-                col.add(wrapLabel(plain(item.text), item.size.toInt(), toneColor(item.tone), item.bold, width = 760))
-            }
-            is SpontaneousAnalyzer.Item.Segs -> {
-                if (item.top > 0) col.add(gap(item.top))
-                col.add(htmlLabel(segsHtml(item.segs), item.size.toInt(), width = 760))
-            }
-            is SpontaneousAnalyzer.Item.Card -> { col.add(gap(8)); col.add(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone))) }
+        var grid: CardGrid? = null
+        for (item in SpontaneousAnalyzer.report(a)) {
+            if (item is SpontaneousAnalyzer.Item.Slot) {
+                grid = null
+                val box = JPanel().apply {
+                    layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
+                    isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+                }
+                col.add(box)
+                startLlm(a, box)
+            } else grid = addItem(col, item, grid)
         }
         col.add(gap(14))
         playBtn.isEnabled = lastRaw != null
@@ -702,6 +770,49 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             RoundButton("‹  Lista zadań").apply { addActionListener { showMenu() } }))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
+    }
+
+    /** Dodaje element raportu. Kolejne karty trafiają do wspólnej siatki – zwraca ją (albo null po innym elemencie). */
+    private fun addItem(col: JPanel, item: SpontaneousAnalyzer.Item, grid: CardGrid? = null): CardGrid? {
+        when (item) {
+            is SpontaneousAnalyzer.Item.Line -> {
+                if (item.top > 0) col.add(gap(item.top))
+                col.add(wrapLabel(plain(item.text), item.size.toInt(), toneColor(item.tone), item.bold, width = 760))
+            }
+            is SpontaneousAnalyzer.Item.Segs -> {
+                if (item.top > 0) col.add(gap(item.top))
+                col.add(htmlLabel(segsHtml(item.segs), item.size.toInt(), width = 760))
+            }
+            is SpontaneousAnalyzer.Item.Card -> {
+                val g = grid ?: CardGrid().also { col.add(gap(8)); col.add(it) }
+                g.addCard(resultCard(item.label, plain(item.value), plain(item.comment), toneColor(item.tone)))
+                return g
+            }
+            SpontaneousAnalyzer.Item.Slot -> {}
+        }
+        return null
+    }
+
+    /** Ocena składni i sensu przez model językowy – w osobnym wątku (sieć), wynik trafia do [box]. */
+    private fun startLlm(a: Analysis, box: JPanel) {
+        SpeechLlm.waitingItems().forEach { addItem(box, it) }
+        val my = token
+        val cfg = SpeechLlm.config(App)
+        Thread {
+            val r = runCatching { SpeechLlm.analyze(cfg, a) }
+            r.getOrNull()?.let { fb ->
+                a.historyTime?.let { tm -> runCatching { SpontaneousHistory.amend(App, tm, a.task.name, SpeechLlm.historyValues(fb)) } }
+            }
+            App.ui {
+                if (my != token) return@ui
+                box.removeAll()
+                var g: CardGrid? = null
+                r.onSuccess { fb -> SpeechLlm.items(fb).forEach { g = addItem(box, it, g) } }
+                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { g = addItem(box, it, g) } }
+                box.revalidate(); box.repaint()
+                body.revalidate(); body.repaint()
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun stopAll() {
@@ -738,7 +849,7 @@ fun segsHtml(segs: List<pl.treningwymowy.app.Seg>): String = segs.joinToString("
  * Okna Javy nie pokazują kolorowych emoji – zamieniamy popularne znaczki na zwykłe symbole, resztę emoji pomijamy.
  */
 fun plain(s: String): String {
-    val r = s.replace("✅", "✓").replace("❌", "✗").replace("➖", "–").replace("🎉", "").replace("⏸", "")
+    val r = arrows(s).replace("✅", "✓").replace("❌", "✗").replace("➖", "–").replace("🎉", "").replace("⏸", "")
     val sb = StringBuilder()
     var i = 0
     while (i < r.length) {
@@ -749,3 +860,6 @@ fun plain(s: String): String {
     }
     return sb.toString().replace(Regex("^\\s+"), "").replace(Regex(" {3,}"), "  ")
 }
+
+/** Ukośnych strzałek ↗ ↘ nie ma w czcionce Segoe UI (wychodzi pusty kwadrat) – zamieniamy na ↑ ↓. */
+fun arrows(s: String): String = s.replace("↗", "↑").replace("↘", "↓")

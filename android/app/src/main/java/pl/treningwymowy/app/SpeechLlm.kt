@@ -1,0 +1,364 @@
+package pl.treningwymowy.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import pl.treningwymowy.app.SpontaneousContent.Task
+
+/**
+ * Analiza składni i sensu wypowiedzi spontanicznej przez model językowy (LLM) – wspólne dla telefonu i komputera.
+ *
+ * Do modelu trafia tylko rozpoznany TEKST wypowiedzi i treść zadania (bez nagrania).
+ * Obsługiwani dostawcy: Claude (Anthropic), Gemini (Google) oraz dowolny serwer zgodny z API OpenAI
+ * (OpenAI, OpenRouter, Groq, a na komputerze także lokalne Ollama / LM Studio).
+ * Klucz API zostaje tylko na urządzeniu użytkownika.
+ */
+object SpeechLlm {
+
+    private const val PREFS = "llm"
+
+    enum class Provider(val label: String, val defaultModel: String, val keyHint: String) {
+        ANTHROPIC("Claude (Anthropic)", "claude-haiku-5-5", "klucz z console.anthropic.com"),
+        GEMINI("Gemini (Google)", "gemini-3.5-flash-lite", "klucz z aistudio.google.com (jest darmowy limit)"),
+        OPENAI("Zgodny z OpenAI (OpenAI, OpenRouter, Ollama, LM Studio…)", "gpt-4.1-mini",
+            "klucz dostawcy; dla Ollama / LM Studio może być pusty")
+    }
+
+    const val DEFAULT_OPENAI_URL = "https://api.openai.com/v1"
+
+    /** Zadania, w których mówi się swobodnie (pełnymi zdaniami) – tylko tu analiza składni i sensu ma sens. */
+    val TASKS = setOf(
+        Task.QUESTION, Task.STORY3, Task.PICTURE, Task.RETELL,
+        Task.STRUCTURE, Task.SELL, Task.BREVITY, Task.SUMMARY,
+        Task.SPINE, Task.OPENING, Task.SENSES,
+        Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
+        Task.HUMOR
+    )
+
+    /** Najmniej słów, przy których analiza ma sens. */
+    const val MIN_WORDS = 4
+
+    // ------------------------------------------------------------ ustawienia
+
+    class Config(val provider: Provider, val key: String, val model: String, val url: String, val on: Boolean) {
+        val ready: Boolean get() = on && (key.isNotEmpty() || provider == Provider.OPENAI)
+    }
+
+    fun config(ctx: Context): Config {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val provider = runCatching { Provider.valueOf(p.getString("provider", Provider.GEMINI.name)!!) }.getOrDefault(Provider.GEMINI)
+        return Config(
+            provider,
+            p.getString("key_${provider.name}", "")?.trim() ?: "",
+            modelFor(ctx, provider),
+            p.getString("url", "")?.trim().orEmpty().ifEmpty { DEFAULT_OPENAI_URL },
+            p.getBoolean("on", false)
+        )
+    }
+
+    /** Klucz i model zapamiętane dla danego dostawcy (żeby przełączanie dostawców ich nie kasowało). */
+    fun keyFor(ctx: Context, provider: Provider): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("key_${provider.name}", "")?.trim() ?: ""
+
+    fun modelFor(ctx: Context, provider: Provider): String =
+        upgrade(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("model_${provider.name}", "")?.trim().orEmpty()
+            .ifEmpty { provider.defaultModel }, provider)
+
+    /** Dawne domyślne modele, które dostawca wycofał – zamieniane na obecny domyślny. */
+    private val RETIRED = setOf("gemini-2.5-flash")
+
+    private fun upgrade(model: String, provider: Provider) = if (model in RETIRED) provider.defaultModel else model
+
+    fun save(ctx: Context, provider: Provider, key: String, model: String, url: String, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("provider", provider.name)
+            .putString("key_${provider.name}", key.trim())
+            .putString("model_${provider.name}", model.trim().ifEmpty { provider.defaultModel })
+            .putString("url", url.trim().ifEmpty { DEFAULT_OPENAI_URL })
+            .putBoolean("on", on)
+            .apply()
+    }
+
+    fun enabled(ctx: Context) = config(ctx).ready
+
+    fun applies(a: SpontaneousAnalyzer.Analysis) = a.task in TASKS && a.metrics.wordCount >= MIN_WORDS
+
+    // ------------------------------------------------------------ wynik
+
+    class Score(val score: Int?, val comment: String)
+    class Fix(val original: String, val better: String, val why: String)
+
+    class Feedback(
+        val syntax: Score,
+        val sense: Score,
+        val task: Score,
+        val fixes: List<Fix>,
+        val strengths: List<String>,
+        val tip: String,
+        val example: String,
+        val model: String
+    )
+
+    // ------------------------------------------------------------ polecenie dla modelu
+
+    private val SYSTEM = """
+        Jesteś życzliwym logopedą i nauczycielem języka polskiego. Oceniasz krótką wypowiedź ustną osoby,
+        która ćwiczy mowę spontaniczną (np. w ramach terapii logopedycznej, po udarze, przy chorobach neurologicznych
+        albo po prostu chce mówić jaśniej).
+
+        Dostajesz automatyczną transkrypcję z rozpoznawania mowy. Pamiętaj:
+        - transkrypcja NIE ma interpunkcji ani wielkich liter – nie oceniaj ich i sam wyznacz granice zdań;
+        - rozpoznawanie mogło przekręcić pojedyncze słowa; „(…)” oznacza słowo nierozpoznane. Jeśli słowo wygląda
+          na błąd rozpoznawania (podobnie brzmi do pasującego słowa), NIE traktuj go jako błędu mówiącego;
+        - „yyy”, „eee”, „no”, „jakby” itp. to wtrącenia – ocenia je inna część aplikacji, tu je pomijaj;
+        - to mowa, nie tekst pisany: luźniejszy szyk, powtórzenia i krótkie zdania są naturalne.
+
+        Oceń w skali 1–5 (5 = bardzo dobrze):
+        1. SKŁADNIA – czy zdania są poprawnie zbudowane: odmiana (przypadki, rodzaj, liczba), związki zgody i rządu,
+           szyk, kompletność zdań (czy nie urywają się), nadużywanie „i… i… i…”.
+        2. SENS – czy wypowiedź jest logiczna, spójna i zrozumiała dla słuchacza: czy myśli łączą się w całość,
+           czy kolejność ma sens, czy nie ma sprzeczności ani „przeskoków”.
+        3. ZADANIE – czy wypowiedź odpowiada na polecenie (temat, wymagane elementy).
+
+        Pisz po polsku, prosto, ciepło i konkretnie – do osoby ćwiczącej (forma „Ty”). Komentarze krótkie (1–2 zdania).
+        Najpierw zauważ, co wyszło dobrze. Nie wymyślaj błędów, jeśli ich nie ma.
+        W „sentences” podaj najwyżej 3 fragmenty, które warto powiedzieć inaczej (dosłowny fragment transkrypcji →
+        poprawiona wersja → krótko dlaczego). Jeśli nie ma czego poprawiać, zwróć pustą listę.
+        W „example” podaj krótką (do 50 słów) przykładową wersję tej samej wypowiedzi – bliską temu, co powiedziała osoba,
+        tylko poprawną i uporządkowaną.
+
+        Odpowiedz WYŁĄCZNIE obiektem JSON (bez komentarzy i bez ```), dokładnie w tym formacie:
+        {"syntax":{"score":1,"comment":""},"sense":{"score":1,"comment":""},"task":{"score":1,"comment":""},
+         "sentences":[{"original":"","better":"","why":""}],"strengths":[""],"tip":"","example":""}
+    """.trimIndent()
+
+    /** Opis zadania dla modelu: polecenie i to, co osoba miała przed oczami / usłyszała. */
+    fun taskContext(a: SpontaneousAnalyzer.Analysis): String = buildString {
+        append("Zadanie: ${a.task.title}. Polecenie: ${a.task.instruction}\n")
+        when (a.task) {
+            Task.QUESTION -> append("Pytanie: ${a.question}\n")
+            Task.STORY3 -> append("Słowa do użycia w historyjce: ${a.words3.joinToString(", ")}\n")
+            Task.PICTURE -> append("Osoba opisuje zdjęcie, którego Ty nie widzisz – oceń tylko spójność i poprawność opisu, nie zgodność ze zdjęciem.\n")
+            Task.RETELL, Task.SUMMARY -> a.story?.let {
+                append("Tekst, który osoba usłyszała („${it.title}”):\n${it.text}\n")
+                if (a.task == Task.SUMMARY) append("Osoba miała go streścić jednym zdaniem, zaczynając od „Krótko mówiąc…”.\n")
+                else append("Osoba miała go opowiedzieć własnymi słowami – sprawdź też, czy sens się zgadza.\n")
+            }
+            Task.BREVITY -> append("Temat: ${a.header}. To ostatnia, najkrótsza runda – cel ok. " +
+                "${SpontaneousContent.BREVITY_TARGETS.last()} słów, czyli samo sedno.\n")
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR -> {
+                append("Sytuacja / temat: ${a.header}\n")
+                if (a.planName.isNotEmpty()) append("Plan wypowiedzi: ${a.planName}\n")
+                append("Kroki planu: ${a.steps.joinToString(" → ")}\n")
+            }
+            Task.YES_AND -> append("Pomysł rozmówcy: „${a.header}”\n")
+            Task.SMALL_TALK -> append("Rozmówca zagaduje: „${a.header}”\n")
+            Task.OPEN_QUESTION -> append("Pytanie zamknięte do zamiany na otwarte: „${a.header}”\n")
+            Task.OPENING, Task.SENSES -> append("Temat: ${a.header}\n")
+            else -> if (a.header.isNotEmpty()) append("Treść zadania: ${a.header}\n")
+        }
+    }
+
+    fun transcript(a: SpontaneousAnalyzer.Analysis): String =
+        a.words.joinToString(" ") { it.text.replace("[unk]", "(…)") }.replace(Regex("\\s+"), " ").trim()
+
+    private fun userPrompt(a: SpontaneousAnalyzer.Analysis): String =
+        taskContext(a) + "\nTranskrypcja wypowiedzi (${a.metrics.wordCount} słów, " +
+            "${a.metrics.durationSec.toInt()} s):\n\"${transcript(a)}\"\n\nOceń tę wypowiedź."
+
+    // ------------------------------------------------------------ zapytanie
+
+    /** Analiza wypowiedzi. Wywoływać w tle (sieć). */
+    @Throws(IOException::class)
+    fun analyze(cfg: Config, a: SpontaneousAnalyzer.Analysis): Feedback {
+        val text = complete(cfg, SYSTEM, userPrompt(a), json = true, maxTokens = 1500)
+        return parse(text, cfg.model)
+    }
+
+    /** Krótka próba połączenia (przycisk „Sprawdź” w ustawieniach). Zwraca odpowiedź modelu. */
+    @Throws(IOException::class)
+    fun test(cfg: Config): String =
+        complete(cfg, "Odpowiadasz bardzo krótko po polsku.", "Napisz jedno słowo: działa", json = false, maxTokens = 20).trim()
+
+    private fun complete(cfg: Config, system: String, user: String, json: Boolean, maxTokens: Int): String =
+        when (cfg.provider) {
+            Provider.ANTHROPIC -> {
+                val body = JSONObject()
+                    .put("model", cfg.model)
+                    .put("max_tokens", maxTokens)
+                    .put("system", system)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", user)))
+                val r = JSONObject(post("https://api.anthropic.com/v1/messages", body.toString(),
+                    mapOf("x-api-key" to cfg.key, "anthropic-version" to "2023-06-01")))
+                val parts = r.optJSONArray("content") ?: throw IOException("Pusta odpowiedź modelu.")
+                (0 until parts.length()).map { parts.getJSONObject(it) }
+                    .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") }
+            }
+            Provider.GEMINI -> {
+                val gen = JSONObject().put("temperature", 0.3).put("maxOutputTokens", maxOf(maxTokens * 4, 4096))
+                if (json) gen.put("responseMimeType", "application/json")
+                val body = JSONObject()
+                    .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+                    .put("contents", JSONArray().put(JSONObject().put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", user)))))
+                    .put("generationConfig", gen)
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                    URLEncoder.encode(cfg.model, "UTF-8") + ":generateContent"
+                val r = JSONObject(post(url, body.toString(), mapOf("x-goog-api-key" to cfg.key)))
+                val parts = r.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                    ?: throw IOException("Model nie zwrócił odpowiedzi (może zablokował treść).")
+                (0 until parts.length()).joinToString("") { parts.getJSONObject(it).optString("text") }
+            }
+            Provider.OPENAI -> {
+                val body = JSONObject()
+                    .put("model", cfg.model)
+                    .put("temperature", 0.3)
+                    .put("messages", JSONArray()
+                        .put(JSONObject().put("role", "system").put("content", system))
+                        .put(JSONObject().put("role", "user").put("content", user)))
+                val headers = if (cfg.key.isNotEmpty()) mapOf("Authorization" to "Bearer ${cfg.key}") else emptyMap()
+                val r = JSONObject(post(cfg.url.trimEnd('/') + "/chat/completions", body.toString(), headers))
+                r.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+                    ?: throw IOException("Pusta odpowiedź modelu.")
+            }
+        }
+
+    private fun post(url: String, body: String, headers: Map<String, String>): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000
+        c.readTimeout = 90_000
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        for ((k, v) in headers) c.setRequestProperty(k, v)
+        try {
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            if (code !in 200..299) {
+                val err = runCatching { c.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty()
+                val apiMsg = runCatching {
+                    val o = JSONObject(err)
+                    o.optJSONObject("error")?.optString("message") ?: o.optString("message")
+                }.getOrNull().orEmpty().take(200)
+                throw IOException(when (code) {
+                    400 -> "Błędne zapytanie (sprawdź nazwę modelu)."
+                    401, 403 -> "Nieprawidłowy klucz API albo brak dostępu do modelu."
+                    404 -> "Nie znaleziono modelu lub adresu – sprawdź nazwę modelu i adres serwera."
+                    429 -> "Przekroczony limit zapytań – spróbuj za chwilę."
+                    in 500..599 -> "Serwer modelu ma chwilowe problemy (kod $code)."
+                    else -> "Serwer odpowiedział kodem $code."
+                } + if (apiMsg.isNotEmpty()) " ($apiMsg)" else "")
+            }
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: java.net.UnknownHostException) {
+            throw IOException("Brak internetu albo błędny adres serwera.")
+        } catch (e: java.net.ConnectException) {
+            throw IOException("Nie można połączyć się z serwerem modelu – sprawdź adres i czy serwer działa.")
+        } catch (e: java.net.SocketTimeoutException) {
+            throw IOException("Model nie odpowiedział na czas – spróbuj ponownie.")
+        } catch (e: IOException) {
+            if (e.message?.contains("Cleartext", ignoreCase = true) == true)
+                throw IOException("Telefon łączy się tylko przez https:// – podaj adres zaczynający się od https.")
+            throw e
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    // ------------------------------------------------------------ odczyt JSON
+
+    /** Odczyt odpowiedzi – odporny na ```json, tekst przed/po obiekcie i brakujące pola. */
+    fun parse(text: String, model: String): Feedback {
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        if (start < 0 || end <= start) throw IOException("Model nie zwrócił oceny w oczekiwanym formacie.")
+        val o = try { JSONObject(text.substring(start, end + 1)) } catch (e: Exception) {
+            throw IOException("Model nie zwrócił oceny w oczekiwanym formacie.")
+        }
+        fun score(key: String): Score {
+            val s = o.optJSONObject(key) ?: return Score(null, "")
+            val v = s.optDouble("score", Double.NaN)
+            return Score(if (v.isNaN()) null else v.toInt().coerceIn(1, 5), s.optString("comment").trim())
+        }
+        fun strings(key: String): List<String> {
+            val arr = o.optJSONArray(key) ?: return emptyList()
+            return (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+        }
+        val fixes = o.optJSONArray("sentences")?.let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
+                Fix(it.optString("original").trim(), it.optString("better").trim(), it.optString("why").trim())
+            }.filter { it.better.isNotEmpty() && it.better != it.original }.take(3)
+        } ?: emptyList()
+        return Feedback(score("syntax"), score("sense"), score("task"), fixes,
+            strings("strengths").take(3), o.optString("tip").trim(), o.optString("example").trim(), model)
+    }
+
+    // ------------------------------------------------------------ ekran wyników
+
+    private fun tone(s: Int?) = when {
+        s == null -> Tone.SECONDARY
+        s >= 4 -> Tone.GOOD
+        s == 3 -> Tone.WARN
+        else -> Tone.BAD
+    }
+
+    private fun value(s: Int?) = s?.let { "$it/5" } ?: "—"
+
+    /** Nagłówek sekcji (wspólny dla „trwa analiza”, wyniku i błędu). */
+    const val TITLE = "🤖 Składnia i sens (ocena AI)"
+
+    fun waitingItems(): List<SpontaneousAnalyzer.Item> = listOf(
+        SpontaneousAnalyzer.Item.Line(TITLE, 18f, Tone.TEXT, true, 16),
+        SpontaneousAnalyzer.Item.Line("⏳ Model językowy analizuje budowę zdań i sens wypowiedzi…", 16f, Tone.SECONDARY, false, 0)
+    )
+
+    fun errorItems(msg: String): List<SpontaneousAnalyzer.Item> = listOf(
+        SpontaneousAnalyzer.Item.Line(TITLE, 18f, Tone.TEXT, true, 16),
+        SpontaneousAnalyzer.Item.Line("➖ Nie udało się uzyskać oceny: $msg", 16f, Tone.WARN, false, 0),
+        SpontaneousAnalyzer.Item.Line("Pozostałe wyniki są zapisane. Ustawienia AI znajdziesz w menu mowy spontanicznej.",
+            14f, Tone.SECONDARY, false, 0)
+    )
+
+    fun items(f: Feedback): List<SpontaneousAnalyzer.Item> {
+        val out = ArrayList<SpontaneousAnalyzer.Item>()
+        fun text(t: String, size: Float, tone: Tone = Tone.TEXT, bold: Boolean = false, top: Int = 0) {
+            out += SpontaneousAnalyzer.Item.Line(t, size, tone, bold, top)
+        }
+        fun card(label: String, s: Score, fallback: String) {
+            out += SpontaneousAnalyzer.Item.Card(label, value(s.score), s.comment.ifEmpty { fallback }, tone(s.score))
+        }
+        text(TITLE, 18f, bold = true, top = 16)
+        if (f.strengths.isNotEmpty()) text(f.strengths.joinToString("\n") { "✅ $it" }, 17f, Tone.GOOD, top = 2)
+        card("Składnia", f.syntax, "Budowa zdań, odmiana, szyk.")
+        card("Sens i spójność", f.sense, "Czy wypowiedź jest logiczna i zrozumiała.")
+        card("Zgodność z zadaniem", f.task, "Czy wypowiedź odpowiada na polecenie.")
+        if (f.fixes.isNotEmpty()) {
+            text("Można powiedzieć lepiej:", 17f, bold = true, top = 12)
+            for (fx in f.fixes) {
+                if (fx.original.isNotEmpty()) text("„${fx.original}”", 16f, Tone.SECONDARY, top = 6)
+                text("➜ „${fx.better}”", 17f, Tone.GOOD)
+                if (fx.why.isNotEmpty()) text(fx.why, 15f, Tone.TEXT)
+            }
+        }
+        if (f.tip.isNotEmpty()) text("💡 ${f.tip}", 17f, Tone.ACCENT, top = 10)
+        if (f.example.isNotEmpty()) {
+            text("Przykładowa wersja:", 16f, bold = true, top = 10)
+            text("„${f.example}”", 16f, Tone.TEXT)
+        }
+        text("Ocenę przygotował model językowy (${f.model}) na podstawie rozpoznanego tekstu. " +
+            "Rozpoznawanie mowy mogło przekręcić niektóre słowa, a AI też może się mylić – traktuj to jako podpowiedź.",
+            13f, Tone.SECONDARY, top = 8)
+        return out
+    }
+
+    /** Miary do historii („Postępy”). */
+    fun historyValues(f: Feedback): Map<String, Double?> = mapOf(
+        "syntax" to f.syntax.score?.toDouble(),
+        "sense" to f.sense.score?.toDouble(),
+        "onTopic" to f.task.score?.toDouble()
+    )
+}

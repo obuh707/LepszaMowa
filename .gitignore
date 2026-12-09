@@ -8,3 +8,5 @@ local.properties
 .kotlin/
 captures/
 .DS_Store
+desktop/libs/
+android/app/libs/

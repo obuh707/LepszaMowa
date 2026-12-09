@@ -42,7 +42,9 @@ class ProgressScreen(private val win: MainWindow, private val initial: String? =
             "minutes" to ("Czas" to "min"), "words" to ("Słowa" to ""), "articulation" to ("Tempo artykulacji" to "syl/s"),
             "pausesPerMin" to ("Przerwy na minutę" to ""), "longPauses" to ("Długie przerwy" to ""), "phraseDrop" to ("Spadek na końcu fraz" to "dB"),
             "pitchRange" to ("Melodia" to "półt."), "clarity" to ("Zrozumiałość" to "%"), "fillers" to ("Wtrącenia yyy/eee" to ""),
-            "level" to ("Poziom drżenia (0–2)" to "")
+            "level" to ("Poziom drżenia (0–2)" to ""),
+            "syntax" to ("Składnia (AI)" to "/5"), "sense" to ("Sens i spójność (AI)" to "/5"),
+            "onTopic" to ("Zgodność z zadaniem (AI)" to "/5")
         ) + CheckupScreen.METRICS.associate { it.key to (it.label to it.unit) }
     }
 

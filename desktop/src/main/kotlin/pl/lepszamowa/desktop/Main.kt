@@ -17,6 +17,9 @@ import javax.swing.UIManager
 import javax.swing.WindowConstants
 
 fun main() {
+    // Vosk zwraca tekst w UTF-8; JNA domyślnie czyta go w kodowaniu Windows (cp1250) i psuje polskie litery
+    // („zarzÄ…d” zamiast „zarząd”). Musi być ustawione, zanim JNA się załaduje.
+    System.setProperty("jna.encoding", "UTF-8")
     System.setProperty("awt.useSystemAAFontSettings", "on")
     runCatching { FlatLightLaf.setup() }
     UIManager.put("Button.arc", 18)
@@ -72,6 +75,10 @@ interface Screen {
 }
 
 class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
+    private val voiceBtn = RoundButton("Głos lektora").apply {
+        addActionListener { VoiceDialog.show(this) { refresh() } }
+    }
+
     private val greeting = JLabel().apply { font = Fonts.bold(30); foreground = Palette.text }
     private val week = wrapLabel("", 16, Palette.textSecondary)
     private val status = wrapLabel("", 15, Palette.warn, width = 760)
@@ -84,18 +91,18 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
         col.add(gap(4))
         col.add(week)
         col.add(gap(20))
-        val grid = Compact(GridLayout(0, 2, 18, 18)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(Tile("Aa", "Słowa i zdania", "czytanie na głos z oceną wymowy") { win.open(WordsScreen(win)) })
-            add(Tile("“ ”", "Mowa spontaniczna", "opowiadanie, rozmowa, humor, pamięć") { win.open(SpontaneousScreen(win)) })
-            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, drżenie, głośność, rytm, tempo") { win.open(VoiceScreen(win)) })
-            add(Tile("~", "Oddech i luz", "rozluźnienie, oddech, przełykanie") { win.open(RelaxScreen(win)) })
-            add(Tile("✓", "Test tygodniowy", "raport dla logopedy") { win.open(CheckupScreen(win)) })
-            add(Tile("↗", "Postępy", "wykresy wyników") { win.open(ProgressScreen(win)) })
+        val grid = TileGrid(minTile = 270, maxCols = 3, tileHeight = 200, gapPx = 18).apply {
+            add(Tile("Aa", "Słowa i zdania", "Czytanie na głos z oceną wymowy, akcent w zdaniu, własne listy", Hues.TEAL) { win.open(WordsScreen(win)) })
+            add(Tile("“ ”", "Mowa spontaniczna", "Opowiadanie, rozmowa, humor, pamięć – z oceną AI składni i sensu", Hues.BLUE) { win.open(SpontaneousScreen(win)) })
+            add(Tile("♪", "Ćwiczenia głosu", "„aaa”, zjeżdżalnia tonu, głośność, rytm, tempo, drżenie", Hues.VIOLET) { win.open(VoiceScreen(win)) })
+            add(Tile("≈", "Oddech i luz", "Rozluźnienie, oddech, gimnastyka buzi, przełykanie", Hues.GREEN) { win.open(RelaxScreen(win)) })
+            add(Tile("✓", "Test tygodniowy", "Cztery krótkie próby i raport dla logopedy", Hues.AMBER) { win.open(CheckupScreen(win)) })
+            add(Tile("↗", "Postępy", "Wykresy wyników wszystkich ćwiczeń", Hues.ROSE) { win.open(ProgressScreen(win)) })
         }
         col.add(grid)
-        col.add(gap(18))
+        col.add(gap(14))
+        col.add(row(voiceBtn))
+        col.add(gap(8))
         col.add(status)
         col.add(gap(10))
         col.add(wrapLabel("Wersja ${App.VERSION}  •  dane: ${App.filesDir.absolutePath}", 13, Palette.textSecondary))
@@ -104,6 +111,7 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
     }
 
     fun refresh() {
+        voiceBtn.text = "Głos lektora: ${Tts.voiceName()}"
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         greeting.text = when (h) { in 5..10 -> "Dzień dobry"; in 11..17 -> "Witaj"; else -> "Dobry wieczór" }
         val streak = runCatching { SpontaneousHistory.streak(App) }.getOrDefault(0)
@@ -120,8 +128,8 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
         val notes = ArrayList<String>()
         if (ModelState.message.isNotEmpty()) notes += ModelState.message
         if (SwallowTimer.running) notes += "Przypomnienia o przełykaniu są włączone (Oddech i luz → Przypomnienie o przełykaniu)."
-        if (Tts.checked && !Tts.available) notes += "Lektor: nie znaleziono polskiego głosu. Zainstaluj go w Windows: Ustawienia → Czas i język → " +
-            "Mowa → Zarządzaj głosami → Dodaj głosy → Polski. Bez lektora wszystko inne działa."
+        if (Tts.checked && !Tts.available) notes += "Lektor: brak polskiego głosu. Kliknij „Głos lektora” i pobierz naturalny głos " +
+            "(ok. 20 MB, potem działa bez internetu). Bez lektora wszystko inne działa."
         status.setHtml(notes.joinToString("\n\n"), 760)
         status.isVisible = notes.isNotEmpty()
     }
