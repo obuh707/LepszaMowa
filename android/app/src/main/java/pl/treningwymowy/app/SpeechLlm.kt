@@ -37,6 +37,7 @@ object SpeechLlm {
         Task.SPINE, Task.OPENING, Task.SENSES,
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
         Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH,
+        Task.NAME, Task.JOIN, Task.GOODBYE,
         Task.WORD_INJECT, Task.STORY_START, Task.MORAL, Task.SIMILAR, Task.FLOW, Task.EXPLAIN, Task.COMPLIMENT, Task.PRAISE
     )
 
@@ -165,6 +166,9 @@ object SpeechLlm {
                 "(np. „Jeśli dobrze rozumiem…”) i zadać jedno pytanie pogłębiające. Sprawdź, czy parafraza wiernie oddaje sens i emocje rozmówcy.\n")
             Task.I_MESSAGE -> append("Sytuacja: ${a.header}\nOsoba miała spokojnie powiedzieć, co jej przeszkadza: fakty bez ocen, " +
                 "jak się z tym czuje, o co konkretnie prosi – bez oskarżeń („zawsze”, „nigdy”).\n")
+            Task.NAME -> append("Rozmówca przedstawił się: „${a.header}”. Osoba miała odpowiedzieć, używając imienia (${a.name}), nawiązać do tego, co usłyszała, i zadać pytanie.\n")
+            Task.JOIN -> append("Sytuacja: ${a.header}\nOsoba dołącza do rozmowy grupy: komentarz lub pytanie do tematu, przedstawienie się, pytanie o zgodę na dołączenie. Oceń naturalność i uprzejmość.\n")
+            Task.GOODBYE -> append("Sytuacja: ${a.header}\nOsoba kończy rozmowę: sygnał końca, wspólny temat na później, coś miłego, ustalenie kontaktu. Oceń, czy pożegnanie jest ciepłe i nie urywa rozmowy nagle.\n")
             Task.WORD_INJECT -> append("Temat: ${a.header}. W trakcie pojawiały się słowa do wplecenia: ${a.words3.joinToString(", ")}. Sprawdź, czy wplecione sensownie.\n")
             Task.STORY_START -> append("Pierwsze zdanie historii (podane przez aplikację): „${a.header}” – osoba opowiada dalej.\n")
             Task.MORAL -> append("Temat: ${a.header}. Plan: co się wydarzyło → co się zmieniło → wniosek dla słuchacza.\n")

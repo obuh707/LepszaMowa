@@ -85,6 +85,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private var moralTopic = ""
     private var compliment = ""
     private var praiseSit = ""
+    private var nameIntro = SpontaneousContent.NAME_INTROS.first()
+    private var joinSit = ""
+    private var byeSit = ""
     private var openQ: SpontaneousContent.OpenQ? = null
     private var complaint = ""
     private var humorTopic: SpontaneousContent.HTopic? = null
@@ -309,6 +312,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
             Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
             Task.PRAISE -> praiseSit = SpontaneousContent.PRAISE_SITUATIONS.filter { it != praiseSit }.random()
+            Task.NAME -> nameIntro = SpontaneousContent.NAME_INTROS.filter { it != nameIntro }.random()
+            Task.JOIN -> { joinSit = SpontaneousContent.JOIN_SITUATIONS.filter { it != joinSit }.random(); steps = SpontaneousContent.JOIN_STEPS }
+            Task.GOODBYE -> { byeSit = SpontaneousContent.GOODBYE_SITUATIONS.filter { it != byeSit }.random(); steps = SpontaneousContent.GOODBYE_STEPS }
             Task.OPEN_QUESTION -> openQ = SpontaneousContent.OPEN_QUESTIONS.filter { it != openQ }.random()
             Task.CALM_REPLY -> { complaint = SpontaneousContent.COMPLAINTS.filter { it != complaint }.random(); steps = SpontaneousContent.CALM_STEPS }
             Task.HUMOR -> {
@@ -352,6 +358,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         Task.RALLY -> "„$rallyLine”"
         Task.I_MESSAGE -> iSituation
         Task.MORAL -> "Temat: $moralTopic"
+        Task.JOIN -> joinSit
+        Task.GOODBYE -> byeSit
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
         else -> "Bohater: $spineHero"
     }
@@ -411,7 +419,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.INTRODUCE -> html("${intro!!.kind}\n\n${intro!!.situation}")
             Task.PARAPHRASE -> html("„$paraLine”")
             Task.BREATH -> html(question)
-            Task.MORAL -> stepsHtml()
+            Task.MORAL, Task.JOIN, Task.GOODBYE -> stepsHtml()
+            Task.NAME -> html("„${nameIntro.second}”")
             Task.WORD_INJECT -> injectHtml()
             Task.STORY_START -> html("„$storyStart”")
             Task.SIMILAR -> html("Co łączy:\n$similarPair?")
@@ -557,6 +566,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.EXPLAIN -> "Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”."
             Task.COMPLIMENT -> "Podziękuj, nie zbywaj i dopowiedz coś od siebie."
             Task.PRAISE -> "Powiedz, co dokładnie ktoś zrobił i co to dla Ciebie znaczyło."
+            Task.NAME -> "Posłuchaj, jak się przedstawia. Odpowiedz z imieniem, nawiąż do tego, co usłyszałeś, i zapytaj o coś."
             Task.STORY_START -> "Opowiadaj dalej: co się stało, kto się pojawił, jak się skończyło."
             Task.PUNCHLINE -> "Przeczytaj na głos. Przed wyróżnioną puentą – krótka pauza."
             Task.YES_AND -> "Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie."
@@ -570,7 +580,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     /** Lektor: czyta polecenie (zawsze – przy zadaniach „ze słuchu”, w pozostałych tylko po naciśnięciu „Posłuchaj”). */
     private fun readTask(force: Boolean) {
         val always = task in setOf(Task.RETELL, Task.SUMMARY, Task.YES_AND, Task.SMALL_TALK, Task.CALM_REPLY, Task.SPAN, Task.AUTOMATIC,
-            Task.RALLY, Task.PARAPHRASE, Task.BREATH, Task.COMPLIMENT)
+            Task.RALLY, Task.PARAPHRASE, Task.BREATH, Task.COMPLIMENT, Task.NAME)
         if (!force && !always) return
         if (!Tts.available) {
             if (task == Task.RETELL || task == Task.SUMMARY) { textVisible = true; showPrompt() }
@@ -608,6 +618,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.EXPLAIN -> explainTopic
             Task.COMPLIMENT -> compliment
             Task.PRAISE -> praiseSit
+            Task.NAME -> nameIntro.second
+            Task.JOIN -> joinSit
+            Task.GOODBYE -> byeSit
             Task.HUMOR -> "Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}."
             Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
             Task.LETTER -> "Słowa na literę $letter."
@@ -715,8 +728,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.EXPLAIN -> ctx.header = explainTopic
             Task.COMPLIMENT -> ctx.header = compliment
             Task.PRAISE -> ctx.header = praiseSit
+            Task.NAME -> { ctx.header = nameIntro.second; ctx.name = nameIntro.first }
             Task.BREATH -> if (r.speechStartSec >= 0) ctx.breathDelay = r.speechStartSec
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL -> {
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE -> {
                 ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; else -> stepHeader() }
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps

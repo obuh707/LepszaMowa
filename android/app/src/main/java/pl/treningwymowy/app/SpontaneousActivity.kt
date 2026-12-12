@@ -123,6 +123,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var moralTopic = ""
     private var compliment = ""
     private var praiseSit = ""
+    private var nameIntro = SpontaneousContent.NAME_INTROS.first()
+    private var joinSit = ""
+    private var byeSit = ""
     private var openQ: SpontaneousContent.OpenQ? = null
     private var complaint = ""
     private var humorTopic: SpontaneousContent.HTopic? = null
@@ -587,6 +590,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
             Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
             Task.PRAISE -> praiseSit = SpontaneousContent.PRAISE_SITUATIONS.filter { it != praiseSit }.random()
+            Task.NAME -> nameIntro = SpontaneousContent.NAME_INTROS.filter { it != nameIntro }.random()
+            Task.JOIN -> { joinSit = SpontaneousContent.JOIN_SITUATIONS.filter { it != joinSit }.random(); steps = SpontaneousContent.JOIN_STEPS }
+            Task.GOODBYE -> { byeSit = SpontaneousContent.GOODBYE_SITUATIONS.filter { it != byeSit }.random(); steps = SpontaneousContent.GOODBYE_STEPS }
             Task.OPEN_QUESTION -> openQ = SpontaneousContent.OPEN_QUESTIONS.filter { it != openQ }.random()
             Task.CALM_REPLY -> {
                 complaint = SpontaneousContent.COMPLAINTS.filter { it != complaint }.random()
@@ -748,7 +754,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.INTRODUCE -> { taskPrompt.textSize = 22f; "${intro!!.kind}\n\n${intro!!.situation}" }
             Task.PARAPHRASE -> { taskPrompt.textSize = 22f; "„$paraLine”" }
             Task.BREATH -> question
-            Task.MORAL -> stepsPrompt()
+            Task.MORAL, Task.JOIN, Task.GOODBYE -> stepsPrompt()
+            Task.NAME -> { taskPrompt.textSize = 22f; "„${nameIntro.second}”" }
             Task.WORD_INJECT -> { taskPrompt.textSize = 22f; injectPrompt() }
             Task.STORY_START -> { taskPrompt.textSize = 22f; "„$storyStart”" }
             Task.SIMILAR -> "Co łączy:\n$similarPair?"
@@ -859,6 +866,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         Task.RALLY -> "„$rallyLine”"
         Task.I_MESSAGE -> iSituation
         Task.MORAL -> "Temat: $moralTopic"
+        Task.JOIN -> joinSit
+        Task.GOODBYE -> byeSit
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
         else -> "Bohater: $spineHero"
     }
@@ -901,6 +910,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             task == Task.EXPLAIN -> "Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”."
             task == Task.COMPLIMENT -> "Podziękuj, nie zbywaj i dopowiedz coś od siebie."
             task == Task.PRAISE -> "Powiedz, co dokładnie ktoś zrobił i co to dla Ciebie znaczyło."
+            task == Task.NAME -> "Posłuchaj, jak się przedstawia. Odpowiedz z imieniem, nawiąż do tego, co usłyszałeś, i zapytaj o coś."
             task == Task.STORY_START -> "Opowiadaj dalej: co się stało, kto się pojawił, jak się skończyło."
             task == Task.PUNCHLINE -> "Przeczytaj na głos. Przed pogrubioną puentą – krótka pauza."
             task == Task.WRONG_NAME -> "Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!"
@@ -915,7 +925,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
         if (!force && !lectorOn && task !in setOf(Task.RETELL, Task.SUMMARY, Task.YES_AND, Task.SMALL_TALK, Task.CALM_REPLY,
-                Task.RALLY, Task.PARAPHRASE, Task.BREATH, Task.COMPLIMENT,
+                Task.RALLY, Task.PARAPHRASE, Task.BREATH, Task.COMPLIMENT, Task.NAME,
                 Task.SPAN, Task.AUTOMATIC)) return
         stopPlayer()
         val text = when (task) {
@@ -949,6 +959,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.EXPLAIN -> explainTopic
             Task.COMPLIMENT -> compliment
             Task.PRAISE -> praiseSit
+            Task.NAME -> nameIntro.second
+            Task.JOIN -> joinSit
+            Task.GOODBYE -> byeSit
             Task.HUMOR -> "Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}."
             Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
             Task.LETTER -> "Słowa na literę $letter."
@@ -1101,8 +1114,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.EXPLAIN -> ctx.header = explainTopic
             Task.COMPLIMENT -> ctx.header = compliment
             Task.PRAISE -> ctx.header = praiseSit
+            Task.NAME -> { ctx.header = nameIntro.second; ctx.name = nameIntro.first }
             Task.BREATH -> if (result.speechStartSec >= 0) ctx.breathDelay = result.speechStartSec
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL -> {
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE -> {
                 ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; else -> stepHeader() }
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps

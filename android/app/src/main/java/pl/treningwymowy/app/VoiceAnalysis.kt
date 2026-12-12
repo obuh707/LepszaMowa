@@ -512,7 +512,7 @@ object VoiceAnalysis {
      * Dzieli nagranie na [n] części w miejscach [n]-1 najdłuższych przerw (co najmniej 0,3 s ciszy).
      * Null – za mało przerw (np. ktoś mówił bez zatrzymania).
      */
-    fun parts(raw: ShortArray, n: Int): List<Part>? {
+    fun parts(raw: ShortArray, n: Int, minGap: Int = 15): List<Part>? {
         val frame = 320                                  // 20 ms
         val frames = raw.size / frame
         if (frames < 20) return null
@@ -531,10 +531,11 @@ object VoiceAnalysis {
         val gaps = ArrayList<IntRange>()
         var f = first
         while (f <= last) {
-            if (!voiced[f]) { val s0 = f; while (f <= last && !voiced[f]) f++; if (f - s0 >= 15) gaps += s0 until f } else f++
+            if (!voiced[f]) { val s0 = f; while (f <= last && !voiced[f]) f++; if (f - s0 >= minGap) gaps += s0 until f } else f++
         }
-        if (gaps.size < n - 1) return null
-        val cuts = gaps.sortedByDescending { it.last - it.first }.take(n - 1).sortedBy { it.first }
+        // n ≤ 0: podział we wszystkich przerwach
+        if (n > 0 && gaps.size < n - 1) return null
+        val cuts = if (n <= 0) gaps else gaps.sortedByDescending { it.last - it.first }.take(n - 1).sortedBy { it.first }
         val bounds = ArrayList<IntRange>()
         var st = first
         for (g in cuts) { bounds += st until g.first; st = g.last + 1 }

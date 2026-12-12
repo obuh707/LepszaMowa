@@ -29,8 +29,8 @@ android {
         applicationId = "pl.treningwymowy.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "2.8.0"
+        versionCode = 24
+        versionName = "2.9.0"
         // tylko telefony (ARM) – biblioteki dla emulatorów x86 tylko powiększałyby aplikację
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

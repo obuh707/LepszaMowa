@@ -64,6 +64,11 @@ object SpontaneousAnalyzer {
         var counter = false
         var effect = false
         var specific: List<String> = emptyList()
+        var name = ""
+        var usedName = false
+        var joinAsk = false
+        var endSignal: List<String> = emptyList()
+        var contact: List<String> = emptyList()
         var punchGap: Double? = null
         var punchDb: Double? = null
         var punchFound = false
@@ -209,8 +214,33 @@ object SpontaneousAnalyzer {
                 a.score = ev.score * 100.0
                 a.detail = sr.prompt
             }
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL -> {
+            Task.NAME -> {
+                val stem = WordMatcher.normalize(a.name).let { it.take(maxOf(2, it.length - 2)) }
+                a.usedName = content.any { it.startsWith(stem) }
+                val src = WordMatcher.normalize(a.header).split(" ").filter { it.length >= 4 && it !in SpeechMetrics.FUNCTION_WORDS && !it.startsWith(stem) }
+                a.specific = src.filter { SpeechMetrics.keywordFound(it, spoken) != null }.distinct()
+                val tail = content.takeLast(12)
+                a.askedOpen = tail.any { it in SpontaneousContent.QUESTION_WORDS }
+                a.asked = a.askedOpen || "czy" in tail
+                a.score = (if (a.usedName) 40.0 else 0.0) + (if (a.specific.isNotEmpty()) 30.0 else 0.0) + (if (a.asked) 30.0 else 0.0)
+                a.detail = a.header
+            }
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL,
+            Task.JOIN, Task.GOODBYE -> {
                 a.score = 100.0 * a.stepSec.size / a.steps.size.coerceAtLeast(1)
+                if (a.task == Task.JOIN || a.task == Task.GOODBYE) {
+                    val joined = " " + content.joinToString(" ") + " "
+                    fun has(l: List<String>) = l.filter { joined.contains(" " + WordMatcher.normalize(it)) }
+                    if (a.task == Task.JOIN) {
+                        a.introduced = SpontaneousContent.INTRO_PHRASES.firstOrNull { joined.contains(" " + WordMatcher.normalize(it) + " ") } ?: ""
+                        a.joinAsk = has(SpontaneousContent.JOIN_ASK).isNotEmpty()
+                        a.score = 0.5 * a.score!! + (if (a.introduced.isNotEmpty()) 25.0 else 0.0) + (if (a.joinAsk) 25.0 else 0.0)
+                    } else {
+                        a.endSignal = has(SpontaneousContent.END_SIGNALS)
+                        a.contact = has(SpontaneousContent.CONTACT_WORDS)
+                        a.score = 0.5 * a.score!! + (if (a.endSignal.isNotEmpty()) 25.0 else 0.0) + (if (a.contact.isNotEmpty()) 25.0 else 0.0)
+                    }
+                }
                 if (a.task == Task.RALLY) {
                     val prompt = WordMatcher.normalize(a.header).split(" ")
                     a.newWords = content.filter { w ->
@@ -391,13 +421,15 @@ object SpontaneousAnalyzer {
             Task.QUESTION -> text(a.question, 17f, Tone.SECONDARY)
             Task.CATEGORY -> text("Kategoria: ${a.category}", 17f, Tone.SECONDARY)
             Task.RETELL -> text("Historyjka: „${a.story?.title}”", 17f, Tone.SECONDARY)
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.BREVITY, Task.CALM_REPLY, Task.HUMOR, Task.OPENING, Task.SENSES, Task.I_MESSAGE ->
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.BREVITY, Task.CALM_REPLY, Task.HUMOR, Task.OPENING, Task.SENSES, Task.I_MESSAGE,
+            Task.JOIN, Task.GOODBYE ->
                 text(a.header + if (a.planName.isNotEmpty()) "\nPlan: ${a.planName}" else "", 17f, Tone.SECONDARY)
             Task.RALLY -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
             Task.WORD_INJECT -> text("Temat: ${a.header}\nSłowa: ${a.words3.joinToString(", ")}", 17f, Tone.SECONDARY)
             Task.STORY_START, Task.SIMILAR, Task.EXPLAIN, Task.PRAISE -> text(a.header, 17f, Tone.SECONDARY)
             Task.MORAL -> text("Temat: ${a.header}", 17f, Tone.SECONDARY)
             Task.COMPLIMENT -> text("Komplement: „${a.header}”", 17f, Tone.SECONDARY)
+            Task.NAME -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
             Task.PARAPHRASE -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
             Task.INTRODUCE -> text("${a.introKind}: ${a.header}", 17f, Tone.SECONDARY)
             Task.BREATH -> text(a.question, 17f, Tone.SECONDARY)
@@ -541,6 +573,32 @@ object SpontaneousAnalyzer {
                 }, 18f, if (a.askedOpen) Tone.GOOD else Tone.WARN)
                 text("Dobra rozmowa idzie w obie strony: reakcja, coś od siebie, pytanie. Wtedy nikt nie musi „ciągnąć” jej sam.",
                     15f, Tone.SECONDARY, top = 4)
+            }
+            Task.NAME -> {
+                text(if (a.usedName) "✅ Użyłeś imienia – ${a.name}" else "➖ Nie usłyszałem imienia. Powiedz je na głos: „Miło mi, ${a.name}…” – tak łatwiej je zapamiętać.",
+                    21f, if (a.usedName) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.specific.isNotEmpty()) "✅ Nawiązałeś do tego, co powiedział(a) (${a.specific.take(3).joinToString(", ")})."
+                    else "➖ Nawiąż do tego, co usłyszałeś – to pokazuje, że słuchasz.", 18f, if (a.specific.isNotEmpty()) Tone.GOOD else Tone.WARN)
+                text(if (a.asked) "✅ Zadałeś pytanie – rozmowa może iść dalej." else "➖ Dodaj pytanie na końcu, np. „Od dawna…?”, „Jak to jest…?”.",
+                    18f, if (a.asked) Tone.GOOD else Tone.WARN)
+                text("Sztuczka na imiona: powtórz imię od razu, użyj go raz w rozmowie i na pożegnanie.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.JOIN -> {
+                stepResults(a, out)
+                text(if (a.introduced.isNotEmpty()) "✅ Przedstawiłeś się." else "➖ Nie usłyszałem, jak się nazywasz – dodaj „Jestem…”.",
+                    19f, if (a.introduced.isNotEmpty()) Tone.GOOD else Tone.WARN, top = 8)
+                text(if (a.joinAsk) "✅ Zapytałeś, czy możesz dołączyć – grzecznie i naturalnie."
+                    else "➖ Na koniec zapytaj: „Mogę się do was przyłączyć?” albo „Nie macie nic przeciwko?”.", 18f, if (a.joinAsk) Tone.GOOD else Tone.WARN)
+            }
+            Task.GOODBYE -> {
+                stepResults(a, out)
+                text(if (a.endSignal.isNotEmpty()) "✅ Był wyraźny sygnał końca (${a.endSignal.take(2).joinToString(", ") { "„$it”" }})."
+                    else "➖ Zacznij od sygnału końca, np. „Bardzo miło mi się rozmawiało, ale muszę już…”.", 19f,
+                    if (a.endSignal.isNotEmpty()) Tone.GOOD else Tone.WARN, top = 8)
+                text(if (a.contact.isNotEmpty()) "✅ Umówiliście się na dalszy kontakt (${a.contact.take(2).joinToString(", ") { "„$it”" }})."
+                    else "➖ Dodaj, jak się zobaczycie lub usłyszycie: „Zadzwonię w piątek”, „Do zobaczenia na zajęciach”.", 18f,
+                    if (a.contact.isNotEmpty()) Tone.GOOD else Tone.WARN)
+                text("Dobre pożegnanie sprawia, że rozmówca chętnie porozmawia z Tobą znowu.", 15f, Tone.SECONDARY, top = 4)
             }
             Task.I_MESSAGE -> {
                 stepResults(a, out)
