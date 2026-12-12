@@ -48,6 +48,17 @@ object RelaxContent {
                 Step("Strzepnij dłonie, jakbyś strząsał z nich wodę.", 8),
                 Step("Strząśnij też stopy – najpierw jedną, potem drugą. Oddychaj swoim rytmem.", 10)
             )),
+        Session("Szyja – przód i boki", "🦒",
+            "Delikatne rozciąganie przodu szyi. Napięta szyja utrudnia swobodny ruch krtani i męczy głos. Ma być wyczuwalne, ale bez bólu i zawrotów głowy.", listOf(
+                Step("Usiądź prosto. Ramiona i żuchwa luźne, zęby lekko rozsunięte.", 5),
+                Step("Połóż obie dłonie płasko tuż pod obojczykami. Delikatnie przesuń skórę w dół.", 8),
+                Step("Trzymając dłonie, powoli kieruj brodę w stronę sufitu. Wydłużaj szyję – nie odchylaj głowy bezwładnie do tyłu. Spokojnie oddychaj.", 15),
+                Step("Wróć powoli do prostej pozycji.", 5),
+                Step("Teraz obie dłonie pod prawym obojczykiem. Skieruj brodę w górę i powoli obróć głowę w lewo – broda po skosie do góry. Oddychaj.", 15),
+                Step("Wróć powoli do środka.", 5),
+                Step("Dłonie pod lewym obojczykiem. Broda w górę i powoli obrót głowy w prawo. Oddychaj spokojnie.", 15),
+                Step("Wróć do środka. Opuść dłonie, poruszaj luźno ramionami. Szyja powinna być lżejsza.", 6)
+            )),
         Session("Napnij i rozluźnij", "💪",
             "Napinamy po kolei mięśnie i puszczamy – uczymy się czuć różnicę między napięciem a luzem.", listOf(
                 Step("Podkurcz mocno palce stóp… trzymaj… i puść.", 10),
