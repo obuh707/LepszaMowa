@@ -59,6 +59,7 @@ object VoiceExerciseAnalyzer {
         var pacingTaps: List<Long> = emptyList()
         var noiseType = ""
         var noiseLevel = 0.0
+        var meaning: VoiceContent.MeaningPair = VoiceContent.MEANING_PAIRS.first()
     }
 
     /** Ocena nagrania. [pcm] – nagranie do rozpoznawania mowy (16 kHz, 16 bit), [raw] – surowy dźwięk do pomiarów. */
@@ -105,6 +106,51 @@ object VoiceExerciseAnalyzer {
                     }, if (g.rangeSt >= 7) Tone.GOOD else Tone.WARN)
                 o.values = mapOf("range" to g.rangeSt)
                 o.detail = "${g.minHz.roundToInt()}–${g.maxHz.roundToInt()} Hz"
+            }
+            Exercise.SINGSONG -> {
+                val p = VoiceAnalysis.parts(raw, 3) ?: return null
+                val before = p[0].rangeSt; val sing = p[1].rangeSt; val after = p[2].rangeSt
+                if (before == null || after == null) return null
+                val gain = after - before
+                o.headline = if (gain >= 1.0) "Po śpiewaniu melodia żywsza o %.1f półtonu".format(gain)
+                    else "Zwykłe liczenie brzmiało podobnie jak przed śpiewaniem"
+                o.headlineTone = if (gain >= 1.0) Tone.GOOD else Tone.WARN
+                o.card("Przed", "%.1f półtonu".format(before), "Rozpiętość melodii zwykłego liczenia na początku.", Tone.TEXT)
+                o.card("Śpiewnie", sing?.let { "%.1f półtonu".format(it) } ?: "—",
+                    if ((sing ?: 0.0) >= 8) "Szeroko – po całej skali, tak trzymaj." else "Spróbuj śmielej: wysoko jak ptak, nisko jak niedźwiedź.",
+                    if ((sing ?: 0.0) >= 8) Tone.GOOD else Tone.WARN)
+                o.card("Po", "%.1f półtonu".format(after),
+                    if (gain >= 1.0) "Śpiewanie „rozruszało” melodię – mowa brzmi ciekawiej." else "Przy kolejnej próbie pozwól, by trochę śpiewności zostało w zwykłym liczeniu.",
+                    if (gain >= 1.0) Tone.GOOD else Tone.WARN)
+                o.values = mapOf("before" to before, "sing" to sing, "after" to after, "gain" to gain)
+                o.detail = "%.1f → %.1f półt.".format(before, after)
+            }
+            Exercise.MEANING -> {
+                val p = VoiceAnalysis.parts(raw, 2) ?: return null
+                val m = c.meaning
+                val (a, b) = p
+                val (diff, unit, ok) = when (m.dim) {
+                    VoiceContent.Dim.PITCH -> {
+                        val ha = a.medianHz; val hb = b.medianHz
+                        if (ha == null || hb == null) return null
+                        val st = 12 * kotlin.math.ln(ha / hb) / kotlin.math.ln(2.0)
+                        Triple(st, "półtonu", st >= 2.0)
+                    }
+                    VoiceContent.Dim.LOUD -> (a.db - b.db).let { Triple(it, "dB", it >= 5.0) }
+                    VoiceContent.Dim.LONG -> (if (b.durationSec > 0) a.durationSec / b.durationSec else 0.0).let { Triple(it, "×", it >= 1.4) }
+                }
+                o.headline = if (ok) "✅ Głos oddał znaczenie: „${m.first}” ${m.dim.label} niż „${m.second}”"
+                    else "„${m.first}” powinno zabrzmieć wyraźnie ${m.dim.label} niż „${m.second}”"
+                o.headlineTone = if (ok) Tone.GOOD else Tone.WARN
+                o.card("Różnica", if (m.dim == VoiceContent.Dim.LONG) "%.1f×".format(diff) else "%+.1f %s".format(diff, unit),
+                    when (m.dim) {
+                        VoiceContent.Dim.PITCH -> "Cel: co najmniej 2 półtony wyżej."
+                        VoiceContent.Dim.LOUD -> "Cel: co najmniej 5 dB głośniej."
+                        VoiceContent.Dim.LONG -> "Cel: pierwsze słowo co najmniej 1,4 raza dłuższe."
+                    }, if (ok) Tone.GOOD else Tone.WARN)
+                o.card("Podpowiedź", "", m.tip, Tone.TEXT)
+                o.values = mapOf("match" to if (ok) 100.0 else 0.0)
+                o.detail = "${m.first} / ${m.second}"
             }
             Exercise.INTONATION -> {
                 val i = VoiceAnalysis.intonation(raw) ?: return null

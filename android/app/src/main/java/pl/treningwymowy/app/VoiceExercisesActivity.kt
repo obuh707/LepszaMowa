@@ -103,6 +103,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     // --- interpretacja: to samo zdanie z trzema emocjami ---
     private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
+    private var meaning = VoiceContent.MEANING_PAIRS.random()
     private var emoList: List<Pair<String, String>> = VoiceContent.EMOTIONS.take(3)
     private var emoIdx = 0
     private val emoTakes = ArrayList<ShortArray>()
@@ -299,6 +300,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 rhythmFree = false
             }
             Exercise.SCENE -> scene = VoiceContent.SCENES.filter { it != scene }.random()
+            Exercise.MEANING -> meaning = VoiceContent.MEANING_PAIRS.filter { it != meaning }.random()
             Exercise.LOGOTOMY -> {
                 val (t, n) = VoiceContent.logotomy(logoPattern)
                 logoText = t; logoExpected = n
@@ -458,7 +460,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         meter.reset()
         if (ex == Exercise.EMOTION) { emoIdx = 0; emoTakes.clear() }
         meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION,
-            Exercise.TREMOR, Exercise.MELODIC)
+            Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING)
         meter.setZone(if (ex == Exercise.ZONE || ex == Exercise.NOISE) zoneTarget else null)
         (meter.parent as View).layoutParams.height = dp(if (meter.showPitch) 170 else 60)
         (meter.parent as View).requestLayout()
@@ -468,6 +470,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaaaa…"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
+            Exercise.SINGSONG -> { prompt.textSize = 18f; "1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)" }
+            Exercise.MEANING -> { prompt.textSize = 26f; "„${meaning.first}”  …  „${meaning.second}”\n\npierwsze ${meaning.dim.label}" }
             Exercise.GLIDE -> { prompt.textSize = if (glideSound.vowels.size > 3) 22f else 28f; glideSound.prompt }
             Exercise.INTONATION -> intonationPrompt()
             Exercise.DDK -> ddkVariant
@@ -766,6 +770,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.ZONE -> Triple(5_000, 180_000, false)
             Exercise.GLIDE -> Triple(1_200, 20_000, true)
             Exercise.INTONATION -> Triple(1_000, 8_000, true)
+            Exercise.SINGSONG -> Triple(3_500, 45_000, true)
+            Exercise.MEANING -> Triple(3_000, 15_000, true)
             Exercise.DDK -> Triple(1_200, 15_000, false)
             Exercise.LONG_READ -> Triple(5_000, 240_000, false)
             Exercise.BREATH_WORDS -> Triple(1_200, 120_000, false)
@@ -795,6 +801,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         setStatus(when (ex) {
             Exercise.VOWEL -> "🎤 Weź oddech i mów „aaaa”…"
             Exercise.COUNT -> "🎤 Weź oddech i licz…"
+            Exercise.SINGSONG -> "🎤 Do 5 zwyczajnie – przerwa – śpiewnie – przerwa – zwyczajnie…"
+            Exercise.MEANING -> "🎤 „${meaning.first}” – krótka przerwa – „${meaning.second}”…"
             Exercise.DDK -> "🎤 Powtarzaj „$ddkVariant” przez $DDK_SECONDS sekund…"
             Exercise.GLIDE -> if (glideSound.isGroup) "🎤 W górę: ${glideSound.label}, w dół na odwrót…"
                 else "🎤 „${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
@@ -899,6 +907,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val e = ex
         val my = token
         val ctx = VoiceExerciseAnalyzer.Ctx(e, readingText, intonationItem, ddkVariant, zoneTarget)
+        ctx.meaning = meaning
         ctx.logo = logoText to logoExpected
         ctx.emotions = emoList.map { it.second }
         ctx.emoTakes = ArrayList(emoTakes)

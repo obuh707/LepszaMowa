@@ -36,16 +36,32 @@ object SpontaneousContent {
             "Posłuchaj rozwlekłej wypowiedzi. Streść ją jednym zdaniem, zaczynając od „Krótko mówiąc…”.", "clear"),
         BREATH("Oddech przed odpowiedzią", "🌬",
             "Po pytaniu nie zaczynaj od razu. Naciśnij przycisk, weź spokojny wdech nosem i dopiero wtedy odpowiedz – bez „yyy” na początku.", "clear"),
+        SIMILAR("Co je łączy?", "🔗",
+            "Dwie rzeczy, które nic ze sobą nie łączy. Znajdź jak najwięcej podobieństw – śmiało, im zabawniej, tym lepiej: „Oba…”, „Tak samo jak…”.", "clear"),
+        FLOW("Strumień myśli", "🌊",
+            "Mów przez około minutę o tym, co widzisz, słyszysz i myślisz – tu i teraz. Nie zatrzymuj się i nie oceniaj, liczy się płynność.", "clear"),
+        EXPLAIN("Wyjaśnij prosto", "🧭",
+            "Wyjaśnij codzienną czynność tak, żeby zrozumiał ją ktoś, kto robi to pierwszy raz. Najpierw w jednym zdaniu o co chodzi, potem kroki po kolei.", "clear"),
         WRONG_NAME("Zła nazwa", "🙃",
             "Na ekranie pojawiają się przedmioty. Nazwij każdy szybko i ŹLE – byle jak, byle nie prawdziwą nazwą.", "clear"),
         // --- opowiadanie ---
         SPINE("Oś opowieści", "🪢",
             "Opowiedz bajkę, zaczynając każdą część od podanych słów. Przyciskiem przechodzisz dalej.", "story"),
+        WORD_INJECT("Niespodziewane słowo", "🎲",
+            "Opowiadaj historię na podany temat. Co 20 sekund pojawi się nowe słowo – wpleć je w opowieść, nawet jeśli nie pasuje!", "story"),
+        STORY_START("Dokończ historię", "📖",
+            "Masz pierwsze zdanie historii. Opowiadaj dalej – co się stało, kto się pojawił, jak to się skończyło.", "story"),
+        MORAL("Historia z morałem", "💡",
+            "Opowiedz prawdziwą historię w trzech krokach: co się wydarzyło, co się przez to zmieniło i jaki z tego wniosek. Przyciskiem przechodzisz dalej.", "story"),
         OPENING("Mocny początek", "🎬",
             "Masz 30 sekund na początek opowieści. Zacznij od razu od sceny – bez „Dzień dobry, chciałbym opowiedzieć…”.", "story"),
         SENSES("Film w głowie", "👁",
             "Opisz wspomnienie tak, żeby słuchacz je zobaczył, usłyszał, poczuł zapach, smak i dotyk.", "story"),
         // --- rozmowa ---
+        COMPLIMENT("Przyjmij komplement", "🌷",
+            "Ktoś mówi Ci komplement. Podziękuj, nie zbywaj go („e tam”, „to nic takiego”) i pociągnij rozmowę jednym zdaniem.", "talk"),
+        PRAISE("Pochwal konkretnie", "👏",
+            "Pochwal kogoś konkretnie: co dokładnie zrobił i co to dla Ciebie znaczyło. Zamiast „super” – „Dzięki temu, że…”.", "talk"),
         INTRODUCE("Przedstaw się", "👋",
             "Wyobraź sobie sytuację i zacznij rozmowę: pierwsze zdanie, przedstaw się i powiedz, o co chodzi. Głośno i pewnie.", "talk"),
         YES_AND("Tak, i…", "🤝",
@@ -77,7 +93,74 @@ object SpontaneousContent {
     }
 
     /** Zadania z planem wypowiedzi zaznaczanym przyciskiem (kroki). */
-    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE)
+    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL)
+
+    // ------------------------------------------------------- zadania z inspiracji książkami (materiał własny)
+
+    /** „Niespodziewane słowo”: co tyle sekund pojawia się nowe słowo do wplecenia w opowieść. */
+    const val INJECT_EVERY_S = 20
+    const val INJECT_MAX = 5
+    val INJECT_TOPICS = listOf("Mój najdziwniejszy dzień", "Wycieczka, która poszła nie tak", "Wizyta u sąsiada",
+        "Zwykły poranek, który zrobił się niezwykły", "Zakupy na targu", "Podróż pociągiem")
+    val INJECT_WORDS = listOf("parasol", "słoń", "rakieta", "babcia", "pizza", "latarnia", "pingwin", "zegarek", "rower",
+        "tort", "kapelusz", "ogórek", "list", "gitara", "smok", "deszcz", "telefon", "wiadro", "fortepian", "kaktus",
+        "balon", "klucz", "krowa", "pociąg", "lody")
+
+    /** „Co je łączy?”: para rzeczy bez związku – szukamy podobieństw. */
+    val SIMILAR_PAIRS = listOf("kot i fotel", "pies i parasol", "babcia i biblioteka", "ryba i rower", "słoń i szafa",
+        "pszczoła i fabryka", "dziecko i ogród", "żółw i autobus", "kura i budzik", "koń i pociąg", "kwiat i telefon",
+        "ptak i samolot", "chleb i książka", "księżyc i zegar")
+    val SIMILAR_MARKERS = listOf("oba", "obie", "obydwa", "oboje", "też", "również", "tak samo", "podobnie", "zarówno",
+        "tak jak", "jeden i drugi", "każdy z nich", "i to", "też ma", "też jest", "też może")
+
+    /** „Dokończ historię”: pierwsze zdanie, dalej opowiada użytkownik. */
+    val STORY_STARTS = listOf(
+        "Otworzyłem drzwi, a na wycieraczce leżała paczka z moim imieniem – ale bez nadawcy…",
+        "Telefon zadzwonił o trzeciej w nocy. Odezwał się głos, którego nie słyszałem od lat…",
+        "W autobusie ktoś zostawił walizkę. Kierowca spojrzał na mnie i powiedział: „Pan ją weźmie”…",
+        "Pies sąsiadów przyniósł mi rano stary, zardzewiały klucz…",
+        "Na strychu, pod starym kocem, znalazłam zeszyt z napisem „Nie otwierać przed świętami”…",
+        "Wysiadłem z pociągu na stacji, której nie było na żadnej mapie…",
+        "Babcia powiedziała: „Mam dla ciebie tajemnicę, ale musisz mi coś obiecać”…",
+        "Kiedy wróciłem z wakacji, w moim ogrodzie stał namiot…")
+
+    /** „Strumień myśli”: długie przerwy liczymy od tylu sekund (jak w miarach mowy). */
+    const val FLOW_TARGET_S = 60
+
+    /** „Wyjaśnij prosto”: codzienne czynności do wyjaśnienia krok po kroku. */
+    val EXPLAIN_TOPICS = listOf("Jak zaparzyć herbatę?", "Jak ugotować jajko na miękko?", "Jak wysłać SMS?",
+        "Jak dojść z Twojego domu do najbliższego sklepu?", "Jak zasadzić kwiatek w doniczce?", "Jak przyszyć guzik?",
+        "Jak zrobić dobrą kanapkę?", "Jak włączyć pralkę?", "Jak przygotować się do wizyty u lekarza?",
+        "Jak zrobić zdjęcie telefonem i wysłać je rodzinie?")
+    val ORDER_WORDS = listOf("najpierw", "na początku", "potem", "następnie", "później", "po czym", "po tym",
+        "na koniec", "na końcu", "wreszcie", "dopiero", "kiedy", "gdy", "teraz", "zanim")
+
+    /** „Historia z morałem”: iskra – zmiana – wniosek. */
+    val MORAL_TOPICS = listOf("Raz, kiedy się pomyliłem…", "Dzień, w którym ktoś mi pomógł",
+        "Coś, czego nauczyło mnie dziecko albo wnuk", "Sytuacja, w której się bałem, a jednak spróbowałem",
+        "Rada, którą dostałem i która się sprawdziła", "Pierwszy dzień w nowym miejscu")
+    val MORAL_STEPS = listOf("Iskra – co się wydarzyło (konkretna sytuacja)", "Zmiana – co się zmieniło w Tobie albo w bohaterze",
+        "Wniosek – czego to uczy słuchacza")
+
+    /** Komplementy do przyjęcia. */
+    val COMPLIMENTS = listOf("Ale ładnie dziś wyglądasz!", "Świetnie to wczoraj ugotowałeś!", "Masz naprawdę piękny ogród.",
+        "Bardzo mądrze to powiedziałeś na zebraniu.", "Ładny sweter – bardzo ci pasuje.", "Ale ładnie śpiewasz!",
+        "Dzięki tobie wszystko się udało.", "Pięknie mówisz – wyraźnie i spokojnie.", "Masz świetną pamięć do imion!")
+    val THANKS = listOf("dziękuję", "dzięki", "miło mi", "cieszę się", "to miłe", "bardzo mi miło", "dziękuje")
+    /** Zbywanie komplementu – umniejsza i sygnalizuje, że opinia drugiej osoby się nie liczy. */
+    val DISMISS = listOf("e tam", "nic takiego", "to nic", "nie przesadzaj", "bez przesady", "daj spokój", "coś ty",
+        "każdy by", "przesadzasz", "to nie ja", "gdzie tam", "skądże")
+    val COUNTER = listOf("ty też", "pan też", "pani też", "ty również", "pan również", "pani również")
+
+    /** „Pochwal konkretnie”: sytuacje, w których ktoś zasłużył na pochwałę. */
+    val PRAISE_SITUATIONS = listOf("Sąsiad pomógł Ci wnieść zakupy na trzecie piętro.",
+        "Wnuczka nauczyła Cię wysyłać zdjęcia telefonem.", "Kolega zorganizował wspólne wyjście do kina.",
+        "Pani w przychodni spokojnie wszystko Ci wyjaśniła.", "Syn naprawił Ci cieknący kran.",
+        "Koleżanka upiekła ciasto na Twoje urodziny.", "Kierowca autobusu poczekał, aż dobiegniesz.",
+        "Logopeda cierpliwie powtarzał z Tobą ćwiczenia.")
+    val EFFECT_WORDS = listOf("dzięki temu", "dzięki tobie", "dzięki panu", "dzięki pani", "bo ", "teraz mogę",
+        "teraz już", "przez to", "bardzo mi", "naprawdę mi", "ułatwił", "ułatwiła", "pomogło", "pomogła", "pomógł")
+
 
     // ------------------------------------------------------- rozmowa: nowe zadania
 
@@ -227,6 +310,12 @@ object SpontaneousContent {
         Scenario(PLAN_COMPARE, "Porównaj zakupy w sklepie osiedlowym i w dużym markecie."),
         Scenario(PLAN_COMPARE, "Porównaj czytanie książki i oglądanie filmu."),
         Scenario(PLAN_COMPARE, "Porównaj psa i kota jako domowego zwierzaka."),
+        Scenario(PLAN_COMPARE, "Lepiej mieszkać na wsi czy w mieście?"),
+        Scenario(PLAN_COMPARE, "Lepiej wstawać wcześnie rano czy pracować do późna?"),
+        Scenario(PLAN_COMPARE, "Lepiej wakacje nad morzem czy w górach?"),
+        Scenario(PLAN_ANSWER, "Ktoś pyta: „Co jest lepsze – list czy telefon?”"),
+        Scenario(PLAN_ANSWER, "Ktoś pyta: „Warto mieć w domu ogródek?”"),
+        Scenario(PLAN_ANSWER, "Ktoś pyta: „Jaka jest najlepsza pora roku na spacer?”"),
         Scenario(PLAN_TOAST, "Wznieś toast na urodzinach przyjaciela."),
         Scenario(PLAN_TOAST, "Powiedz kilka słów na rocznicy ślubu znajomych."),
         Scenario(PLAN_TOAST, "Pożegnaj kolegę, który przechodzi na emeryturę."),
@@ -484,7 +573,12 @@ object SpontaneousContent {
         "Długo pan czeka na autobus?", "Ładny macie ten ogródek.", "Widział pan, że rozkopali ulicę?",
         "Ten deszcz pada już trzeci dzień.", "Ale tłok w tym sklepie!", "Pierwszy raz pan tutaj?",
         "Piękny pies! Jak się wabi?", "Nareszcie piątek!", "Słyszał pan, że otwierają nowy park?",
-        "Ależ dziś słońce!", "Pan też do lekarza?", "Ale ten czas leci, już grudzień.")
+        "Ależ dziś słońce!", "Pan też do lekarza?", "Ale ten czas leci, już grudzień.",
+        // krótkie rozmowy „w przelocie”: taksówka, fryzjer, winda, poczekalnia, kolejka
+        "Dokąd jedziemy? Ładny dzień na przejażdżkę.", "To co, jak zwykle krótko z boku?",
+        "Na które piętro? Ta winda to dziś wyjątkowo wolna.", "Długo już pani czeka? Mnie wezwali na dziesiątą.",
+        "Pan też po bilety na koncert?", "Przepraszam, czy to miejsce jest wolne?",
+        "Ale ta kawa tu dobrze pachnie, często pan tu przychodzi?", "Pani wie, czy ta kolejka jest do kasy numer dwa?")
     val QUESTION_WORDS = setOf("jak", "jaki", "jaka", "jakie", "jakiego", "jakiej", "co", "czego", "czym", "gdzie", "kiedy",
         "dlaczego", "czemu", "który", "która", "które", "ile", "skąd", "dokąd", "kto", "kogo", "komu", "jakim", "jakimi")
     /** Początki pytań/próśb, które zapraszają do opowieści. */

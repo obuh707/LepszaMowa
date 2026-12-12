@@ -1,5 +1,7 @@
 package pl.treningwymowy.app
 
+import kotlin.math.log10
+
 import kotlin.math.ln
 import kotlin.math.sqrt
 
@@ -498,6 +500,55 @@ object VoiceAnalysis {
         return chosen.map { p ->
             val v = (p - 6..p + 6).mapNotNull { f0.getOrNull(it)?.takeIf { h -> h > 0 } }.sorted()
             if (v.size >= 3) v[v.size / 2] else null
+        }
+    }
+
+    // ------------------------------------------------ części nagrania (rundy oddzielone przerwami)
+
+    /** Część nagrania: początek i długość (s), głośność (dB), mediana tonu (Hz) i rozpiętość melodii (półtony). */
+    class Part(val startSec: Double, val durationSec: Double, val db: Double, val medianHz: Double?, val rangeSt: Double?)
+
+    /**
+     * Dzieli nagranie na [n] części w miejscach [n]-1 najdłuższych przerw (co najmniej 0,3 s ciszy).
+     * Null – za mało przerw (np. ktoś mówił bez zatrzymania).
+     */
+    fun parts(raw: ShortArray, n: Int): List<Part>? {
+        val frame = 320                                  // 20 ms
+        val frames = raw.size / frame
+        if (frames < 20) return null
+        val en = DoubleArray(frames) { f ->
+            var sum = 0.0
+            for (i in f * frame until (f + 1) * frame) { val v = raw[i].toDouble(); sum += v * v }
+            10 * log10(sum / frame / (32768.0 * 32768.0) + 1e-12)
+        }
+        val maxE = en.maxOrNull() ?: return null
+        val floor = en.sorted()[frames / 20]
+        val thr = maxOf(maxE - 30.0, floor + 6.0)
+        val voiced = BooleanArray(frames) { en[it] > thr }
+        val first = voiced.indexOfFirst { it }; val last = voiced.indexOfLast { it }
+        if (first < 0 || last - first < 20) return null
+        // przerwy wewnątrz nagrania
+        val gaps = ArrayList<IntRange>()
+        var f = first
+        while (f <= last) {
+            if (!voiced[f]) { val s0 = f; while (f <= last && !voiced[f]) f++; if (f - s0 >= 15) gaps += s0 until f } else f++
+        }
+        if (gaps.size < n - 1) return null
+        val cuts = gaps.sortedByDescending { it.last - it.first }.take(n - 1).sortedBy { it.first }
+        val bounds = ArrayList<IntRange>()
+        var st = first
+        for (g in cuts) { bounds += st until g.first; st = g.last + 1 }
+        bounds += st..last
+        return bounds.map { r ->
+            val seg = raw.copyOfRange(r.first * frame, minOf(raw.size, (r.last + 1) * frame))
+            val db = r.filter { voiced[it] }.map { en[it] }.ifEmpty { r.map { en[it] } }.average()
+            val hz = ProsodyAnalyzer.pitchTrack(seg).filter { it > 0 }.sorted()
+            val med = if (hz.size >= 5) hz[hz.size / 2] else null
+            val range = if (hz.size >= 10) 12 * ln(hz[hz.size * 9 / 10] / hz[hz.size / 10]) / ln(2.0) else null
+            // długość: od pierwszej do ostatniej dźwięcznej ramki tej części
+            val vf = r.filter { voiced[it] }
+            val dur = if (vf.isEmpty()) 0.0 else (vf.last() - vf.first() + 1) * 0.02
+            Part(r.first * 0.02, dur, db, med, range)
         }
     }
 }
