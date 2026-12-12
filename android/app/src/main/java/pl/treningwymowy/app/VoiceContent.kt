@@ -32,6 +32,10 @@ object VoiceContent {
             "Na „aaaa” przejedź głosem od najniższego do najwyższego tonu i z powrotem w dół.", "melody"),
         INTONATION("Pytanie czy stwierdzenie", "❓",
             "Przeczytaj zdanie z właściwą intonacją: pytanie – ton w górę na końcu, stwierdzenie – w dół.", "melody"),
+        SINGSONG("Liczenie śpiewnie", "🎵",
+            "Trzy rundy z krótką przerwą (2 s) między nimi: policz od 1 do 5 zwyczajnie, potem od 1 do 5 śpiewnie – wysoko i nisko, „po całej skali” – i znów od 1 do 5 zwyczajnie. Zobaczysz, czy zwykłe liczenie stało się żywsze.", "melody"),
+        MEANING("Słowo brzmi jak znaczenie", "🔉",
+            "Powiedz dwa słowa z krótką przerwą między nimi tak, żeby głos oddawał ich znaczenie – np. „wysoko” wysoko, a „nisko” nisko; „długi” długo, „krótki” krótko.", "melody"),
         MELODIC("Mowa śpiewana (dwa dźwięki)", "🎶",
             "Wypowiedz zwrot śpiewnie, na dwóch dźwiękach: sylaby ze strzałką ↑ wyżej, pozostałe niżej. Telefon wibracją podaje rytm – po jednej sylabie na wibrację. Najpierw posłuchaj wzoru (🔊).", "melody"),
         RHYTHM("Mówienie w rytm", "🎼",
@@ -156,6 +160,21 @@ object VoiceContent {
 
     fun intonationItems(): List<IntonationItem> =
         INTONATION_BASES.flatMap { listOf(IntonationItem("$it?", true), IntonationItem("$it.", false)) }
+
+    /** „Słowo brzmi jak znaczenie”: para słów i cecha głosu, która ma je odróżnić (pierwsze ma jej więcej). */
+    enum class Dim(val label: String) { PITCH("wyżej"), LOUD("głośniej"), LONG("dłużej") }
+    class MeaningPair(val first: String, val second: String, val dim: Dim, val tip: String)
+    val MEANING_PAIRS = listOf(
+        MeaningPair("wysoko", "nisko", Dim.PITCH, "„wysoko” – wysokim głosem, „nisko” – niskim"),
+        MeaningPair("w górę", "w dół", Dim.PITCH, "„w górę” – ton idzie w górę, „w dół” – schodzi nisko"),
+        MeaningPair("ptaszek", "niedźwiedź", Dim.PITCH, "ptaszek cienko i wysoko, niedźwiedź nisko i ciężko"),
+        MeaningPair("głośno", "cicho", Dim.LOUD, "„głośno” – mocnym głosem, „cicho” – prawie szeptem"),
+        MeaningPair("hałas", "cisza", Dim.LOUD, "„hałas” – głośno i twardo, „cisza” – miękko i cicho"),
+        MeaningPair("ogromny", "malutki", Dim.LOUD, "„ogromny” – szeroko i mocno, „malutki” – drobno i cicho"),
+        MeaningPair("długi", "krótki", Dim.LONG, "„długi” – rozciągnij słowo, „krótki” – krótko i szybko"),
+        MeaningPair("powoli", "szybko", Dim.LONG, "„powoli” – rozciągnij każdą sylabę, „szybko” – jednym tchem"),
+        MeaningPair("daleko", "blisko", Dim.LONG, "„daleko” – jakbyś wołał w dal, przeciągle; „blisko” – krótko")
+    )
 
     val DDK_VARIANTS = listOf("pa-pa-pa", "ta-ta-ta", "ka-ka-ka", "pa-ta-ka",
         // rytmiczne pary sylab na jednym wydechu – koordynacja warg i języka

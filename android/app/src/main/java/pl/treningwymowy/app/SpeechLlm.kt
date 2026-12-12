@@ -36,7 +36,8 @@ object SpeechLlm {
         Task.STRUCTURE, Task.SELL, Task.BREVITY, Task.SUMMARY,
         Task.SPINE, Task.OPENING, Task.SENSES,
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
-        Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH
+        Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH,
+        Task.WORD_INJECT, Task.STORY_START, Task.MORAL, Task.SIMILAR, Task.FLOW, Task.EXPLAIN, Task.COMPLIMENT, Task.PRAISE
     )
 
     /** Najmniej słów, przy których analiza ma sens. */
@@ -164,6 +165,14 @@ object SpeechLlm {
                 "(np. „Jeśli dobrze rozumiem…”) i zadać jedno pytanie pogłębiające. Sprawdź, czy parafraza wiernie oddaje sens i emocje rozmówcy.\n")
             Task.I_MESSAGE -> append("Sytuacja: ${a.header}\nOsoba miała spokojnie powiedzieć, co jej przeszkadza: fakty bez ocen, " +
                 "jak się z tym czuje, o co konkretnie prosi – bez oskarżeń („zawsze”, „nigdy”).\n")
+            Task.WORD_INJECT -> append("Temat: ${a.header}. W trakcie pojawiały się słowa do wplecenia: ${a.words3.joinToString(", ")}. Sprawdź, czy wplecione sensownie.\n")
+            Task.STORY_START -> append("Pierwsze zdanie historii (podane przez aplikację): „${a.header}” – osoba opowiada dalej.\n")
+            Task.MORAL -> append("Temat: ${a.header}. Plan: co się wydarzyło → co się zmieniło → wniosek dla słuchacza.\n")
+            Task.SIMILAR -> append("Para: ${a.header}. Osoba szuka podobieństw między tymi rzeczami – oceń pomysłowość i sens podobieństw.\n")
+            Task.FLOW -> append("Osoba mówi swobodnie o tym, co widzi i myśli tu i teraz – ćwiczy płynność, nie treść. Oceń głównie spójność zdań.\n")
+            Task.EXPLAIN -> append("Polecenie: ${a.header} Osoba ma wyjaśnić to prosto, krok po kroku, komuś, kto robi to pierwszy raz. Oceń jasność i kolejność kroków.\n")
+            Task.COMPLIMENT -> append("Ktoś powiedział komplement: „${a.header}”. Osoba ma podziękować, nie zbywać i pociągnąć rozmowę.\n")
+            Task.PRAISE -> append("Sytuacja: ${a.header} Osoba ma pochwalić konkretnie: co ktoś zrobił i jaki to dało efekt.\n")
             Task.BREATH -> append("Pytanie: ${a.question}\nOcena tempa i pauz robi aplikacja – tu oceń tylko treść odpowiedzi.\n")
             Task.SMALL_TALK -> append("Rozmówca zagaduje: „${a.header}”\n")
             Task.OPEN_QUESTION -> append("Pytanie zamknięte do zamiany na otwarte: „${a.header}”\n")

@@ -12,7 +12,7 @@ object SpontaneousAnalyzer {
     fun shortStep(st: String) = st.substringBefore(" – ").trimEnd('…', ' ').ifEmpty { st }
 
     class Analysis(
-        val task: Task, val question: String, val words3: List<String>,
+        val task: Task, val question: String, var words3: List<String>,
         val category: String, var story: SpontaneousContent.Story?
     ) {
         var words: List<SpeechMetrics.Word> = emptyList()
@@ -57,6 +57,13 @@ object SpontaneousAnalyzer {
         var breathDelay: Double? = null
         var paraStart = ""           // „jeśli dobrze rozumiem”…
         var copied = 0.0             // jaka część wypowiedzi rozmówcy została powtórzona dosłownie (0–1)
+        var similarHits = 0          // „Co je łączy?” – zwroty podobieństwa
+        var orderWords: List<String> = emptyList()
+        var thanked = false
+        var dismiss: List<String> = emptyList()
+        var counter = false
+        var effect = false
+        var specific: List<String> = emptyList()
         var punchGap: Double? = null
         var punchDb: Double? = null
         var punchFound = false
@@ -114,7 +121,48 @@ object SpontaneousAnalyzer {
                 a.score = a.metrics.uniqueWords.toDouble()
                 a.detail = a.pictureCredit ?: "różne słowa"
             }
-            Task.STORY3 -> keywords(a.words3)
+            Task.STORY3, Task.WORD_INJECT -> keywords(a.words3)
+            Task.STORY_START -> { a.score = a.metrics.wordCount.toDouble(); a.detail = a.header }
+            Task.SIMILAR -> {
+                val joined = " " + content.joinToString(" ") + " "
+                a.similarHits = SpontaneousContent.SIMILAR_MARKERS.sumOf { mk ->
+                    Regex("(?<= )" + Regex.escape(WordMatcher.normalize(mk)) + "(?= )").findAll(joined).count() }
+                a.score = minOf(100.0, a.similarHits * 20.0)
+                a.detail = a.header + " | podobieństwa: ${a.similarHits}"
+            }
+            Task.FLOW -> {
+                val m = a.metrics
+                a.score = (100.0 - 15 * m.longPauseCount - 3 * m.fillerCount).coerceIn(0.0, 100.0)
+                a.detail = "%.0f s, przerwy ≥2 s: %d, wtrącenia: %d".format(m.durationSec, m.longPauseCount, m.fillerCount)
+            }
+            Task.EXPLAIN -> {
+                val joined = " " + content.joinToString(" ") + " "
+                a.orderWords = SpontaneousContent.ORDER_WORDS.filter { joined.contains(" " + WordMatcher.normalize(it) + " ") }
+                val n = a.metrics.wordCount
+                a.score = minOf(60.0, a.orderWords.size * 20.0) + (if (n in 25..160) 40.0 else 20.0)
+                a.detail = a.header + " | " + a.orderWords.joinToString(", ")
+            }
+            Task.COMPLIMENT, Task.PRAISE -> {
+                val joined = " " + content.joinToString(" ") + " "
+                fun has(list: List<String>) = list.filter { joined.contains(" " + WordMatcher.normalize(it.trim()) + " ") }
+                a.thanked = has(SpontaneousContent.THANKS).isNotEmpty()
+                if (a.task == Task.COMPLIMENT) {
+                    a.dismiss = has(SpontaneousContent.DISMISS)
+                    a.counter = has(SpontaneousContent.COUNTER).isNotEmpty()
+                    val tail = content.takeLast(12)
+                    a.asked = tail.any { it in SpontaneousContent.QUESTION_WORDS } || "czy" in tail
+                    val more = content.size >= 6 || a.asked
+                    a.score = (if (a.thanked) 40.0 else 0.0) + (if (a.dismiss.isEmpty()) 30.0 else 0.0) +
+                        (if (more) 20.0 else 0.0) + (if (!a.counter) 10.0 else 0.0)
+                } else {
+                    a.effect = has(SpontaneousContent.EFFECT_WORDS).isNotEmpty()
+                    val src = WordMatcher.normalize(a.header).split(" ").filter { it.length >= 4 && it !in SpeechMetrics.FUNCTION_WORDS }
+                    a.specific = src.filter { SpeechMetrics.keywordFound(it, spoken) != null }.distinct()
+                    a.score = (if (a.specific.isNotEmpty() || a.metrics.wordCount >= 10) 40.0 else 0.0) +
+                        (if (a.effect) 40.0 else 0.0) + (if (a.thanked) 20.0 else 0.0)
+                }
+                a.detail = a.header
+            }
             Task.RETELL -> keywords(a.story?.keywords ?: emptyList())
             Task.CATEGORY -> {
                 val seen = LinkedHashMap<String, Int>()
@@ -161,7 +209,7 @@ object SpontaneousAnalyzer {
                 a.score = ev.score * 100.0
                 a.detail = sr.prompt
             }
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> {
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL -> {
                 a.score = 100.0 * a.stepSec.size / a.steps.size.coerceAtLeast(1)
                 if (a.task == Task.RALLY) {
                     val prompt = WordMatcher.normalize(a.header).split(" ")
@@ -346,6 +394,10 @@ object SpontaneousAnalyzer {
             Task.STRUCTURE, Task.SELL, Task.SPINE, Task.BREVITY, Task.CALM_REPLY, Task.HUMOR, Task.OPENING, Task.SENSES, Task.I_MESSAGE ->
                 text(a.header + if (a.planName.isNotEmpty()) "\nPlan: ${a.planName}" else "", 17f, Tone.SECONDARY)
             Task.RALLY -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
+            Task.WORD_INJECT -> text("Temat: ${a.header}\nSłowa: ${a.words3.joinToString(", ")}", 17f, Tone.SECONDARY)
+            Task.STORY_START, Task.SIMILAR, Task.EXPLAIN, Task.PRAISE -> text(a.header, 17f, Tone.SECONDARY)
+            Task.MORAL -> text("Temat: ${a.header}", 17f, Tone.SECONDARY)
+            Task.COMPLIMENT -> text("Komplement: „${a.header}”", 17f, Tone.SECONDARY)
             Task.PARAPHRASE -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
             Task.INTRODUCE -> text("${a.introKind}: ${a.header}", 17f, Tone.SECONDARY)
             Task.BREATH -> text(a.question, 17f, Tone.SECONDARY)
@@ -365,9 +417,9 @@ object SpontaneousAnalyzer {
 
         // --- wynik zadania ---
         when (a.task) {
-            Task.STORY3, Task.RETELL -> {
+            Task.STORY3, Task.RETELL, Task.WORD_INJECT -> {
                 val found = a.keywordHits.count { it.second }
-                val label = if (a.task == Task.STORY3) "Użyte słowa" else "Kluczowe informacje"
+                val label = if (a.task == Task.RETELL) "Kluczowe informacje" else "Użyte słowa"
                 text("$label: $found z ${a.keywordHits.size}", 24f,
                     if (found == a.keywordHits.size) Tone.GOOD else if (found * 2 >= a.keywordHits.size) Tone.WARN else Tone.BAD,
                     bold = true, top = 12)
@@ -425,6 +477,58 @@ object SpontaneousAnalyzer {
                     text(if (d > 6) "➖ Głos był podniesiony (o ${d.roundToInt()} dB ponad Twoją zieloną strefę). Spokojny, równy ton uspokaja rozmówcę."
                         else "✅ Głos spokojny – w Twojej zwykłej głośności.", 17f, if (d > 6) Tone.WARN else Tone.GOOD)
                 }
+            }
+            Task.STORY_START -> {
+                text("Historia: ${m.wordCount} słów w ${m.durationSec.roundToInt()} s", 22f, Tone.GOOD, bold = true, top = 12)
+                text("Dobra historia ma zwrot akcji i zakończenie. Czy słuchacz wie, jak to się skończyło?", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.MORAL -> {
+                stepResults(a, out)
+                text("Historia z morałem trafia do słuchacza, gdy wniosek wynika z konkretnej sytuacji – nie z ogólników.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.SIMILAR -> {
+                text("Podobieństwa: ${a.similarHits}", 24f, if (a.similarHits >= 3) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.similarHits >= 3) "Świetnie – skojarzenia płyną. Takie „mosty” między tematami przydają się, gdy w rozmowie trzeba szybko coś dopowiedzieć."
+                    else "Spróbuj zaczynać zdania od „Oba…”, „Tak samo jak…”, „Też…” – łatwiej wtedy znaleźć kolejne podobieństwa.", 17f)
+                text("Aplikacja liczy zwroty podobieństwa (oba, też, tak samo, podobnie…), a nie sprawdza ich sensu.", 14f, Tone.SECONDARY, top = 4)
+            }
+            Task.FLOW -> {
+                text("Mówiłeś %d s".format(m.durationSec.roundToInt()), 24f,
+                    if (m.durationSec >= SpontaneousContent.FLOW_TARGET_S * 0.8) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (m.longPauseCount == 0) "✅ Bez długich przerw – myśli płynęły." else "➖ Długie przerwy (≥ 2 s): ${m.longPauseCount}. Gdy brakuje słów, powiedz po prostu, co widzisz najbliżej.",
+                    18f, if (m.longPauseCount == 0) Tone.GOOD else Tone.WARN)
+                text(if (m.fillerCount <= 2) "✅ Mało „yyy” i wtrąceń." else "➖ Wtrąceń: ${m.fillerCount}. Zamiast „yyy” zrób krótką cichą pauzę.",
+                    18f, if (m.fillerCount <= 2) Tone.GOOD else Tone.WARN)
+                text("To ćwiczenie rozgrzewa „połączenie” między myśleniem a mówieniem – nie liczy się treść, tylko płynność.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.EXPLAIN -> {
+                text(if (a.orderWords.size >= 2) "✅ Kroki po kolei: ${a.orderWords.joinToString(", ") { "„$it”" }}"
+                    else "➖ Mało słów porządkujących. Dodaj „najpierw”, „potem”, „na koniec” – słuchacz łatwiej nadąży.",
+                    21f, if (a.orderWords.size >= 2) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(when {
+                    m.wordCount < 25 -> "Bardzo krótko – czy ktoś, kto robi to pierwszy raz, wiedziałby, co zrobić?"
+                    m.wordCount > 160 -> "Dość długo – spróbuj samych najważniejszych kroków."
+                    else -> "Dobra długość: ${m.wordCount} słów."
+                }, 17f)
+                text("Sprawdź też: czy pierwsze zdanie mówi, o co chodzi? Czy nie było trudnych słów, które trzeba by tłumaczyć?", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.COMPLIMENT -> {
+                text(if (a.thanked) "✅ Podziękowałeś" else "➖ Zacznij od „Dziękuję” – to najprostsza i najlepsza odpowiedź.",
+                    21f, if (a.thanked) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.dismiss.isEmpty()) "✅ Bez zbywania – przyjąłeś miłe słowa."
+                    else "➖ Padło: ${a.dismiss.joinToString(", ") { "„$it”" }}. Zbywanie komplementu mówi rozmówcy, że jego zdanie się nie liczy.",
+                    18f, if (a.dismiss.isEmpty()) Tone.GOOD else Tone.WARN)
+                if (a.counter) text("➖ Odwzajemniony komplement („Ty też…”) często brzmi jak grzecznościowy odruch. Lepiej dopowiedz coś od siebie.", 17f, Tone.WARN)
+                text(if (m.wordCount >= 6 || a.asked) "✅ Pociągnąłeś rozmowę dalej." else "Dodaj jedno zdanie: skąd to masz, jak to zrobiłeś – rozmowa pójdzie dalej.",
+                    17f, if (m.wordCount >= 6 || a.asked) Tone.GOOD else Tone.TEXT)
+            }
+            Task.PRAISE -> {
+                text(if (a.effect) "✅ Powiedziałeś, co to dla Ciebie znaczyło" else "➖ Dodaj efekt: „Dzięki temu…”, „Bardzo mi to pomogło, bo…”.",
+                    21f, if (a.effect) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.specific.isNotEmpty()) "✅ Konkretnie – nazwałeś, co ktoś zrobił (${a.specific.take(3).joinToString(", ")})."
+                    else "➖ Nazwij dokładnie, co ktoś zrobił – konkretna pochwała cieszy bardziej niż „super”.",
+                    18f, if (a.specific.isNotEmpty()) Tone.GOOD else Tone.WARN)
+                if (a.thanked) text("✅ Było podziękowanie.", 17f, Tone.GOOD)
             }
             Task.RALLY -> {
                 stepResults(a, out)

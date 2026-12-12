@@ -76,6 +76,15 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private var rallyLine = ""
     private var paraLine = ""
     private var iSituation = ""
+    private var injectTopic = ""
+    private var injectWords: List<String> = emptyList()
+    private var injectShown = 0
+    private var similarPair = ""
+    private var storyStart = ""
+    private var explainTopic = ""
+    private var moralTopic = ""
+    private var compliment = ""
+    private var praiseSit = ""
     private var openQ: SpontaneousContent.OpenQ? = null
     private var complaint = ""
     private var humorTopic: SpontaneousContent.HTopic? = null
@@ -289,6 +298,17 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.PARAPHRASE -> paraLine = SpontaneousContent.PARAPHRASE_LINES.filter { it != paraLine }.random()
             Task.I_MESSAGE -> { iSituation = SpontaneousContent.I_SITUATIONS.filter { it != iSituation }.random(); steps = SpontaneousContent.I_STEPS }
             Task.BREATH -> question = SpontaneousContent.QUESTIONS.filter { it != question }.random()
+            Task.WORD_INJECT -> {
+                injectTopic = SpontaneousContent.INJECT_TOPICS.filter { it != injectTopic }.random()
+                injectWords = SpontaneousContent.INJECT_WORDS.shuffled().take(SpontaneousContent.INJECT_MAX); injectShown = 0
+            }
+            Task.STORY_START -> storyStart = SpontaneousContent.STORY_STARTS.filter { it != storyStart }.random()
+            Task.MORAL -> { moralTopic = SpontaneousContent.MORAL_TOPICS.filter { it != moralTopic }.random(); steps = SpontaneousContent.MORAL_STEPS }
+            Task.SIMILAR -> similarPair = SpontaneousContent.SIMILAR_PAIRS.filter { it != similarPair }.random()
+            Task.FLOW -> {}
+            Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
+            Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
+            Task.PRAISE -> praiseSit = SpontaneousContent.PRAISE_SITUATIONS.filter { it != praiseSit }.random()
             Task.OPEN_QUESTION -> openQ = SpontaneousContent.OPEN_QUESTIONS.filter { it != openQ }.random()
             Task.CALM_REPLY -> { complaint = SpontaneousContent.COMPLAINTS.filter { it != complaint }.random(); steps = SpontaneousContent.CALM_STEPS }
             Task.HUMOR -> {
@@ -309,6 +329,19 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         spanUsed += spanSentence
     }
 
+    /** „Niespodziewane słowo”: temat, aktualne słowo (wyróżnione) i wcześniejsze (szare). */
+    private fun injectHtml(): String {
+        val sb = StringBuilder("<html><div style='text-align:center'>Temat: ${escape(injectTopic)}<br><br>")
+        if (injectShown == 0) sb.append("<span style='font-size:16pt'>Słowa pojawią się po starcie.</span>")
+        else {
+            sb.append("<span style='font-size:13pt'>Wpleć słowo:</span><br>")
+            sb.append("<span style='font-size:34pt;color:${Palette.hex(Palette.accent)}'><b>${escape(injectWords[injectShown - 1])}</b></span>")
+            if (injectShown > 1) sb.append("<br><span style='font-size:13pt;color:${Palette.hex(Palette.textSecondary)}'>wcześniej: " +
+                escape(injectWords.take(injectShown - 1).joinToString(", ")) + "</span>")
+        }
+        return sb.append("</div></html>").toString()
+    }
+
     private fun isSteps() = task in SpontaneousContent.STEP_TASKS
     private fun shortStep(s: String) = SpontaneousAnalyzer.shortStep(s)
 
@@ -318,6 +351,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         Task.CALM_REPLY -> "„$complaint”"
         Task.RALLY -> "„$rallyLine”"
         Task.I_MESSAGE -> iSituation
+        Task.MORAL -> "Temat: $moralTopic"
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
         else -> "Bohater: $spineHero"
     }
@@ -377,6 +411,14 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.INTRODUCE -> html("${intro!!.kind}\n\n${intro!!.situation}")
             Task.PARAPHRASE -> html("„$paraLine”")
             Task.BREATH -> html(question)
+            Task.MORAL -> stepsHtml()
+            Task.WORD_INJECT -> injectHtml()
+            Task.STORY_START -> html("„$storyStart”")
+            Task.SIMILAR -> html("Co łączy:\n$similarPair?")
+            Task.FLOW -> html("Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…")
+            Task.EXPLAIN -> html(explainTopic)
+            Task.COMPLIMENT -> html("„$compliment”")
+            Task.PRAISE -> html(praiseSit)
             Task.BREVITY -> html("$brevityTopic\n\nRunda ${brevityRound + 1} z 3:  ok. ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} słów")
             Task.YES_AND -> html("„$yesAnd”")
             Task.WRONG_NAME -> wnCurrent?.let { prompt.font = Fonts.bold(54); "<html>${wnLabel(it)}</html>" }
@@ -509,6 +551,13 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.INTRODUCE -> "Podpowiedź: ${intro!!.tip}"
             Task.PARAPHRASE -> "Zacznij od „Jeśli dobrze rozumiem…”, oddaj sens własnymi słowami i zadaj jedno pytanie."
             Task.BREATH -> "Naciśnij przycisk, weź spokojny wdech nosem (1–2 sekundy) i dopiero wtedy zacznij mówić."
+            Task.WORD_INJECT -> "Zacznij opowiadać. Co ${SpontaneousContent.INJECT_EVERY_S} s pojawi się nowe słowo do wplecenia."
+            Task.SIMILAR -> "Zaczynaj od „Oba…”, „Tak samo jak…”, „Też…” – im więcej podobieństw, tym lepiej."
+            Task.FLOW -> "Mów bez zatrzymywania przez ok. minutę. Gdy brakuje słów – opisz to, co masz najbliżej."
+            Task.EXPLAIN -> "Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”."
+            Task.COMPLIMENT -> "Podziękuj, nie zbywaj i dopowiedz coś od siebie."
+            Task.PRAISE -> "Powiedz, co dokładnie ktoś zrobił i co to dla Ciebie znaczyło."
+            Task.STORY_START -> "Opowiadaj dalej: co się stało, kto się pojawił, jak się skończyło."
             Task.PUNCHLINE -> "Przeczytaj na głos. Przed wyróżnioną puentą – krótka pauza."
             Task.YES_AND -> "Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie."
             Task.WRONG_NAME -> "Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!"
@@ -521,7 +570,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     /** Lektor: czyta polecenie (zawsze – przy zadaniach „ze słuchu”, w pozostałych tylko po naciśnięciu „Posłuchaj”). */
     private fun readTask(force: Boolean) {
         val always = task in setOf(Task.RETELL, Task.SUMMARY, Task.YES_AND, Task.SMALL_TALK, Task.CALM_REPLY, Task.SPAN, Task.AUTOMATIC,
-            Task.RALLY, Task.PARAPHRASE, Task.BREATH)
+            Task.RALLY, Task.PARAPHRASE, Task.BREATH, Task.COMPLIMENT)
         if (!force && !always) return
         if (!Tts.available) {
             if (task == Task.RETELL || task == Task.SUMMARY) { textVisible = true; showPrompt() }
@@ -551,6 +600,14 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.PARAPHRASE -> paraLine
             Task.I_MESSAGE -> iSituation
             Task.BREATH -> question
+            Task.WORD_INJECT -> "Opowiedz historię. Temat: $injectTopic."
+            Task.STORY_START -> storyStart
+            Task.MORAL -> "Opowiedz historię z morałem. Temat: $moralTopic"
+            Task.SIMILAR -> "Co łączy $similarPair?"
+            Task.FLOW -> "Mów o tym, co widzisz i myślisz, bez zatrzymywania."
+            Task.EXPLAIN -> explainTopic
+            Task.COMPLIMENT -> compliment
+            Task.PRAISE -> praiseSit
             Task.HUMOR -> "Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}."
             Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
             Task.LETTER -> "Słowa na literę $letter."
@@ -607,6 +664,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             prompt.text = stepsHtml()
             mainBtn.text = "➜  Dalej: ${shortStep(steps[1])}"
         }
+        if (task == Task.WORD_INJECT) { injectShown = 1; prompt.text = injectHtml() }
         if (isWrong) {
             wnPool = ArrayDeque(SpontaneousContent.THINGS.shuffled())
             wnShown.clear(); wnReactions.clear(); wnSkipped = 0
@@ -615,6 +673,10 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         Timer(200) { t ->
             if (my != token || !recording) { (t.source as Timer).stop(); return@Timer }
             val sec = ((System.currentTimeMillis() - recordStart) / 1000).toInt()
+            if (task == Task.WORD_INJECT) {
+                val n = (sec / SpontaneousContent.INJECT_EVERY_S + 1).coerceAtMost(injectWords.size)
+                if (n > injectShown) { injectShown = n; prompt.text = injectHtml() }
+            }
             timer.text = when {
                 timed -> "${(CATEGORY_MS / 1000 - sec).coerceAtLeast(0)} s"
                 isWrong -> "${(SpontaneousContent.WRONG_NAME_MS / 1000 - sec).coerceAtLeast(0)} s"
@@ -647,9 +709,15 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         when (t) {
             Task.INTRODUCE -> { ctx.header = intro!!.situation; ctx.introKind = intro!!.kind; ctx.example = intro!!.tip }
             Task.PARAPHRASE -> ctx.header = paraLine
+            Task.WORD_INJECT -> { ctx.header = injectTopic; ctx.words3 = injectWords.take(injectShown.coerceAtLeast(1)) }
+            Task.STORY_START -> ctx.header = storyStart
+            Task.SIMILAR -> ctx.header = similarPair
+            Task.EXPLAIN -> ctx.header = explainTopic
+            Task.COMPLIMENT -> ctx.header = compliment
+            Task.PRAISE -> ctx.header = praiseSit
             Task.BREATH -> if (r.speechStartSec >= 0) ctx.breathDelay = r.speechStartSec
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> {
-                ctx.header = if (t == Task.RALLY) rallyLine else stepHeader()
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL -> {
+                ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; else -> stepHeader() }
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps
                 val end = (if (userStopped) endMs else endMs - THINK_SILENCE_MS).coerceAtLeast(stepTimes.last() + 1)

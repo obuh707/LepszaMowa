@@ -61,6 +61,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     private var logoPattern = VoiceContent.LogoPattern.CV
     private var logo = "pa  po  pe  pu  pi  py" to 6
     private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
+    private var meaning = VoiceContent.MEANING_PAIRS.random()
     private var emoList = VoiceContent.EMOTIONS.take(3)
     private val emoTakes = ArrayList<ShortArray>()
     private var noiseType = prefs.getString("noiseType", "cafe") ?: "cafe"
@@ -149,6 +150,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         when (ex) {
             Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> reading = VoiceContent.READING_TEXTS.filter { it != reading }.random()
             Exercise.INTONATION -> intonation = VoiceContent.intonationItems().filter { it.text != intonation.text }.random()
+            Exercise.MEANING -> meaning = VoiceContent.MEANING_PAIRS.filter { it != meaning }.random()
             Exercise.LOGOTOMY -> logo = VoiceContent.logotomy(logoPattern)
             Exercise.EMOTION -> {
                 emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
@@ -198,7 +200,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         col.add(gap(6))
         col.add(bigNumber)
         meter.reset()
-        meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION, Exercise.TREMOR, Exercise.MELODIC)
+        meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION, Exercise.TREMOR, Exercise.MELODIC,
+            Exercise.SINGSONG, Exercise.MEANING)
         meter.zoneDb = if (ex == Exercise.ZONE || ex == Exercise.NOISE) zone else null
         val mh = if (meter.showPitch) 140 else 46
         meter.preferredSize = Dimension(700, mh); meter.maximumSize = Dimension(Int.MAX_VALUE, mh); meter.alignmentX = Component.LEFT_ALIGNMENT
@@ -297,6 +300,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.VOWEL -> "aaaaaa…"
             Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
+            Exercise.SINGSONG -> { prompt.font = Fonts.bold(22); "<html>" + escape("1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)").replace("\n", "<br>") + "</html>" }
+            Exercise.MEANING -> "<html>„${escape(meaning.first)}”   …   „${escape(meaning.second)}”<br><span style='font-size:14pt'>pierwsze ${meaning.dim.label}</span></html>"
             Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
                 escape(arrows(glideSound.prompt)).replace("\n", "<br>") + "</div></html>" }
             Exercise.FATIGUE -> "1, 2, 3 … 50"
@@ -400,6 +405,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.ZONE -> Triple(5_000, 180_000, false)
             Exercise.GLIDE -> Triple(1_200, 20_000, true)
             Exercise.INTONATION -> Triple(1_000, 8_000, true)
+            Exercise.SINGSONG -> Triple(3_500, 45_000, true)
+            Exercise.MEANING -> Triple(3_000, 15_000, true)
             Exercise.DDK -> Triple(1_500, 15_000, false)
             Exercise.LONG_READ -> Triple(5_000, 240_000, false)
             Exercise.BREATH_WORDS -> Triple(1_200, 120_000, false)
@@ -421,6 +428,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.GLIDE -> if (glideSound.isGroup) "W górę: ${glideSound.label}, w dół na odwrót…"
                 else "„${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
             Exercise.COUNT -> "Weź oddech i licz…"
+            Exercise.SINGSONG -> "Do 5 zwyczajnie – przerwa – śpiewnie – przerwa – zwyczajnie…"
+            Exercise.MEANING -> "„${meaning.first}” – krótka przerwa – „${meaning.second}”…"
             Exercise.DDK -> "Powtarzaj „$ddkVariant” przez 8 sekund…"
             Exercise.ZONE -> "Czytaj – trzymaj pasek w zielonym polu. Stop na końcu."
             Exercise.LONG_READ -> "Czytaj cały tekst – naciśnij Stop na końcu."
@@ -482,6 +491,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         mainBtn.isEnabled = false
         setStatus("Analizuję…")
         val ctx = VoiceExerciseAnalyzer.Ctx(ex, reading, intonation, ddkVariant, zone)
+        ctx.meaning = meaning
         ctx.logo = logo
         ctx.emotions = emoList.map { it.second }
         ctx.emoTakes = ArrayList(emoTakes)

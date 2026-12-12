@@ -72,6 +72,10 @@ object ExerciseRegistry {
         Info("LOGOTOMY", "Sylaby (logotomy)", "🔡", listOf(
             Metric("match", "Zgodność liczby sylab", "%", true), Metric("regularity", "Nierówność rytmu", "%", false),
             Metric("drop", "Słabnięcie", "dB", false))),
+        Info("SINGSONG", "Liczenie śpiewnie", "🎵", listOf(
+            Metric("after", "Melodia po śpiewaniu", "półt.", true), Metric("gain", "Zysk melodii", "półt.", true),
+            Metric("sing", "Melodia śpiewnie", "półt.", true))),
+        Info("MEANING", "Słowo brzmi jak znaczenie", "🔉", listOf(Metric("match", "Trafione", "%", true))),
         Info("EMOTION", "Jedno zdanie – różne emocje", "🎭", listOf(
             Metric("pitchSpread", "Różnica tonu", "półt.", true), Metric("loudSpread", "Różnica głośności", "dB", true),
             Metric("range", "Melodia", "półt.", true))),
@@ -106,6 +110,14 @@ object ExerciseRegistry {
         SpontaneousContent.Task.PARAPHRASE -> "Parafraza i pytanie %"
         SpontaneousContent.Task.I_MESSAGE -> "Spokojna prośba %"
         SpontaneousContent.Task.BREATH -> "Oddech przed odpowiedzią %"
+        SpontaneousContent.Task.WORD_INJECT -> "Wplecione słowa %"
+        SpontaneousContent.Task.STORY_START -> "Długość (słowa)"
+        SpontaneousContent.Task.MORAL -> "Kroki planu %"
+        SpontaneousContent.Task.SIMILAR -> "Podobieństwa %"
+        SpontaneousContent.Task.FLOW -> "Płynność %"
+        SpontaneousContent.Task.EXPLAIN -> "Jasne wyjaśnienie %"
+        SpontaneousContent.Task.COMPLIMENT -> "Przyjęty komplement %"
+        SpontaneousContent.Task.PRAISE -> "Konkretna pochwała %"
     }
 
     /** Miary mowy spontanicznej jako mapa – do zapisu ćwiczeń, które je liczą (scenki, czytanie). */
