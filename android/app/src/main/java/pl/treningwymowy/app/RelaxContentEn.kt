@@ -196,6 +196,6 @@ object RelaxContentEn {
         "fridge, oven, sink, towel, soap, mirror, brush, comb, hat, cap, scarf, gloves, jacket, coat, sweater, shirt, trousers, skirt, dress, shoes, " +
         "socks, button, pocket, bag, wallet, key, phone, book, newspaper, letter, envelope, stamp, pencil, pen, notebook, paper, picture, frame, wall, ceiling, " +
         "floor, tap, bath, shower, candle, matches, torch, battery, radio, television, remote, armchair, chair, desk, drawer, box, sack, tray, bucket, spade, " +
-        "rake, watering can, plant, flowerpot, seeds, sun, cloud, rain, wind, storm, rainbow, snow")
+        "rake, jug, plant, flowerpot, seeds, sun, cloud, rain, wind, storm, rainbow, snow")
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 }

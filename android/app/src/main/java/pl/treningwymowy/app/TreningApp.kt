@@ -85,7 +85,7 @@ object CrashLog {
     fun save(ctx: Context, where: String, error: Throwable) {
         val sw = StringWriter()
         error.printStackTrace(PrintWriter(sw))
-        val text = "Trening wymowy ${BuildConfigInfo.version(ctx)}\n" +
+        val text = "${Lang.appName} ${BuildConfigInfo.version(ctx)}\n" +
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n" +
             "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}, $where\n\n$sw"
         File(ctx.filesDir, FILE).writeText(text)
@@ -104,6 +104,6 @@ object CrashLog {
 object BuildConfigInfo {
     fun version(ctx: Context): String = runCatching {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        "wersja ${pi.versionName}"
+        tr("wersja ${pi.versionName}", "version ${pi.versionName}")
     }.getOrDefault("")
 }

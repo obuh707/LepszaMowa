@@ -49,7 +49,7 @@ class ChartView(context: Context) : View(context) {
         val bottom = h - 32 * density
 
         if (values.isEmpty()) {
-            canvas.drawText("Brak danych – wykonaj kilka zadań.", left, h / 2, txt)
+            canvas.drawText(tr("Brak danych – wykonaj kilka zadań.", "No data yet – do a few tasks."), left, h / 2, txt)
             return
         }
         var min = values.min()

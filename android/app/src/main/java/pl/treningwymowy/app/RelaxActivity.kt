@@ -66,7 +66,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Oddech i rozluźnienie"
+        title = tr("Oddech i rozluźnienie", "Breathing and relaxation")
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cuesOn = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("cues", true)
 
@@ -91,7 +91,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val idx = intent.getIntExtra(EXTRA_SESSION, -1)
         if (idx in RelaxContent.SESSIONS.indices) pendingSessionIndex = idx   // start po gotowości lektora
         warmup = intent.getBooleanExtra(EXTRA_WARMUP, false)
-        if (warmup) { menu.visibility = View.GONE; title = "Spokojny oddech" }
+        if (warmup) { menu.visibility = View.GONE; title = tr("Spokojny oddech", "Calm breathing") }
     }
 
     // ------------------------------------------------------------------ menu
@@ -112,15 +112,17 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun buildMenu(): View {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(16)) }
         list.addView(TextView(this).apply {
-            text = "Oddech i rozluźnienie"; textSize = 26f; setTypeface(typeface, Typeface.BOLD); setTextColor(color(R.color.text))
+            text = tr("Oddech i rozluźnienie", "Breathing and relaxation"); textSize = 26f; setTypeface(typeface, Typeface.BOLD); setTextColor(color(R.color.text))
         })
         list.addView(TextView(this).apply {
-            text = "Najlepiej raz lub dwa razy dziennie, przed ćwiczeniami głosu. Po każdym ćwiczeniu chwila odpoczynku. " +
-                "Jeśli zakręci się w głowie – przerwij i oddychaj normalnie. Ćwiczenia w ruchu wykonuj ostrożnie, w razie potrzeby na siedząco."
+            text = tr("Najlepiej raz lub dwa razy dziennie, przed ćwiczeniami głosu. Po każdym ćwiczeniu chwila odpoczynku. " +
+                "Jeśli zakręci się w głowie – przerwij i oddychaj normalnie. Ćwiczenia w ruchu wykonuj ostrożnie, w razie potrzeby na siedząco.",
+                "Best once or twice a day, before voice exercises. Rest for a moment after each exercise. " +
+                "If you feel dizzy – stop and breathe normally. Do movement exercises carefully, sitting down if needed.")
             textSize = 15f; setTextColor(color(R.color.text_secondary)); setPadding(0, dp(6), 0, 0)
         })
 
-        list.addView(header("Pomiar oddechu (mikrofon)"))
+        list.addView(header(tr("Pomiar oddechu (mikrofon)", "Breath measurement (microphone)")))
         for (e in listOf(VoiceContent.Exercise.BREATH_WORDS, VoiceContent.Exercise.EXHALE, VoiceContent.Exercise.PUFFS)) {
             list.addView(bigButton("${e.icon}  ${e.title}") {
                 startActivity(Intent(this, VoiceExercisesActivity::class.java)
@@ -128,18 +130,18 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             })
         }
 
-        list.addView(header("Codzienne wsparcie"))
-        list.addView(bigButton("💧  Przypomnienie o przełykaniu") { SwallowService.showDialog(this) })
-        list.addView(header("Gimnastyka buzi i rezonans (z lektorem)"))
+        list.addView(header(tr("Codzienne wsparcie", "Daily support")))
+        list.addView(bigButton(tr("💧  Przypomnienie o przełykaniu", "💧  Swallowing reminder")) { SwallowService.showDialog(this) })
+        list.addView(header(tr("Gimnastyka buzi i rezonans (z lektorem)", "Mouth exercises and resonance (with narrator)")))
         for (s in RelaxContent.ARTIC_SESSIONS) list.addView(bigButton("${s.icon}  ${s.title}") { startSessionObj(s) })
 
-        list.addView(header("Rozluźnienie i oddech (z lektorem)"))
+        list.addView(header(tr("Rozluźnienie i oddech (z lektorem)", "Relaxation and breathing (with narrator)")))
         RelaxContent.SESSIONS.forEachIndexed { i, s ->
             list.addView(bigButton("${s.icon}  ${s.title}") { startSession(i) })
         }
 
         list.addView(CheckBox(this).apply {
-            text = "Lektor podpowiada „wdech” / „wydech”"
+            text = tr("Lektor podpowiada „wdech” / „wydech”", "Narrator says “breathe in” / “breathe out”")
             textSize = 17f
             isChecked = cuesOn
             setPadding(0, dp(12), 0, 0)
@@ -170,9 +172,9 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginEnd = dp(4) }
             setOnClickListener { onClick() }
         }
-        pauseButton = rowButton("⏸ Pauza") { togglePause() }
+        pauseButton = rowButton(tr("⏸ Pauza", "⏸ Pause")) { togglePause() }
         row.addView(pauseButton)
-        row.addView(rowButton("⏭ Dalej") { nextStep() })
+        row.addView(rowButton(tr("⏭ Dalej", "⏭ Next")) { nextStep() })
         row.addView(rowButton("Menu") { if (warmup) { stop(); setResult(RESULT_OK); finish() } else showMenu() })
         p.addView(sTitle); p.addView(sCounter); p.addView(sText); p.addView(pacer); p.addView(sRep); p.addView(row)
         return p
@@ -189,7 +191,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val r = tts.setLanguage(Locale("pl", "PL"))
+            val r = tts.setLanguage(Lang.locale)
             if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setSpeechRate(0.85f)
                 tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -221,7 +223,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         sTitle.text = "${session.icon}  ${session.title}"
         sessionStart = System.currentTimeMillis()
         paused = false
-        pauseButton.text = "⏸ Pauza"
+        pauseButton.text = tr("⏸ Pauza", "⏸ Pause")
         startStep(0)
     }
 
@@ -232,7 +234,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         inAction = false
         lastPhaseKey = ""
         val step = session.steps[i]
-        sCounter.text = "Krok ${i + 1} z ${session.steps.size}"
+        sCounter.text = tr("Krok ${i + 1} z ${session.steps.size}", "Step ${i + 1} of ${session.steps.size}")
         sText.text = step.text
         sRep.text = ""
         pacer.clear()
@@ -268,7 +270,7 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 add(Triple(Phase.INHALE, p.inhale, p.inhaleLabel))
                 if (p.hold > 0) add(Triple(Phase.HOLD, p.hold, p.holdLabel))
                 add(Triple(Phase.EXHALE, p.exhale, p.exhaleLabel))
-                if (p.rest > 0) add(Triple(Phase.REST, p.rest, "Odpocznij"))
+                if (p.rest > 0) add(Triple(Phase.REST, p.rest, tr("Odpocznij", "Rest")))
             }
             val cycleMs = phases.sumOf { it.second } * 1000L
             if (elapsed >= cycleMs * p.reps) { nextStep(); return }
@@ -279,14 +281,14 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val (phase, sec, label) = phases[k]
             val left = ceil((sec * 1000L - t) / 1000.0).toInt()
             pacer.show(phase, t.toFloat() / (sec * 1000f), label, left)
-            sRep.text = "Powtórzenie ${rep + 1} z ${p.reps}"
+            sRep.text = tr("Powtórzenie ${rep + 1} z ${p.reps}", "Repetition ${rep + 1} of ${p.reps}")
             val key = "$rep-$k"
             if (key != lastPhaseKey) {
                 lastPhaseKey = key
                 val cue = when (phase) {
-                    Phase.INHALE -> "wdech"
-                    Phase.HOLD -> "zatrzymaj"
-                    Phase.EXHALE -> "wydech"
+                    Phase.INHALE -> tr("wdech", "breathe in")
+                    Phase.HOLD -> tr("zatrzymaj", "hold")
+                    Phase.EXHALE -> tr("wydech", "breathe out")
                     else -> ""
                 }
                 if (cuesOn && cue.isNotEmpty()) say(cue, "cue")
@@ -305,10 +307,10 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             pausedAt = System.currentTimeMillis()
             if (ttsReady) tts.stop()
             handler.removeCallbacksAndMessages(null)
-            pauseButton.text = "▶ Wznów"
+            pauseButton.text = tr("▶ Wznów", "▶ Resume")
         } else {
             paused = false
-            pauseButton.text = "⏸ Pauza"
+            pauseButton.text = tr("⏸ Pauza", "⏸ Pause")
             if (inAction) {
                 actionStart += System.currentTimeMillis() - pausedAt
                 tick()
@@ -331,27 +333,27 @@ class RelaxActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         donePanel.visibility = View.VISIBLE
         donePanel.removeAllViews()
         donePanel.addView(TextView(this).apply {
-            text = "🎉 Gotowe!"; textSize = 32f; setTypeface(typeface, Typeface.BOLD)
+            text = tr("🎉 Gotowe!", "🎉 Done!"); textSize = 32f; setTypeface(typeface, Typeface.BOLD)
             setTextColor(color(R.color.good)); gravity = Gravity.CENTER
         })
         donePanel.addView(TextView(this).apply {
             text = "${session.title}\n%.0f min %02d s".format(Math.floor(minutes), ((minutes * 60) % 60).toInt()) +
-                "\n\nTeraz dobry moment na ćwiczenia głosu."
+                tr("\n\nTeraz dobry moment na ćwiczenia głosu.", "\n\nNow is a good moment for voice exercises.")
             textSize = 19f; gravity = Gravity.CENTER; setTextColor(color(R.color.text)); setPadding(0, dp(10), 0, dp(20))
         })
         val group = if (session in RelaxContent.ARTIC_SESSIONS) RelaxContent.ARTIC_SESSIONS else RelaxContent.SESSIONS
         val idx = group.indexOf(session)
         val current = session
-        donePanel.addView(bigButton("🔁  Jeszcze raz") { startSessionObj(current) })
+        donePanel.addView(bigButton(tr("🔁  Jeszcze raz", "🔁  Again")) { startSessionObj(current) })
         if (idx >= 0 && idx + 1 < group.size) {
             val next = group[idx + 1]
-            donePanel.addView(bigButton("⏭  Następne: ${next.title}") { startSessionObj(next) })
+            donePanel.addView(bigButton(tr("⏭  Następne: ${next.title}", "⏭  Next: ${next.title}")) { startSessionObj(next) })
         }
-        donePanel.addView(bigButton("🎵  Ćwiczenia głosu") {
+        donePanel.addView(bigButton(tr("🎵  Ćwiczenia głosu", "🎵  Voice exercises")) {
             startActivity(Intent(this, VoiceExercisesActivity::class.java))
         })
         donePanel.addView(bigButton("Menu") { showMenu() })
-        say("Gotowe. Brawo!", "done")
+        say(tr("Gotowe. Brawo!", "Done. Well done!"), "done")
     }
 
     private fun stop() {

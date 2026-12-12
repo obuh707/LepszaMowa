@@ -62,9 +62,9 @@ object Unsplash {
             val code = c.responseCode
             if (code != 200) {
                 throw ApiError(code, when (code) {
-                    401 -> "Nieprawidłowy klucz Unsplash (Access Key)."
-                    403 -> "Wyczerpany limit zdjęć na tę godzinę – spróbuj później."
-                    else -> "Unsplash odpowiedział kodem $code."
+                    401 -> tr("Nieprawidłowy klucz Unsplash (Access Key).", "Invalid Unsplash key (Access Key).")
+                    403 -> tr("Wyczerpany limit zdjęć na tę godzinę – spróbuj później.", "Hourly photo limit reached – try again later.")
+                    else -> tr("Unsplash odpowiedział kodem $code.", "Unsplash responded with code $code.")
                 })
             }
             return c.inputStream.bufferedReader().use { it.readText() }
@@ -81,14 +81,14 @@ object Unsplash {
         val url = "$API/search/photos?query=${URLEncoder.encode(q, "UTF-8")}&per_page=30&page=$page" +
             "&orientation=landscape&content_filter=high"
         val results = JSONObject(get(url, key)).optJSONArray("results")
-        if (results == null || results.length() == 0) throw IOException("Brak zdjęć dla „$q”.")
+        if (results == null || results.length() == 0) throw IOException(tr("Brak zdjęć dla „$q”.", "No photos for “$q”."))
         val p = results.getJSONObject((0 until results.length()).random())
         val urls = p.getJSONObject("urls")
         val user = p.getJSONObject("user")
         val links = p.getJSONObject("links")
         return Photo(
             imageUrl = urls.optString("regular"),
-            author = user.optString("name", "autor nieznany"),
+            author = user.optString("name", tr("autor nieznany", "unknown author")),
             authorUrl = user.getJSONObject("links").optString("html") + "?" + UTM,
             photoUrl = links.optString("html") + "?" + UTM,
             // w wynikach wyszukiwania pola download_location może nie być – wtedy adres z id zdjęcia

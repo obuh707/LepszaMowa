@@ -18,7 +18,7 @@ object SpontaneousContentEn {
         "An ordinary morning that became extraordinary", "Shopping at the market", "A train journey")
     val INJECT_WORDS = listOf("umbrella", "elephant", "rocket", "grandma", "pizza", "lighthouse", "penguin", "watch", "bicycle",
         "cake", "hat", "cucumber", "letter", "guitar", "dragon", "rain", "phone", "bucket", "piano", "cactus",
-        "balloon", "key", "cow", "train", "ice cream")
+        "balloon", "key", "cow", "train", "lemonade")
 
     val SIMILAR_PAIRS = listOf("a cat and an armchair", "a dog and an umbrella", "a grandmother and a library", "a fish and a bicycle",
         "an elephant and a wardrobe", "a bee and a factory", "a child and a garden", "a tortoise and a bus", "a hen and an alarm clock",
@@ -297,7 +297,7 @@ object SpontaneousContentEn {
 
     val THINGS = listOf(
         Thing("🍎", "apple"), Thing("🚲", "bicycle"), Thing("☂️", "umbrella"), Thing("🔑", "key"),
-        Thing("🐟", "fish"), Thing("⏰", "alarm clock"), Thing("🥕", "carrot"), Thing("🪑", "chair"),
+        Thing("🐟", "fish"), Thing("⏰", "clock"), Thing("🥕", "carrot"), Thing("🪑", "chair"),
         Thing("🐶", "dog"), Thing("🚗", "car"), Thing("📚", "books"), Thing("🎈", "balloon"),
         Thing("🍌", "banana"), Thing("🏠", "house"), Thing("✏️", "pencil"), Thing("🧦", "socks"),
         Thing("🥛", "milk"), Thing("🌳", "tree"), Thing("🐱", "cat"), Thing("⚽", "ball"),
@@ -377,7 +377,7 @@ object SpontaneousContentEn {
             "Mark was travelling by train to an important meeting in Edinburgh. The train stopped in a field for an hour " +
             "because a tree had fallen on the tracks. Mark phoned his boss and apologised. " +
             "The meeting was moved to the next day, and he spent the evening sightseeing in the old town.",
-            listOf("Mark", "train", "meeting", "Edinburgh", "tree", "tracks", "boss", "next day", "old town")),
+            listOf("Mark", "train", "meeting", "Edinburgh", "tree", "tracks", "boss", "moved", "town")),
         Story("A dog in the park",
             "During a walk in the park, Sophie noticed a small dog without a collar. The dog was hungry and frightened. " +
             "Sophie gave it a piece of her roll and took it to the vet. " +

@@ -51,13 +51,13 @@ object Reminder {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.reminder_channel),
             NotificationManager.IMPORTANCE_DEFAULT))
         val streak = SpontaneousHistory.streak(ctx)
-        val text = if (streak > 0) "Masz już $streak ${if (streak == 1) "dzień" else "dni"} z rzędu – nie przerywaj serii!"
-            else "Kilka minut ćwiczeń głosu i wymowy – zaczynamy?"
+        val text = if (streak > 0) tr("Masz już $streak ${if (streak == 1) "dzień" else "dni"} z rzędu – nie przerywaj serii!", "You're on a $streak-day streak – don't break it!")
+            else tr("Kilka minut ćwiczeń głosu i wymowy – zaczynamy?", "A few minutes of voice and pronunciation practice – shall we start?")
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, DailyPlanActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Czas na trening mowy 🗣")
+            .setContentTitle(tr("Czas na trening mowy 🗣", "Time for speech practice 🗣"))
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
