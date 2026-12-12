@@ -14,7 +14,9 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** Nagranie: surowy dźwięk do analiz i wersja wzmocniona do rozpoznawania mowy. */
-class Recording(val raw: ShortArray, val pcmForVosk: ByteArray, val speechDetected: Boolean, val peak: Int, val error: Throwable? = null)
+class Recording(val raw: ShortArray, val pcmForVosk: ByteArray, val speechDetected: Boolean, val peak: Int, val error: Throwable? = null,
+                /** Po ilu sekundach od startu nagrywania zaczęła się mowa (-1 = brak). */
+                val speechStartSec: Double = -1.0)
 
 /**
  * Nagrywanie z mikrofonu (16 kHz, mono, 16 bit) z wykrywaniem mowy:
@@ -129,7 +131,8 @@ class Recorder(
             val v = (raw[i] * gain).toInt().coerceIn(-32768, 32767)
             pcm[2 * i] = (v and 0xff).toByte(); pcm[2 * i + 1] = (v shr 8).toByte()
         }
-        onDone(Recording(raw, pcm, speechStartFrame >= 0, peak, error))
+        onDone(Recording(raw, pcm, speechStartFrame >= 0, peak, error,
+            if (speechStartFrame >= 0) speechStartFrame * 0.02 else -1.0))
     }
 
     private class ShortArrayBuilder(cap: Int) {

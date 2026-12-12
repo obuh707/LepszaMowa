@@ -157,7 +157,9 @@ object VoiceContent {
     fun intonationItems(): List<IntonationItem> =
         INTONATION_BASES.flatMap { listOf(IntonationItem("$it?", true), IntonationItem("$it.", false)) }
 
-    val DDK_VARIANTS = listOf("pa-pa-pa", "ta-ta-ta", "ka-ka-ka", "pa-ta-ka")
+    val DDK_VARIANTS = listOf("pa-pa-pa", "ta-ta-ta", "ka-ka-ka", "pa-ta-ka",
+        // rytmiczne pary sylab na jednym wydechu – koordynacja warg i języka
+        "tu-kne", "stu-ku pu-ku", "ti-ki ta-ki", "ti-ki tu-ku")
 
     /**
      * „Zjeżdżalnia tonu”: samogłoska albo grupa samogłosek. W grupie samogłoski zmienia się płynnie w trakcie

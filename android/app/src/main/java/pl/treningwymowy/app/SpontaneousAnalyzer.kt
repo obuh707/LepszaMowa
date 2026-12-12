@@ -49,6 +49,14 @@ object SpontaneousAnalyzer {
         var asked = false
         var askedOpen = false
         var firstWord = ""
+        // nowe zadania rozmowy
+        var introKind = ""
+        var introduced = ""          // zwrot przedstawienia się, który padł („nazywam się”…)
+        var greeted = ""             // powitanie / zagajenie na początku
+        var fillerStart = false      // pierwsze słowo to „yyy”, „eee”…
+        var breathDelay: Double? = null
+        var paraStart = ""           // „jeśli dobrze rozumiem”…
+        var copied = 0.0             // jaka część wypowiedzi rozmówcy została powtórzona dosłownie (0–1)
         var punchGap: Double? = null
         var punchDb: Double? = null
         var punchFound = false
@@ -153,8 +161,26 @@ object SpontaneousAnalyzer {
                 a.score = ev.score * 100.0
                 a.detail = sr.prompt
             }
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR -> {
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> {
                 a.score = 100.0 * a.stepSec.size / a.steps.size.coerceAtLeast(1)
+                if (a.task == Task.RALLY) {
+                    val prompt = WordMatcher.normalize(a.header).split(" ")
+                    a.newWords = content.filter { w ->
+                        w.length >= 3 && w !in SpeechMetrics.FUNCTION_WORDS && w !in SpontaneousContent.QUESTION_WORDS &&
+                            SpeechMetrics.keywordFound(w, prompt) == null
+                    }.distinct()
+                    val tail = content.takeLast(12)
+                    a.askedOpen = tail.any { it in SpontaneousContent.QUESTION_WORDS }
+                    a.asked = a.askedOpen || "czy" in tail
+                    a.score = 0.4 * a.score!! + minOf(30.0, a.newWords.size * 6.0) + (if (a.asked) 15.0 else 0.0) + (if (a.askedOpen) 15.0 else 0.0)
+                }
+                if (a.task == Task.I_MESSAGE) {
+                    val joined = " " + content.joinToString(" ") + " "
+                    a.hot = SpontaneousContent.BLAME_PHRASES.filter { joined.contains(" " + WordMatcher.normalize(it) + " ") }
+                    a.good = SpontaneousContent.I_GOOD.filter { joined.contains(" " + WordMatcher.normalize(it)) }
+                    a.loudOverZone = a.metrics.loudnessDb?.let { it - zoneDb }
+                    a.score = 0.5 * a.score!! + (if (a.hot.isEmpty()) 25.0 else 0.0) + (if (a.good.isNotEmpty()) 25.0 else 0.0)
+                }
                 a.detail = a.header + " | " + a.steps.zip(a.stepSec).joinToString(", ") { (st, sec) ->
                     "${shortStep(st)} ${sec.roundToInt()} s" }
                 if (a.task == Task.CALM_REPLY) {
@@ -165,6 +191,40 @@ object SpontaneousAnalyzer {
                     a.score = 0.6 * a.score!! + (if (a.hot.isEmpty()) 40.0 else 0.0)
                     if (a.hot.isNotEmpty()) a.detail += " | gorące zwroty: " + a.hot.joinToString(", ")
                 }
+            }
+            Task.INTRODUCE -> {
+                val joined = " " + content.joinToString(" ") + " "
+                a.introduced = SpontaneousContent.INTRO_PHRASES.firstOrNull { joined.contains(" " + WordMatcher.normalize(it) + " ") } ?: ""
+                val first = " " + content.take(4).joinToString(" ") + " "
+                a.greeted = SpontaneousContent.GREETINGS.firstOrNull { first.contains(" " + WordMatcher.normalize(it) + " ") } ?: ""
+                a.fillerStart = words.firstOrNull()?.let { SpeechMetrics.isFiller(it.text) } == true
+                a.loudOverZone = a.metrics.loudnessDb?.let { it - zoneDb }
+                val loudOk = a.loudOverZone?.let { it >= -4 } != false
+                a.score = (if (a.introduced.isNotEmpty()) 40.0 else 0.0) + (if (a.greeted.isNotEmpty()) 20.0 else 0.0) +
+                    (if (loudOk) 20.0 else 0.0) + (if (!a.fillerStart) 20.0 else 0.0)
+                a.detail = "${a.introKind} | ${a.header}"
+            }
+            Task.PARAPHRASE -> {
+                val joined = " " + content.take(8).joinToString(" ") + " "
+                a.paraStart = SpontaneousContent.PARAPHRASE_STARTS.firstOrNull { joined.contains(" " + WordMatcher.normalize(it) + " ") } ?: ""
+                val tail = content.takeLast(12)
+                a.askedOpen = tail.any { it in SpontaneousContent.QUESTION_WORDS }
+                a.asked = a.askedOpen || "czy" in tail
+                // dosłowne powtórzenia: ile dłuższych słów rozmówcy padło w odpowiedzi
+                val src = WordMatcher.normalize(a.header).split(" ").filter { it.length >= 5 && it !in SpeechMetrics.FUNCTION_WORDS }.distinct()
+                a.copied = if (src.isEmpty()) 0.0 else src.count { SpeechMetrics.keywordFound(it, spoken) != null }.toDouble() / src.size
+                a.score = (if (a.paraStart.isNotEmpty()) 35.0 else 0.0) + (if (a.asked) 25.0 else 0.0) +
+                    (if (a.askedOpen) 15.0 else 0.0) + (if (m8(a)) 25.0 else 0.0)
+                a.detail = a.header
+            }
+            Task.BREATH -> {
+                a.fillerStart = words.firstOrNull()?.let { SpeechMetrics.isFiller(it.text) } == true
+                // czas ciszy od naciśnięcia przycisku do pierwszego dźwięku (nagranie jest przycinane, więc mierzy go rejestrator)
+                if (a.breathDelay == null) a.breathDelay = words.firstOrNull()?.start
+                val ok = a.breathDelay?.let { it in SpontaneousContent.BREATH_MIN_S..SpontaneousContent.BREATH_MAX_S } == true
+                a.score = (if (ok) 50.0 else 0.0) + (if (!a.fillerStart) 30.0 else 0.0) +
+                    (if (a.metrics.fillerCount == 0) 20.0 else 0.0)
+                a.detail = a.question + (a.breathDelay?.let { " | wdech %.1f s".format(it) } ?: "")
             }
             Task.OPENING -> {
                 val first6 = content.take(6).joinToString(" ")
@@ -283,8 +343,12 @@ object SpontaneousAnalyzer {
             Task.QUESTION -> text(a.question, 17f, Tone.SECONDARY)
             Task.CATEGORY -> text("Kategoria: ${a.category}", 17f, Tone.SECONDARY)
             Task.RETELL -> text("Historyjka: „${a.story?.title}”", 17f, Tone.SECONDARY)
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.BREVITY, Task.CALM_REPLY, Task.HUMOR, Task.OPENING, Task.SENSES ->
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.BREVITY, Task.CALM_REPLY, Task.HUMOR, Task.OPENING, Task.SENSES, Task.I_MESSAGE ->
                 text(a.header + if (a.planName.isNotEmpty()) "\nPlan: ${a.planName}" else "", 17f, Tone.SECONDARY)
+            Task.RALLY -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
+            Task.PARAPHRASE -> text("Rozmówca: „${a.header}”", 17f, Tone.SECONDARY)
+            Task.INTRODUCE -> text("${a.introKind}: ${a.header}", 17f, Tone.SECONDARY)
+            Task.BREATH -> text(a.question, 17f, Tone.SECONDARY)
             Task.YES_AND -> text("Pomysł: „${a.header}”", 17f, Tone.SECONDARY)
             Task.SUMMARY -> text("Wypowiedź: „${a.header}”", 17f, Tone.SECONDARY)
             Task.SMALL_TALK -> text("Zagajenie: „${a.header}”", 17f, Tone.SECONDARY)
@@ -361,6 +425,71 @@ object SpontaneousAnalyzer {
                     text(if (d > 6) "➖ Głos był podniesiony (o ${d.roundToInt()} dB ponad Twoją zieloną strefę). Spokojny, równy ton uspokaja rozmówcę."
                         else "✅ Głos spokojny – w Twojej zwykłej głośności.", 17f, if (d > 6) Tone.WARN else Tone.GOOD)
                 }
+            }
+            Task.RALLY -> {
+                stepResults(a, out)
+                text(if (a.newWords.size >= 5) "✅ Dorzuciłeś coś od siebie" else "➖ Mało od siebie – opowiedz choć jedno zdanie o swoim doświadczeniu",
+                    20f, if (a.newWords.size >= 5) Tone.GOOD else Tone.WARN, bold = true, top = 8)
+                text(when {
+                    a.askedOpen -> "✅ Piłeczka odbita – pytanie zaprasza do dalszej rozmowy."
+                    a.asked -> "➖ Było pytanie na „tak/nie”. Spróbuj „Jak…”, „Co…”, „Dlaczego…” – wtedy rozmówca opowie więcej."
+                    else -> "➖ Na końcu zabrakło pytania – piłeczka została po Twojej stronie."
+                }, 18f, if (a.askedOpen) Tone.GOOD else Tone.WARN)
+                text("Dobra rozmowa idzie w obie strony: reakcja, coś od siebie, pytanie. Wtedy nikt nie musi „ciągnąć” jej sam.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
+            Task.I_MESSAGE -> {
+                stepResults(a, out)
+                text(if (a.hot.isEmpty()) "✅ Bez oskarżeń – mówiłeś o faktach i o sobie."
+                    else "➖ Padło: ${a.hot.joinToString(", ") { "„$it”" }}. Takie słowa brzmią jak zarzut – rozmówca zaczyna się bronić zamiast słuchać.",
+                    19f, if (a.hot.isEmpty()) Tone.GOOD else Tone.WARN, top = 8)
+                if (a.good.isNotEmpty()) text("✅ Dobre zwroty: ${a.good.joinToString(", ") { "„$it”" }}", 17f, Tone.GOOD)
+                else text("Spróbuj: „Przeszkadza mi, kiedy…”, „Martwi mnie…”, „Czy mógłbyś…?”.", 16f, Tone.SECONDARY)
+                a.loudOverZone?.let { d ->
+                    text(if (d > 6) "➖ Głos był podniesiony (o ${d.roundToInt()} dB ponad Twoją zieloną strefę). Spokojny ton pomaga drugiej stronie usłyszeć prośbę."
+                        else "✅ Głos spokojny – w Twojej zwykłej głośności.", 17f, if (d > 6) Tone.WARN else Tone.GOOD)
+                }
+            }
+            Task.INTRODUCE -> {
+                text(if (a.introduced.isNotEmpty()) "✅ Przedstawiłeś się („${a.introduced}…”)" else "➖ Nie usłyszałem, jak się nazywasz – dodaj „Nazywam się…” albo „Jestem…”.",
+                    21f, if (a.introduced.isNotEmpty()) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.greeted.isNotEmpty()) "✅ Dobre otwarcie: „${a.greeted}…”" else "➖ Zacznij od powitania albo „Przepraszam, …” – to sygnał, że chcesz porozmawiać.",
+                    18f, if (a.greeted.isNotEmpty()) Tone.GOOD else Tone.WARN)
+                if (a.fillerStart) text("➖ Pierwsze było „yyy”. Weź wdech i zacznij od razu od słów – brzmi to pewniej.", 18f, Tone.WARN)
+                a.loudOverZone?.let { d ->
+                    text(if (d < -4) "➖ Trochę za cicho (o ${(-d).roundToInt()} dB poniżej Twojej zwykłej głośności). Pierwsze słowa mów pewnie – tak, by rozmówca się odwrócił."
+                        else "✅ Głośno i pewnie.", 17f, if (d < -4) Tone.WARN else Tone.GOOD)
+                }
+                text("Wskazówka: ${a.example}", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.PARAPHRASE -> {
+                text(if (a.paraStart.isNotEmpty()) "✅ Zacząłeś od sprawdzenia: „${a.paraStart}…”"
+                    else "➖ Zacznij od „Jeśli dobrze rozumiem…” albo „Czyli…” – rozmówca słyszy, że słuchasz.",
+                    21f, if (a.paraStart.isNotEmpty()) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(when {
+                    a.askedOpen -> "✅ Pytanie, które pogłębia temat."
+                    a.asked -> "➖ Pytanie na „tak/nie”. Spróbuj „Co…”, „Jak…”, „Czego…” – dowiesz się więcej."
+                    else -> "➖ Zabrakło pytania na końcu."
+                }, 18f, if (a.askedOpen) Tone.GOOD else Tone.WARN)
+                text(if (a.copied > 0.6) "➖ Dużo słów powtórzonych dosłownie. Spróbuj powiedzieć to samo swoimi słowami – tak sprawdzasz, czy naprawdę zrozumiałeś."
+                    else "✅ Własnymi słowami.", 17f, if (a.copied > 0.6) Tone.WARN else Tone.GOOD)
+                text("Parafraza to najprostszy sposób, by pokazać, że słuchasz – i by wyłapać nieporozumienie, zanim urośnie.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
+            Task.BREATH -> {
+                val d = a.breathDelay
+                val ok = d != null && d in SpontaneousContent.BREATH_MIN_S..SpontaneousContent.BREATH_MAX_S
+                text(if (d == null) "Nie rozpoznałem początku odpowiedzi." else "Przerwa na wdech: %.1f s".format(d), 24f,
+                    if (ok) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(when {
+                    d == null -> ""
+                    d < SpontaneousContent.BREATH_MIN_S -> "Za szybko – odpowiedź ruszyła, zanim zdążyłeś spokojnie nabrać powietrza. Daj sobie sekundę lub dwie."
+                    d > SpontaneousContent.BREATH_MAX_S -> "Długa przerwa – wystarczy jeden spokojny wdech, potem mów."
+                    else -> "W sam raz – spokojny wdech i dopiero potem słowa."
+                }, 17f)
+                text(if (a.fillerStart) "➖ Odpowiedź zaczęła się od „yyy”. Wdech zamiast „yyy” – cisza brzmi pewniej niż wypełniacz."
+                    else "✅ Bez „yyy” na początku.", 18f, if (a.fillerStart) Tone.WARN else Tone.GOOD)
+                text("Krótka cisza przed odpowiedzią nie jest błędem – słuchacz odbiera ją jako namysł i spokój.", 15f, Tone.SECONDARY, top = 4)
             }
             Task.OPENING -> {
                 text(if (a.boring.isEmpty()) "✅ Bez nudnego wstępu" else "➖ Wstęp zabrał pierwsze sekundy: ${a.boring.joinToString(", ") { "„$it”" }}",
@@ -569,4 +698,7 @@ object SpontaneousAnalyzer {
         if (tips.isEmpty()) tips += "Dobre proporcje – wypowiedź miała wyraźny początek, środek i koniec."
         text(tips.joinToString("\n\n"), 16f, Tone.TEXT, false, 6)
     }
+
+    /** Odpowiedź ma co najmniej 8 słów (parafraza + pytanie to zwykle więcej niż jedno krótkie zdanie). */
+    private fun m8(a: Analysis) = a.metrics.wordCount >= 8
 }

@@ -291,7 +291,34 @@ object WordSets {
                 "Kiedy zadzwonił telefon, akurat wyjmowałam z piekarnika gorące ciasto.",
                 "Wieczorem lubię usiąść w fotelu z kubkiem herbaty i posłuchać radia.",
                 "Lekarz zalecił mi codzienne spacery, więcej wody i mniej soli.",
-                "Nasz pies wita każdego gościa radosnym szczekaniem i merdaniem ogonem."))
+                "Nasz pies wita każdego gościa radosnym szczekaniem i merdaniem ogonem.")),
+        // inspiracja: ćwiczenia wyrazistości mowy (logopedia medialna) – materiał własny
+        WordSet("wyglos", "Końcówki słów (wygłosy)", "dokończ każde słowo – ostatnie głoski wyraźnie, nie „połykaj” końca",
+            listOf("most", "liść", "kość", "gość", "deszcz", "płaszcz", "barszcz", "wiatr", "Piotr", "teatr",
+                "mózg", "pług", "szedł", "mógł", "zmókł", "pomógł", "tekst", "koncert", "szczyt", "pieśń",
+                "wieść", "zmierzch", "wosk", "słuch", "dach"),
+            listOf("Piotr szedł przez most w deszcz.", "Wiatr zerwał liść i niósł go przez park.",
+                "Gość zmókł, bo zapomniał płaszcz.", "Na szczyt prowadzi stromy szlak.",
+                "Barszcz stygł, a gość wciąż nie wszedł.", "W teatrze zagrał świetny koncert.",
+                "Zmierzch zapadł, zgasł zgiełk miast.", "Pies złapał kość i schował ją pod krzak.",
+                "Tekst był długi, ale mózg wszystko zapamiętał.", "Ten dźwięk usłyszał każdy, kto miał dobry słuch.",
+                "Pękł sznurek, spadł obraz i zgiął się hak.", "Sąsiad pomógł, bo zrozumiał nasz kłopot.")),
+        WordSet("a_nosowe", "Ą na końcu słowa", "„ą” na końcu mówimy przez nos – jak krótkie „oł” z nosowym brzmieniem, nie „o” ani „om”",
+            listOf("idą", "mogą", "robią", "piszą", "mówią", "chcą", "piją", "śpią", "biegną", "niosą",
+                "z mamą", "ręką", "nogą", "wodą", "drogą", "kawą", "książką", "pracą", "ciszą", "tą"),
+            listOf("Dzieci idą z mamą nad wodą.", "Oni piszą listy i czekają z niecierpliwością.",
+                "Sąsiedzi chcą jechać tą drogą.", "Wieczorem piją kawę i rozmawiają z sąsiadką.",
+                "Ptaki śpią, a koty biegną przez ogród.", "Machał ręką i szedł szybko nogą za nogą.",
+                "Wnuki mówią, że babcia piecze z wielką pasją.", "Robią to, co mogą, z dobrą wolą.")),
+        WordSet("lamance", "Łamańce dykcyjne", "najpierw precyzja, potem tempo – każda głoska do końca; gdy wychodzi, powtórz 3 razy coraz płynniej",
+            listOf("szczypiorek", "pszczoła", "chrząszcz", "trzmiel", "źdźbło", "szczebiot", "przestrzeń",
+                "wstrząs", "bezwzględny", "zmarszczka", "wszechstronny"),
+            listOf("Czesio czyta cztery czyste czasopisma.", "Szczygieł szczebiocze w szczelinie szczytu.",
+                "Trzmiel trzyma trzy trzciny przy trzepaku.", "Pszczoła przysiadła przy pszenicy przed przełęczą.",
+                "Lola lubi lilie, a Lila lubi lody z lodziarni.", "Kolorowe kule kładli w kolejce kolejno.",
+                "Tkacz tkał tkaninę, a tkanina tkwiła w tkalni.", "Dyrektor drukarni drukował druki drobnym drukiem.",
+                "Krótki kret kręcił się w kręgu krzaków.", "Plótł płotek płowy plotkarz z Płocka.",
+                "Bezwzględny wstrząs wstrzymał wszechstronny wzrost.", "Źdźbło zdrowej trawy drżało w przestrzeni."))
     )
 
     fun get(id: String) = SETS.firstOrNull { it.id == id }

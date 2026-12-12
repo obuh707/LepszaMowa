@@ -101,6 +101,11 @@ object ExerciseRegistry {
         SpontaneousContent.Task.LETTER -> "Słowa na literę"
         SpontaneousContent.Task.SPAN -> "Najdłuższe zdanie (słowa)"
         SpontaneousContent.Task.AUTOMATIC -> "Poprawnie %"
+        SpontaneousContent.Task.INTRODUCE -> "Przedstawienie się %"
+        SpontaneousContent.Task.RALLY -> "Odbita piłeczka %"
+        SpontaneousContent.Task.PARAPHRASE -> "Parafraza i pytanie %"
+        SpontaneousContent.Task.I_MESSAGE -> "Spokojna prośba %"
+        SpontaneousContent.Task.BREATH -> "Oddech przed odpowiedzią %"
     }
 
     /** Miary mowy spontanicznej jako mapa – do zapisu ćwiczeń, które je liczą (scenki, czytanie). */
