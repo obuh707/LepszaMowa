@@ -10,7 +10,7 @@ object ExerciseLists {
 
     private const val PREFS = "lists"
 
-    val DEFAULT_WORDS = listOf(
+    private val DEFAULT_WORDS_PL = listOf(
         "moneta", "moment", "motyka", "mata", "mama", "matka", "nugat", "naga", "noga",
         "napotykam", "nota", "notatka", "nuda", "ogon", "ogonek", "okap", "okup", "oko",
         "oman", "omen", "knot", "knotek", "kogo", "konto", "kontakt", "kokon", "Agatka",
@@ -18,7 +18,7 @@ object ExerciseLists {
         "dukat", "dokument", "baty", "but", "buty"
     )
 
-    val DEFAULT_SENTENCES = listOf(
+    private val DEFAULT_SENTENCES_PL = listOf(
         "Na macie leży złota moneta.",
         "Mama kupiła w sklepie nugat.",
         "Agatka ma nowe buty.",
@@ -89,6 +89,9 @@ object ExerciseLists {
         "Nowe buty kupiłem na wyprzedaży."
     )
 
+    val DEFAULT_WORDS: List<String> = byLang(DEFAULT_WORDS_PL, WordSetsEn.DEFAULT_WORDS)
+    val DEFAULT_SENTENCES: List<String> = byLang(DEFAULT_SENTENCES_PL, WordSetsEn.DEFAULT_SENTENCES)
+
     fun defaults(mode: String) = if (mode == MODE_SENTENCES) DEFAULT_SENTENCES else DEFAULT_WORDS
 
     fun load(ctx: Context, mode: String): List<String> {
@@ -110,7 +113,7 @@ object ExerciseLists {
         ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("wordSet", id).apply()
     }
 
-    fun setTitle(id: String) = WordSets.get(id)?.title ?: "Moja lista"
+    fun setTitle(id: String) = WordSets.get(id)?.title ?: tr("Moja lista", "My list")
 
     fun save(ctx: Context, mode: String, items: List<String>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

@@ -326,9 +326,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun updatePhotosButton() {
-        photosButton?.text = "Moje zdjęcia do opisu: ${photoSet().size} – dodaj / usuń"
-        unsplashButton?.text = if (Unsplash.enabled(this)) "🌐 Losowe zdjęcia z Unsplash: włączone"
-            else "🌐 Losowe zdjęcia z Unsplash: wyłączone"
+        photosButton?.text = tr("Moje zdjęcia do opisu: ${photoSet().size} – dodaj / usuń", "My photos to describe: ${photoSet().size} – add / remove")
+        unsplashButton?.text = if (Unsplash.enabled(this)) tr("🌐 Losowe zdjęcia z Unsplash: włączone", "🌐 Random photos from Unsplash: on")
+            else tr("🌐 Losowe zdjęcia z Unsplash: wyłączone", "🌐 Random photos from Unsplash: off")
     }
 
     /** Klucz Unsplash (Access Key) i włączenie losowych zdjęć. */
@@ -342,20 +342,22 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 15f
         }
         val on = android.widget.CheckBox(this).apply {
-            text = "Używaj losowych zdjęć z Unsplash"
+            text = tr("Używaj losowych zdjęć z Unsplash", "Use random photos from Unsplash")
             isChecked = Unsplash.enabled(this@SpontaneousActivity) || Unsplash.key(this@SpontaneousActivity).isEmpty()
         }
         box.addView(keyEdit); box.addView(on)
         AlertDialog.Builder(this)
-            .setTitle("Zdjęcia z Unsplash")
-            .setMessage("Wklej klucz „Access Key” ze strony unsplash.com/developers (Your apps → Twoja aplikacja). " +
-                "Klucz zostaje tylko w telefonie. Potrzebny jest internet. Gdy Unsplash nie odpowie, pokażę Twoje zdjęcia.")
+            .setTitle(tr("Zdjęcia z Unsplash", "Photos from Unsplash"))
+            .setMessage(tr("Wklej klucz „Access Key” ze strony unsplash.com/developers (Your apps → Twoja aplikacja). " +
+                "Klucz zostaje tylko w telefonie. Potrzebny jest internet. Gdy Unsplash nie odpowie, pokażę Twoje zdjęcia.",
+                "Paste the “Access Key” from unsplash.com/developers (Your apps → your app). " +
+                "The key stays on your phone only. Internet is required. If Unsplash doesn’t respond, I’ll show your photos."))
             .setView(box)
-            .setPositiveButton("Zapisz") { _, _ ->
+            .setPositiveButton(tr("Zapisz", "Save")) { _, _ ->
                 Unsplash.save(this, keyEdit.text.toString(), on.isChecked)
                 updatePhotosButton()
             }
-            .setNegativeButton("Anuluj", null)
+            .setNegativeButton(tr("Anuluj", "Cancel"), null)
             .show()
     }
 
@@ -363,7 +365,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun updateLlmButton() {
         val cfg = SpeechLlm.config(this)
-        llmButton?.text = "🤖 Składnia i sens (AI): " + if (cfg.ready) "włączona – ${cfg.provider.label.substringBefore(" (")}" else "wyłączona"
+        llmButton?.text = tr("🤖 Składnia i sens (AI): ", "🤖 Grammar and sense (AI): ") + if (cfg.ready) tr("włączona – ", "on – ") + cfg.provider.label.substringBefore(" (") else tr("wyłączona", "off")
     }
 
     /** Wybór dostawcy modelu językowego, klucz API, model i włączenie analizy składni i sensu. */
@@ -387,16 +389,16 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val modelEdit = android.widget.EditText(this).apply { isSingleLine = true; textSize = 15f }
-        val urlLabel = label("Adres serwera (np. https://openrouter.ai/api/v1):")
+        val urlLabel = label(tr("Adres serwera (np. https://openrouter.ai/api/v1):", "Server address (e.g. https://openrouter.ai/api/v1):"))
         val urlEdit = android.widget.EditText(this).apply { isSingleLine = true; textSize = 15f; setText(cfg.url) }
         val on = android.widget.CheckBox(this).apply {
-            text = "Oceniaj składnię i sens po każdej wypowiedzi"
+            text = tr("Oceniaj składnię i sens po każdej wypowiedzi", "Check grammar and sense after every answer")
             isChecked = cfg.on || cfg.key.isEmpty()
         }
         var current = cfg.provider
         fun showProvider(p: SpeechLlm.Provider) {
             current = p
-            keyLabel.text = "Klucz API (${p.keyHint}):"
+            keyLabel.text = tr("Klucz API (${p.keyHint}):", "API key (${p.keyHint}):")
             keyEdit.setText(SpeechLlm.keyFor(this, p))
             modelEdit.setText(SpeechLlm.modelFor(this, p))
             val openai = p == SpeechLlm.Provider.OPENAI
@@ -415,14 +417,17 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             updateLlmButton()
         }
         val dlg = AlertDialog.Builder(this)
-            .setTitle("Analiza składni i sensu (AI)")
-            .setMessage("Po wypowiedzi rozpoznany TEKST (bez nagrania) jest wysyłany do wybranego modelu językowego, " +
+            .setTitle(tr("Analiza składni i sensu (AI)", "Grammar and sense analysis (AI)"))
+            .setMessage(tr("Po wypowiedzi rozpoznany TEKST (bez nagrania) jest wysyłany do wybranego modelu językowego, " +
                 "który ocenia budowę zdań, logikę i zgodność z zadaniem oraz podpowiada, jak powiedzieć to lepiej. " +
-                "Działa w zadaniach z mówieniem pełnymi zdaniami. Potrzebny jest internet i własny klucz API – zostaje tylko w telefonie.")
+                "Działa w zadaniach z mówieniem pełnymi zdaniami. Potrzebny jest internet i własny klucz API – zostaje tylko w telefonie.",
+                "After each answer, the recognised TEXT (not the recording) is sent to the chosen language model, " +
+                "which rates sentence structure, logic and relevance to the task and suggests how to say it better. " +
+                "Works in tasks where you speak in full sentences. Needs internet and your own API key – it stays on your phone only."))
             .setView(android.widget.ScrollView(this).apply { addView(box) })
-            .setPositiveButton("Zapisz") { _, _ -> save() }
-            .setNeutralButton("Sprawdź", null)
-            .setNegativeButton("Anuluj", null)
+            .setPositiveButton(tr("Zapisz", "Save")) { _, _ -> save() }
+            .setNeutralButton(tr("Sprawdź", "Test"), null)
+            .setNegativeButton(tr("Anuluj", "Cancel"), null)
             .create()
         dlg.setOnShowListener {
             dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { btn ->
@@ -435,8 +440,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     handler.post {
                         btn.isEnabled = true
                         if (isFinishing) return@post
-                        r.onSuccess { info("Połączenie działa ✅", "Model ${test.model} odpowiedział: „${it.take(60)}”") }
-                            .onFailure { info("Nie działa", it.message ?: "brak połączenia") }
+                        r.onSuccess { info(tr("Połączenie działa ✅", "Connection works ✅"), tr("Model ${test.model} odpowiedział: „${it.take(60)}”", "Model ${test.model} replied: “${it.take(60)}”")) }
+                            .onFailure { info(tr("Nie działa", "Not working"), it.message ?: tr("brak połączenia", "no connection")) }
                     }
                 }.start()
             }
@@ -447,11 +452,11 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun managePhotos() {
         val n = photoSet().size
         val b = AlertDialog.Builder(this)
-            .setTitle("Zdjęcia do opisywania")
-            .setMessage("Wybierz z galerii zdjęcia, które będziesz opisywać – najlepiej takie, na których coś się dzieje (rodzina, wycieczki, uroczystości). Teraz: $n.")
-            .setPositiveButton("Dodaj zdjęcia") { _, _ -> pickPhotos.launch(arrayOf("image/*")) }
-            .setNegativeButton("Zamknij", null)
-        if (n > 0) b.setNeutralButton("Usuń wszystkie") { _, _ -> savePhotos(emptySet()); updatePhotosButton() }
+            .setTitle(tr("Zdjęcia do opisywania", "Photos to describe"))
+            .setMessage(tr("Wybierz z galerii zdjęcia, które będziesz opisywać – najlepiej takie, na których coś się dzieje (rodzina, wycieczki, uroczystości). Teraz: $n.", "Choose photos from your gallery to describe – ideally ones where something is happening (family, trips, celebrations). Now: $n."))
+            .setPositiveButton(tr("Dodaj zdjęcia", "Add photos")) { _, _ -> pickPhotos.launch(arrayOf("image/*")) }
+            .setNegativeButton(tr("Zamknij", "Close"), null)
+        if (n > 0) b.setNeutralButton(tr("Usuń wszystkie", "Remove all")) { _, _ -> savePhotos(emptySet()); updatePhotosButton() }
         b.show()
     }
 
@@ -486,33 +491,33 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             VoskEngine.isLoaded -> then()
             VoskEngine.isInstalled(this) -> loadModel(then)
             else -> AlertDialog.Builder(this)
-                .setTitle("Pobrać model mowy?")
-                .setMessage("Mowa spontaniczna jest analizowana w telefonie. Potrzebny jest polski model mowy (ok. 50 MB) – pobiera się tylko raz.")
-                .setPositiveButton("Pobierz") { _, _ -> downloadModel(then) }
-                .setNegativeButton("Anuluj", null)
+                .setTitle(tr("Pobrać model mowy?", "Download the speech model?"))
+                .setMessage(tr("Mowa spontaniczna jest analizowana w telefonie. Potrzebny jest polski model mowy (ok. 50 MB) – pobiera się tylko raz.", "Spontaneous speech is analysed on the phone. It needs an English speech model (about 40 MB) – it downloads only once."))
+                .setPositiveButton(tr("Pobierz", "Download")) { _, _ -> downloadModel(then) }
+                .setNegativeButton(tr("Anuluj", "Cancel"), null)
                 .show()
         }
     }
 
     private fun downloadModel(then: () -> Unit) {
-        menuInfo.text = "Pobieranie modelu…"
+        menuInfo.text = tr("Pobieranie modelu…", "Downloading model…")
         worker.execute {
             try {
                 VoskEngine.download(this) { pct ->
-                    handler.post { menuInfo.text = if (pct in 0..99) "Pobieranie modelu… $pct%" else "Rozpakowywanie…" }
+                    handler.post { menuInfo.text = if (pct in 0..99) tr("Pobieranie modelu… $pct%", "Downloading model… $pct%") else tr("Rozpakowywanie…", "Unpacking…") }
                 }
                 handler.post { loadModel(then) }
             } catch (e: Exception) {
                 handler.post {
                     menuInfo.setText(R.string.spontaneous_info)
-                    info("Błąd pobierania", "Sprawdź internet i spróbuj ponownie.\n(${e.message})")
+                    info(tr("Błąd pobierania", "Download error"), tr("Sprawdź internet i spróbuj ponownie.\n(${e.message})", "Check the internet and try again.\n(${e.message})"))
                 }
             }
         }
     }
 
     private fun loadModel(then: () -> Unit) {
-        menuInfo.text = "Wczytywanie modelu mowy…"
+        menuInfo.text = tr("Wczytywanie modelu mowy…", "Loading speech model…")
         worker.execute {
             try {
                 VoskEngine.load(this)
@@ -520,7 +525,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } catch (e: Throwable) {
                 handler.post {
                     menuInfo.setText(R.string.spontaneous_info)
-                    info("Błąd modelu", "Nie udało się wczytać modelu mowy.\n(${e.message})")
+                    info(tr("Błąd modelu", "Model error"), tr("Nie udało się wczytać modelu mowy.\n(${e.message})", "Could not load the speech model.\n(${e.message})"))
                 }
             }
         }
@@ -554,7 +559,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 steps = scenario!!.plan.steps
             }
             Task.SELL -> {
-                sellText = "Sprzedaj ${SpontaneousContent.PRODUCTS.random()} ${SpontaneousContent.BUYERS.random()}."
+                sellText = tr("Sprzedaj ${SpontaneousContent.PRODUCTS.random()} ${SpontaneousContent.BUYERS.random()}.",
+                    "Sell ${SpontaneousContent.PRODUCTS.random()} to ${SpontaneousContent.BUYERS.random()}.")
                 steps = SpontaneousContent.PLAN_PSB.steps
             }
             Task.SPINE -> {
@@ -595,7 +601,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.HUMOR -> {
                 val h = SpontaneousContent.HUMOR_TOPICS.filter { it != humorTopic }.random()
                 humorTopic = h
-                steps = listOf("Prawda – co każdy wie o: ${h.nom}", "Nie znoszę ${h.gen}, bo…", "Uwielbiam ${h.acc}, bo…")
+                steps = listOf(tr("Prawda – co każdy wie o: ${h.nom}", "The truth – what everyone knows about ${h.nom}"), tr("Nie znoszę ${h.gen}, bo…", "I can’t stand ${h.gen} because…"), tr("Uwielbiam ${h.acc}, bo…", "I love ${h.acc} because…"))
             }
             Task.PUNCHLINE -> joke = SpontaneousContent.JOKES.filter { it != joke }.random()
             Task.LETTER -> letter = SpontaneousContent.LETTERS.filter { it != letter }.random()
@@ -616,10 +622,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (task == Task.PICTURE && photo == null && !useUnsplash) {
             showMenu()
             AlertDialog.Builder(this)
-                .setTitle("Brak zdjęć")
-                .setMessage("Najpierw dodaj z galerii kilka zdjęć do opisywania.")
-                .setPositiveButton("Dodaj zdjęcia") { _, _ -> pickPhotos.launch(arrayOf("image/*")) }
-                .setNegativeButton("Anuluj", null)
+                .setTitle(tr("Brak zdjęć", "No photos"))
+                .setMessage(tr("Najpierw dodaj z galerii kilka zdjęć do opisywania.", "First add a few photos from your gallery to describe."))
+                .setPositiveButton(tr("Dodaj zdjęcia", "Add photos")) { _, _ -> pickPhotos.launch(arrayOf("image/*")) }
+                .setNegativeButton(tr("Anuluj", "Cancel"), null)
                 .show()
             return
         }
@@ -672,7 +678,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         mainButton.isEnabled = false
         mainButton.text = "⏳"
         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-        taskStatus.text = "⏳ Pobieram zdjęcie z Unsplash…"
+        taskStatus.text = tr("⏳ Pobieram zdjęcie z Unsplash…", "⏳ Getting a photo from Unsplash…")
         val my = token
         val key = Unsplash.key(this)
         worker.execute {
@@ -694,17 +700,17 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     setReady(reading = true)
                     readTask(force = false)
                 }.onFailure { e ->
-                    val msg = e.message ?: "brak połączenia"
+                    val msg = e.message ?: tr("brak połączenia", "no connection")
                     if (photoSet().isNotEmpty()) {
                         useUnsplash = false
                         photo = Uri.parse(photoSet().random())
                         showTask()
                         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-                        taskStatus.text = "Unsplash: $msg Pokazuję Twoje zdjęcie."
+                        taskStatus.text = tr("Unsplash: $msg Pokazuję Twoje zdjęcie.", "Unsplash: $msg Showing your photo.")
                     } else {
                         mainButton.isEnabled = false
                         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-                        taskStatus.text = "Nie udało się pobrać zdjęcia: $msg Naciśnij „Inne”, aby spróbować ponownie, albo dodaj swoje zdjęcia."
+                        taskStatus.text = tr("Nie udało się pobrać zdjęcia: $msg Naciśnij „Inne”, aby spróbować ponownie, albo dodaj swoje zdjęcia.", "Could not get a photo: $msg Press “Other” to try again, or add your own photos.")
                     }
                 }
             }
@@ -713,7 +719,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     /** „Zdjęcie: Autor / Unsplash” – oba z linkami (wymóg wytycznych Unsplash). */
     private fun unsplashCredit(p: Unsplash.Photo): CharSequence {
-        val sb = android.text.SpannableStringBuilder("Zdjęcie: ")
+        val sb = android.text.SpannableStringBuilder(tr("Zdjęcie: ", "Photo: "))
         fun link(text: String, url: String) {
             val s = sb.length
             sb.append(text)
@@ -735,41 +741,41 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.QUESTION -> question
             Task.STORY3 -> words3.joinToString("   ·   ")
             Task.PICTURE -> ""
-            Task.CATEGORY -> "Kategoria:\n$category"
+            Task.CATEGORY -> tr("Kategoria:\n$category", "Category:\n$category")
             Task.RETELL -> {
                 toggleTextButton.visibility = View.VISIBLE
                 toggleTextButton.setText(if (storyTextVisible) R.string.hide_text else R.string.show_text)
                 if (storyTextVisible) {
                     taskPrompt.textSize = 20f
                     story!!.text
-                } else "„${story!!.title}”"
+                } else tr("„${story!!.title}”", "“${story!!.title}”")
             }
             Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> stepsPrompt()
             Task.INTRODUCE -> { taskPrompt.textSize = 22f; "${intro!!.kind}\n\n${intro!!.situation}" }
-            Task.PARAPHRASE -> { taskPrompt.textSize = 22f; "„$paraLine”" }
+            Task.PARAPHRASE -> { taskPrompt.textSize = 22f; tr("„$paraLine”", "“$paraLine”") }
             Task.BREATH -> question
             Task.MORAL -> stepsPrompt()
             Task.WORD_INJECT -> { taskPrompt.textSize = 22f; injectPrompt() }
-            Task.STORY_START -> { taskPrompt.textSize = 22f; "„$storyStart”" }
-            Task.SIMILAR -> "Co łączy:\n$similarPair?"
-            Task.FLOW -> { taskPrompt.textSize = 22f; "Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…" }
+            Task.STORY_START -> { taskPrompt.textSize = 22f; tr("„$storyStart”", "“$storyStart”") }
+            Task.SIMILAR -> tr("Co łączy:\n$similarPair?", "What do these have in common:\n$similarPair?")
+            Task.FLOW -> { taskPrompt.textSize = 22f; tr("Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…", "Look around and talk:\nwhat you see, hear, feel, think…") }
             Task.EXPLAIN -> explainTopic
-            Task.COMPLIMENT -> "„$compliment”"
+            Task.COMPLIMENT -> tr("„$compliment”", "“$compliment”")
             Task.PRAISE -> { taskPrompt.textSize = 22f; praiseSit }
-            Task.LETTER -> { taskPrompt.textSize = 30f; "Litera:\n$letter" }
-            Task.SPAN -> { taskPrompt.textSize = 24f; "🔊 Posłuchaj i powtórz\n\nZdanie z $spanLen słów" +
-                (if (spanBest > 0) "\n(najlepiej: $spanBest)" else "") }
+            Task.LETTER -> { taskPrompt.textSize = 30f; tr("Litera:\n$letter", "Letter:\n$letter") }
+            Task.SPAN -> { taskPrompt.textSize = 24f; tr("🔊 Posłuchaj i powtórz\n\nZdanie z $spanLen słów", "🔊 Listen and repeat\n\nSentence of $spanLen words") +
+                (if (spanBest > 0) tr("\n(najlepiej: $spanBest)", "\n(best: $spanBest)") else "") }
             Task.AUTOMATIC -> {
                 taskPrompt.textSize = 26f
                 val sr = series!!
-                if (sr.proverb) "„${sr.prompt}”\n\nDokończ przysłowie" else sr.prompt
+                if (sr.proverb) tr("„${sr.prompt}”\n\nDokończ przysłowie", "“${sr.prompt}”\n\nFinish the saying") else sr.prompt
             }
             Task.OPENING -> { taskPrompt.textSize = 24f; openingTopic }
             Task.SENSES -> { taskPrompt.textSize = 24f; "$sensesTopic\n\n👁  👂  👃  👅  ✋" }
-            Task.SMALL_TALK -> "„$smallTalk”"
+            Task.SMALL_TALK -> tr("„$smallTalk”", "“$smallTalk”")
             Task.OPEN_QUESTION -> {
                 taskPrompt.textSize = 24f
-                "Zamiast:\n„${openQ!!.closed}”\n\nzapytaj tak, żeby ktoś opowiedział historię."
+                tr("Zamiast:\n„${openQ!!.closed}”\n\nzapytaj tak, żeby ktoś opowiedział historię.", "Instead of:\n“${openQ!!.closed}”\n\nask so that someone tells a story.")
             }
             Task.PUNCHLINE -> {
                 taskPrompt.textSize = 24f
@@ -782,23 +788,23 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             Task.BREVITY -> {
                 taskPrompt.textSize = 24f
-                "$brevityTopic\n\nRunda ${brevityRound + 1} z 3:  ok. ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} słów"
+                tr("$brevityTopic\n\nRunda ${brevityRound + 1} z 3:  ok. ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} słów", "$brevityTopic\n\nRound ${brevityRound + 1} of 3:  about ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} words")
             }
-            Task.YES_AND -> "„$yesAnd”"
+            Task.YES_AND -> tr("„$yesAnd”", "“$yesAnd”")
             Task.SUMMARY -> {
                 toggleTextButton.visibility = View.VISIBLE
                 toggleTextButton.setText(if (storyTextVisible) R.string.hide_text else R.string.show_text)
                 if (storyTextVisible) {
                     taskPrompt.textSize = 20f
                     ramble!!.text
-                } else "„${ramble!!.title}”"
+                } else tr("„${ramble!!.title}”", "“${ramble!!.title}”")
             }
             Task.WRONG_NAME -> wnCurrent?.let {
                 taskPrompt.textSize = 110f
                 it.emoji
             } ?: run {
                 taskPrompt.textSize = 22f
-                "Po starcie pojawi się pierwszy przedmiot.\nMasz ${SpontaneousContent.WRONG_NAME_MS / 1000} sekund."
+                tr("Po starcie pojawi się pierwszy przedmiot.\nMasz ${SpontaneousContent.WRONG_NAME_MS / 1000} sekund.", "After you start, the first object will appear.\nYou have ${SpontaneousContent.WRONG_NAME_MS / 1000} seconds.")
             }
         }
     }
@@ -812,7 +818,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         sb.setSpan(android.text.style.RelativeSizeSpan(1.2f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         if (task == Task.STRUCTURE) {
             val s = sb.length
-            sb.append("\nPlan: ${scenario!!.plan.name}")
+            sb.append(tr("\nPlan: ${scenario!!.plan.name}", "\nPlan: ${scenario!!.plan.name}"))
             sb.setSpan(ForegroundColorSpan(ContextCompat.getColor(this, R.color.text_secondary)), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(StyleSpan(Typeface.NORMAL), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
@@ -841,26 +847,26 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     /** „Niespodziewane słowo”: temat, aktualne słowo i wcześniejsze. */
     private fun injectPrompt(): CharSequence {
-        if (injectShown == 0) return "Temat: $injectTopic\n\nSłowa pojawią się po starcie."
-        val sb = SpannableStringBuilder("Temat: $injectTopic\n\nWpleć słowo:\n")
+        if (injectShown == 0) return tr("Temat: $injectTopic\n\nSłowa pojawią się po starcie.", "Topic: $injectTopic\n\nThe words will appear after you start.")
+        val sb = SpannableStringBuilder(tr("Temat: $injectTopic\n\nWpleć słowo:\n", "Topic: $injectTopic\n\nWeave in the word:\n"))
         val st = sb.length
         sb.append(injectWords[injectShown - 1])
         sb.setSpan(ForegroundColorSpan(ContextCompat.getColor(this, R.color.accent)), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(android.text.style.RelativeSizeSpan(1.6f), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(StyleSpan(Typeface.BOLD), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (injectShown > 1) sb.append("\n\nwcześniej: " + injectWords.take(injectShown - 1).joinToString(", "))
+        if (injectShown > 1) sb.append(tr("\n\nwcześniej: ", "\n\nearlier: ") + injectWords.take(injectShown - 1).joinToString(", "))
         return sb
     }
 
     private fun stepHeader(): String = when (task) {
         Task.STRUCTURE -> scenario!!.text
         Task.SELL -> sellText
-        Task.CALM_REPLY -> "„$complaint”"
-        Task.RALLY -> "„$rallyLine”"
+        Task.CALM_REPLY -> tr("„$complaint”", "“$complaint”")
+        Task.RALLY -> tr("„$rallyLine”", "“$rallyLine”")
         Task.I_MESSAGE -> iSituation
-        Task.MORAL -> "Temat: $moralTopic"
-        Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
-        else -> "Bohater: $spineHero"
+        Task.MORAL -> tr("Temat: $moralTopic", "Topic: $moralTopic")
+        Task.HUMOR -> tr("Temat: ${humorTopic!!.nom}", "Topic: ${humorTopic!!.nom}")
+        else -> tr("Bohater: $spineHero", "Hero: $spineHero")
     }
 
     /** Krótka nazwa kroku na przycisk („Problem – co nie działa” → „Problem”). */
@@ -870,41 +876,41 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stepIndex++
         stepTimes.add(System.currentTimeMillis() - recordStart)
         showPromptForTask()
-        mainButton.text = if (stepIndex < steps.size - 1) "➜ Dalej: ${shortStep(steps[stepIndex + 1])}" else "■ Skończyłem"
+        mainButton.text = if (stepIndex < steps.size - 1) tr("➜ Dalej: ${shortStep(steps[stepIndex + 1])}", "➜ Next: ${shortStep(steps[stepIndex + 1])}") else tr("■ Skończyłem", "■ I’m done")
     }
 
     private fun setReady(reading: Boolean = false) {
         state = State.READY
         mainButton.isEnabled = true
-        mainButton.text = "🎤 Zaczynam mówić"
+        mainButton.text = tr("🎤 Zaczynam mówić", "🎤 Start speaking")
         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.text))
         taskStatus.text = when {
-            reading && task == Task.RETELL -> "🔊 Posłuchaj historyjki…"
-            reading && task == Task.SUMMARY -> "🔊 Posłuchaj…"
-            task == Task.CATEGORY || task == Task.LETTER -> "Gdy naciśniesz przycisk, ruszy minuta."
+            reading && task == Task.RETELL -> tr("🔊 Posłuchaj historyjki…", "🔊 Listen to the story…")
+            reading && task == Task.SUMMARY -> tr("🔊 Posłuchaj…", "🔊 Listen…")
+            task == Task.CATEGORY || task == Task.LETTER -> tr("Gdy naciśniesz przycisk, ruszy minuta.", "When you press the button, the minute starts.")
             task == Task.SPAN && taskStatus.text.startsWith("✅") || task == Task.SPAN && taskStatus.text.startsWith("➖") -> taskStatus.text
-            task == Task.SPAN -> "Posłuchaj zdania (🔊 – możesz odtworzyć jeszcze raz), potem naciśnij przycisk i powtórz."
-            task == Task.AUTOMATIC -> "Mów płynnie, bez pośpiechu – jak piosenkę, którą znasz na pamięć."
-            task in SpontaneousContent.STEP_TASKS -> "Przejrzyj plan. W trakcie mówienia naciskaj przycisk przy każdym kolejnym kroku."
+            task == Task.SPAN -> tr("Posłuchaj zdania (🔊 – możesz odtworzyć jeszcze raz), potem naciśnij przycisk i powtórz.", "Listen to the sentence (🔊 – you can play it again), then press the button and repeat it.")
+            task == Task.AUTOMATIC -> tr("Mów płynnie, bez pośpiechu – jak piosenkę, którą znasz na pamięć.", "Speak smoothly, without rushing – like a song you know by heart.")
+            task in SpontaneousContent.STEP_TASKS -> tr("Przejrzyj plan. W trakcie mówienia naciskaj przycisk przy każdym kolejnym kroku.", "Look over the plan. While speaking, press the button at each new step.")
             task == Task.BREVITY && brevityRound > 0 -> taskStatus.text   // zostaw wynik poprzedniej rundy
-            task == Task.YES_AND -> "Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie."
-            task == Task.OPENING -> "Pierwsze zdanie = miejsce, czas albo akcja. Np. „Była trzecia w nocy, gdy…”"
-            task == Task.SENSES -> "Mów o tym, co było widać, słychać, czuć – zapachy, smaki, ciepło i zimno."
-            task == Task.SMALL_TALK -> "Odpowiedz, dorzuć coś od siebie i zapytaj o coś, co zaprasza do opowieści."
-            task == Task.OPEN_QUESTION -> "Zacznij od „Co…”, „Jak…”, „Dlaczego…” albo „Opowiedz…”."
-            task == Task.INTRODUCE -> "Podpowiedź: ${intro!!.tip}"
-            task == Task.PARAPHRASE -> "Zacznij od „Jeśli dobrze rozumiem…”, oddaj sens własnymi słowami i zadaj jedno pytanie."
-            task == Task.BREATH -> "Naciśnij przycisk, weź spokojny wdech nosem (1–2 sekundy) i dopiero wtedy zacznij mówić."
-            task == Task.WORD_INJECT -> "Zacznij opowiadać. Co ${SpontaneousContent.INJECT_EVERY_S} s pojawi się nowe słowo do wplecenia."
-            task == Task.SIMILAR -> "Zaczynaj od „Oba…”, „Tak samo jak…”, „Też…” – im więcej podobieństw, tym lepiej."
-            task == Task.FLOW -> "Mów bez zatrzymywania przez ok. minutę. Gdy brakuje słów – opisz to, co masz najbliżej."
-            task == Task.EXPLAIN -> "Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”."
-            task == Task.COMPLIMENT -> "Podziękuj, nie zbywaj i dopowiedz coś od siebie."
-            task == Task.PRAISE -> "Powiedz, co dokładnie ktoś zrobił i co to dla Ciebie znaczyło."
-            task == Task.STORY_START -> "Opowiadaj dalej: co się stało, kto się pojawił, jak się skończyło."
-            task == Task.PUNCHLINE -> "Przeczytaj na głos. Przed pogrubioną puentą – krótka pauza."
-            task == Task.WRONG_NAME -> "Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!"
-            else -> "Zastanów się chwilę, potem naciśnij przycisk i mów."
+            task == Task.YES_AND -> tr("Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie.", "Start with “Yes, and…” – develop the idea, add something of your own.")
+            task == Task.OPENING -> tr("Pierwsze zdanie = miejsce, czas albo akcja. Np. „Była trzecia w nocy, gdy…”", "First sentence = a place, a time or an action. E.g. “It was three in the morning when…”")
+            task == Task.SENSES -> tr("Mów o tym, co było widać, słychać, czuć – zapachy, smaki, ciepło i zimno.", "Talk about what you could see, hear, feel – smells, tastes, warmth and cold.")
+            task == Task.SMALL_TALK -> tr("Odpowiedz, dorzuć coś od siebie i zapytaj o coś, co zaprasza do opowieści.", "Answer, add something of your own and ask something that invites a story.")
+            task == Task.OPEN_QUESTION -> tr("Zacznij od „Co…”, „Jak…”, „Dlaczego…” albo „Opowiedz…”.", "Start with “What…”, “How…”, “Why…” or “Tell me…”.")
+            task == Task.INTRODUCE -> tr("Podpowiedź: ${intro!!.tip}", "Tip: ${intro!!.tip}")
+            task == Task.PARAPHRASE -> tr("Zacznij od „Jeśli dobrze rozumiem…”, oddaj sens własnymi słowami i zadaj jedno pytanie.", "Start with “If I understand correctly…”, put the meaning in your own words and ask one question.")
+            task == Task.BREATH -> tr("Naciśnij przycisk, weź spokojny wdech nosem (1–2 sekundy) i dopiero wtedy zacznij mówić.", "Press the button, take a calm breath through your nose (1–2 seconds) and only then start speaking.")
+            task == Task.WORD_INJECT -> tr("Zacznij opowiadać. Co ${SpontaneousContent.INJECT_EVERY_S} s pojawi się nowe słowo do wplecenia.", "Start telling the story. Every ${SpontaneousContent.INJECT_EVERY_S} s a new word to weave in will appear.")
+            task == Task.SIMILAR -> tr("Zaczynaj od „Oba…”, „Tak samo jak…”, „Też…” – im więcej podobieństw, tym lepiej.", "Start with “Both…”, “Just like…”, “Also…” – the more similarities, the better.")
+            task == Task.FLOW -> tr("Mów bez zatrzymywania przez ok. minutę. Gdy brakuje słów – opisz to, co masz najbliżej.", "Speak without stopping for about a minute. When words run out – describe what is closest to you.")
+            task == Task.EXPLAIN -> tr("Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”.", "First one sentence about what it is. Then the steps: “first…, then…, finally…”.")
+            task == Task.COMPLIMENT -> tr("Podziękuj, nie zbywaj i dopowiedz coś od siebie.", "Say thank you, don’t brush it off, and add something of your own.")
+            task == Task.PRAISE -> tr("Powiedz, co dokładnie ktoś zrobił i co to dla Ciebie znaczyło.", "Say exactly what someone did and what it meant to you.")
+            task == Task.STORY_START -> tr("Opowiadaj dalej: co się stało, kto się pojawił, jak się skończyło.", "Carry on: what happened, who appeared, how it ended.")
+            task == Task.PUNCHLINE -> tr("Przeczytaj na głos. Przed pogrubioną puentą – krótka pauza.", "Read it aloud. Before the bold punchline – a short pause.")
+            task == Task.WRONG_NAME -> tr("Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!", "Don’t think – say the first thing that comes to mind. Mistakes are the goal here!")
+            else -> tr("Zastanów się chwilę, potem naciśnij przycisk i mów.", "Think for a moment, then press the button and speak.")
         }
     }
 
@@ -920,38 +926,38 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stopPlayer()
         val text = when (task) {
             Task.QUESTION -> question
-            Task.STORY3 -> "Wymyśl historyjkę ze słowami: ${words3.joinToString(", ")}."
-            Task.PICTURE -> "Opisz, co widzisz na zdjęciu."
-            Task.CATEGORY -> "Wymień jak najwięcej słów z kategorii: $category."
-            Task.RETELL -> "Posłuchaj historyjki. ${story!!.text} Teraz opowiedz ją własnymi słowami."
+            Task.STORY3 -> tr("Wymyśl historyjkę ze słowami: ${words3.joinToString(", ")}.", "Make up a story with the words: ${words3.joinToString(", ")}.")
+            Task.PICTURE -> tr("Opisz, co widzisz na zdjęciu.", "Describe what you see in the photo.")
+            Task.CATEGORY -> tr("Wymień jak najwięcej słów z kategorii: $category.", "Name as many words as you can from the category: $category.")
+            Task.RETELL -> tr("Posłuchaj historyjki. ${story!!.text} Teraz opowiedz ją własnymi słowami.", "Listen to the story. ${story!!.text} Now tell it in your own words.")
             Task.STRUCTURE -> "${scenario!!.text} Plan: ${steps.joinToString(". ") { shortStep(it) }}."
-            Task.SELL -> "$sellText Problem, rozwiązanie, korzyść."
-            Task.SPINE -> "Opowiedz bajkę. Bohater: $spineHero."
-            Task.BREVITY -> "$brevityTopic Odpowiedz w około ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} słowach."
+            Task.SELL -> tr("$sellText Problem, rozwiązanie, korzyść.", "$sellText Problem, solution, benefit.")
+            Task.SPINE -> tr("Opowiedz bajkę. Bohater: $spineHero.", "Tell a fairy tale. The hero: $spineHero.")
+            Task.BREVITY -> tr("$brevityTopic Odpowiedz w około ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} słowach.", "$brevityTopic Answer in about ${SpontaneousContent.BREVITY_TARGETS[brevityRound]} words.")
             Task.YES_AND -> yesAnd
-            Task.SUMMARY -> "Posłuchaj. ${ramble!!.text} Teraz powiedz krótko, o co chodziło."
-            Task.WRONG_NAME -> "Nazywaj przedmioty źle. Jak najszybciej."
-            Task.OPENING -> "Zacznij opowieść od razu od sceny. Temat: $openingTopic."
+            Task.SUMMARY -> tr("Posłuchaj. ${ramble!!.text} Teraz powiedz krótko, o co chodziło.", "Listen. ${ramble!!.text} Now say briefly what it was about.")
+            Task.WRONG_NAME -> tr("Nazywaj przedmioty źle. Jak najszybciej.", "Name the objects wrongly. As fast as you can.")
+            Task.OPENING -> tr("Zacznij opowieść od razu od sceny. Temat: $openingTopic.", "Start the story straight with a scene. Topic: $openingTopic.")
             Task.SENSES -> sensesTopic
             Task.SMALL_TALK -> smallTalk
-            Task.OPEN_QUESTION -> "Zamiast pytać: ${openQ!!.closed} Zapytaj ciekawiej."
+            Task.OPEN_QUESTION -> tr("Zamiast pytać: ${openQ!!.closed} Zapytaj ciekawiej.", "Instead of asking: ${openQ!!.closed} Ask something more interesting.")
             Task.CALM_REPLY -> complaint
             Task.INTRODUCE -> intro!!.situation
             Task.RALLY -> rallyLine
             Task.PARAPHRASE -> paraLine
             Task.I_MESSAGE -> iSituation
             Task.BREATH -> question
-            Task.WORD_INJECT -> "Opowiedz historię. Temat: $injectTopic."
+            Task.WORD_INJECT -> tr("Opowiedz historię. Temat: $injectTopic.", "Tell a story. Topic: $injectTopic.")
             Task.STORY_START -> storyStart
-            Task.MORAL -> "Opowiedz historię z morałem. Temat: $moralTopic"
-            Task.SIMILAR -> "Co łączy $similarPair?"
-            Task.FLOW -> "Mów o tym, co widzisz i myślisz, bez zatrzymywania."
+            Task.MORAL -> tr("Opowiedz historię z morałem. Temat: $moralTopic", "Tell a story with a moral. Topic: $moralTopic")
+            Task.SIMILAR -> tr("Co łączy $similarPair?", "What do $similarPair have in common?")
+            Task.FLOW -> tr("Mów o tym, co widzisz i myślisz, bez zatrzymywania.", "Talk about what you see and think, without stopping.")
             Task.EXPLAIN -> explainTopic
             Task.COMPLIMENT -> compliment
             Task.PRAISE -> praiseSit
-            Task.HUMOR -> "Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}."
-            Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
-            Task.LETTER -> "Słowa na literę $letter."
+            Task.HUMOR -> tr("Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}.", "Say something funny. Topic: ${humorTopic!!.nom}.")
+            Task.PUNCHLINE -> tr("Przeczytaj żart. Przed puentą zrób krótką pauzę.", "Read the joke. Make a short pause before the punchline.")
+            Task.LETTER -> tr("Słowa na literę $letter.", "Words beginning with $letter.")
             Task.SPAN -> spanSentence
             Task.AUTOMATIC -> series!!.prompt.trimEnd('…', '.') 
         }
@@ -962,7 +968,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        val r = tts.setLanguage(Locale("pl", "PL"))
+        val r = tts.setLanguage(Lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return
         tts.setSpeechRate(0.9f)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -998,10 +1004,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (myToken == token) {
                     taskStatus.setTextColor(ContextCompat.getColor(this@SpontaneousActivity, R.color.accent))
                     taskStatus.text = when {
-                        isCategory -> "🎤 Wymieniaj…"
-                        isWrong -> "🎤 Szybko, źle, dalej!"
-                        task in SpontaneousContent.STEP_TASKS -> "🎤 Słucham… Przycisk = następny krok."
-                        else -> "🎤 Słucham… Naciśnij „Skończyłem”, gdy zakończysz."
+                        isCategory -> tr("🎤 Wymieniaj…", "🎤 Keep naming…")
+                        isWrong -> tr("🎤 Szybko, źle, dalej!", "🎤 Fast, wrong, next!")
+                        task in SpontaneousContent.STEP_TASKS -> tr("🎤 Słucham… Przycisk = następny krok.", "🎤 Listening… Button = next step.")
+                        else -> tr("🎤 Słucham… Naciśnij „Skończyłem”, gdy zakończysz.", "🎤 Listening… Press “I’m done” when you finish.")
                     }
                 }
             }
@@ -1021,23 +1027,23 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         meter.reset()
         meter.setZone(getSharedPreferences("voice", MODE_PRIVATE).getFloat("zone", -26f).toDouble())
         if (!rec.start()) {
-            taskStatus.text = "Nie udało się włączyć mikrofonu."
+            taskStatus.text = tr("Nie udało się włączyć mikrofonu.", "Could not turn on the microphone.")
             return
         }
         recorder = rec
         state = State.RECORDING
         recordStart = System.currentTimeMillis()
-        mainButton.text = "■ Skończyłem"
+        mainButton.text = tr("■ Skończyłem", "■ I’m done")
         micLevel.visibility = View.VISIBLE
         timerText.visibility = View.VISIBLE
         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.accent))
-        taskStatus.text = if (isCategory) "🎤 Wymieniaj słowa!" else "🎤 Mów…"
+        taskStatus.text = if (isCategory) tr("🎤 Wymieniaj słowa!", "🎤 Name the words!") else tr("🎤 Mów…", "🎤 Speak…")
         if (task in SpontaneousContent.STEP_TASKS) {
             stepIndex = 0
             stepTimes.clear()
             stepTimes.add(0L)
             showPromptForTask()
-            mainButton.text = "➜ Dalej: ${shortStep(steps[1])}"
+            mainButton.text = tr("➜ Dalej: ${shortStep(steps[1])}", "➜ Next: ${shortStep(steps[1])}")
         }
         if (task == Task.WORD_INJECT) { injectShown = 1; showPromptForTask() }
         if (isWrong) {
@@ -1078,15 +1084,15 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setReady()
             showPromptForTask()
             taskStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-            taskStatus.text = if (result.peak < 1500) "Nie usłyszałem głosu. Mów głośniej albo bliżej telefonu i spróbuj jeszcze raz."
-                else "Nie wychwyciłem wypowiedzi. Spróbuj jeszcze raz."
+            taskStatus.text = if (result.peak < 1500) tr("Nie usłyszałem głosu. Mów głośniej albo bliżej telefonu i spróbuj jeszcze raz.", "I did not hear your voice. Speak louder or closer to the phone and try again.")
+                else tr("Nie wychwyciłem wypowiedzi. Spróbuj jeszcze raz.", "I didn’t catch what you said. Try again.")
             return
         }
         state = State.ANALYZING
         mainButton.isEnabled = false
         mainButton.text = "⏳"
         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-        taskStatus.text = "⏳ Analizuję wypowiedź…"
+        taskStatus.text = tr("⏳ Analizuję wypowiedź…", "⏳ Analysing your answer…")
 
         val t = task
         val myToken = token
@@ -1141,7 +1147,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runCatching { wav.writeBytes(RecordingStore.wav(result.pcm)) }
             if (saveRec && analysis != null) {
                 val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date())
-                RecordingStore.save(this, "Mowa_spontaniczna", "${stamp}_${t.name.lowercase()}", result.pcm)
+                RecordingStore.save(this, tr("Mowa_spontaniczna", "Spontaneous_speech"), "${stamp}_${t.name.lowercase()}", result.pcm)
             }
             if (analysis != null && !brevityInterim && t != Task.SPAN) {
                 analysis.historyTime = runCatching {
@@ -1154,7 +1160,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 lastWav = wav
                 if (analysis == null) {
                     setReady()
-                    taskStatus.text = "Błąd analizy. Spróbuj jeszcze raz."
+                    taskStatus.text = tr("Błąd analizy. Spróbuj jeszcze raz.", "Analysis error. Try again.")
                 } else if (brevityInterim) brevityNextRound(analysis.metrics.wordCount)
                 else if (t == Task.SPAN) spanAfter(analysis)
                 else showResults(analysis)
@@ -1255,7 +1261,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (my != token || state != State.RESULT || isFinishing) return@post
                 box.removeAllViews()
                 r.onSuccess { fb -> SpeechLlm.items(fb).forEach { addItem(box, it) } }
-                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: "brak połączenia").forEach { addItem(box, it) } }
+                    .onFailure { e -> SpeechLlm.errorItems(e.message ?: tr("brak połączenia", "no connection")).forEach { addItem(box, it) } }
             }
         }.start()
     }
@@ -1279,14 +1285,14 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (finished) {
             a.score = spanBest.toDouble()
             a.spanLog = spanLog.toList()
-            a.detail = "najdłuższe: $spanBest słów"
+            a.detail = tr("najdłuższe: $spanBest słów", "longest: $spanBest words")
             worker.execute { runCatching { SpontaneousHistory.append(this, Task.SPAN, a.metrics, a.score, a.detail) } }
             showResults(a)
             return
         }
         pickSpanSentence()
         showPromptForTask()
-        taskStatus.text = if (ok) "✅ Dobrze! Teraz zdanie z $spanLen słów." else "➖ Nie całkiem. Jeszcze jedna próba – zdanie z $spanLen słów."
+        taskStatus.text = if (ok) tr("✅ Dobrze! Teraz zdanie z $spanLen słów.", "✅ Well done! Now a sentence of $spanLen words.") else tr("➖ Nie całkiem. Jeszcze jedna próba – zdanie z $spanLen słów.", "➖ Not quite. One more try – a sentence of $spanLen words.")
         setReady()
         taskStatus.setTextColor(ContextCompat.getColor(this, if (ok) R.color.good else R.color.warn))
         handler.postDelayed({ if (state == State.READY && task == Task.SPAN) readTask(true) }, 1500)
@@ -1302,9 +1308,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val next = SpontaneousContent.BREVITY_TARGETS[brevityRound]
         val ok = kotlin.math.abs(words - target) <= maxOf(3, target / 4)
         taskStatus.setTextColor(ContextCompat.getColor(this, if (ok) R.color.good else R.color.warn))
-        taskStatus.text = "Runda $brevityRound: $words słów (cel ok. $target) ${if (ok) "✓" else ""}\n" +
-            "Teraz to samo w ok. $next słowach."
-        if (lectorOn && ttsReady) tts.speak("Teraz to samo w około $next słowach.", TextToSpeech.QUEUE_FLUSH, null, UTT_READY + (token++))
+        taskStatus.text = tr("Runda $brevityRound: $words słów (cel ok. $target) ", "Round $brevityRound: $words words (target about $target) ") + (if (ok) "✓" else "") + "\n" +
+            tr("Teraz to samo w ok. $next słowach.", "Now the same in about $next words.")
+        if (lectorOn && ttsReady) tts.speak(tr("Teraz to samo w około $next słowach.", "Now the same in about $next words."), TextToSpeech.QUEUE_FLUSH, null, UTT_READY + (token++))
     }
 
     // ------------------------------------------------------------ zła nazwa

@@ -35,11 +35,13 @@ object WordMatcher {
     /** Od tego podobieństwa (0..1) błędne rozpoznanie uznajemy za "niewyraźne", a nie "inne słowo". */
     const val SIMILAR_THRESHOLD = 0.50f
 
-    private val PL = Locale("pl", "PL")
+    private val PL get() = Lang.locale
 
+    /** Po angielsku zostawiamy apostrof w środku słowa (don't, it's) – tak zapisuje je model Vosk. */
     fun normalize(text: String): String =
-        text.lowercase(PL)
-            .replace(Regex("[^\\p{L}\\s]"), " ")
+        (if (Lang.EN) text.lowercase(PL).replace('’', '\'').replace(Regex("[^\\p{L}'\\s]"), " ")
+            .replace(Regex("(^|\\s)'+|'+(?=\\s|$)"), " ")
+        else text.lowercase(PL).replace(Regex("[^\\p{L}\\s]"), " "))
             .trim()
             .replace(Regex("\\s+"), " ")
 

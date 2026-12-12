@@ -20,16 +20,16 @@ object SpontaneousHistory {
     class Metric(val key: String, val label: String, val unit: String, val higherBetter: Boolean?)
 
     val METRICS = listOf(
-        Metric("loudness", "Głośność", "dB", true),
-        Metric("fade", "Słabnięcie głosu", "dB", false),
-        Metric("rate", "Tempo", "syl/s", null),
-        Metric("pausesPerMin", "Przerwy", "na min", false),
-        Metric("pitchRange", "Melodia", "półtony", true),
-        Metric("clarity", "Zrozumiałość", "%", true),
-        Metric("score", "Wynik zadania", "", true),
-        Metric("syntax", "Składnia (AI)", "/5", true),
-        Metric("sense", "Sens i spójność (AI)", "/5", true),
-        Metric("onTopic", "Zgodność z zadaniem (AI)", "/5", true)
+        Metric("loudness", tr("Głośność", "Loudness"), "dB", true),
+        Metric("fade", tr("Słabnięcie głosu", "Voice fading"), "dB", false),
+        Metric("rate", tr("Tempo", "Pace"), "syl/s", null),
+        Metric("pausesPerMin", tr("Przerwy", "Pauses"), tr("na min", "per min"), false),
+        Metric("pitchRange", tr("Melodia", "Melody"), tr("półtony", "semitones"), true),
+        Metric("clarity", tr("Zrozumiałość", "Intelligibility"), "%", true),
+        Metric("score", tr("Wynik zadania", "Task score"), "", true),
+        Metric("syntax", tr("Składnia (AI)", "Grammar (AI)"), "/5", true),
+        Metric("sense", tr("Sens i spójność (AI)", "Sense and coherence (AI)"), "/5", true),
+        Metric("onTopic", tr("Zgodność z zadaniem (AI)", "On-task (AI)"), "/5", true)
     )
 
     /** Zapis wypowiedzi; zwraca czas wpisu (do późniejszego dopisania ocen AI – [amend]). */

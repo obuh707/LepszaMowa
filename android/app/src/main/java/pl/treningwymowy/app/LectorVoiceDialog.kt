@@ -52,8 +52,10 @@ object LectorVoiceDialog {
 
         rebuild = {
             list.removeAllViews(); radios.clear()
-            list.addView(text("Naturalne głosy Piper brzmią dużo lepiej niż zwykły lektor. Każdy pobiera się raz " +
-                "(ok. 20 MB, najlepiej przez Wi-Fi) i potem działa bez internetu. Po wybraniu głosu usłyszysz próbkę.", 15f))
+            list.addView(text(tr("Naturalne głosy Piper brzmią dużo lepiej niż zwykły lektor. Każdy pobiera się raz " +
+                "(ok. 20 MB, najlepiej przez Wi-Fi) i potem działa bez internetu. Po wybraniu głosu usłyszysz próbkę.",
+                "Natural Piper voices sound much better than the standard narrator. Each one downloads once " +
+                "(about 20 MB, Wi-Fi is best) and then works offline. After choosing a voice you will hear a sample."), 15f))
             val sel = PiperVoices.selected(act)?.id ?: ""
             fun radio(label: String, checked: Boolean, enabled: Boolean, onPick: () -> Unit) = RadioButton(act).apply {
                 text = label; textSize = 17f; isChecked = checked; isEnabled = enabled
@@ -61,12 +63,12 @@ object LectorVoiceDialog {
                 setOnClickListener { radios.forEach { r -> if (r !== this) r.isChecked = false }; onPick() }
                 radios += this
             }
-            list.addView(radio("Głos systemowy (ustawienia Androida)", sel.isEmpty(), true) { choose("") }.apply {
+            list.addView(radio(tr("Głos systemowy (ustawienia Androida)", "System voice (Android settings)"), sel.isEmpty(), true) { choose("") }.apply {
                 (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(10)
             })
             for (v in PiperVoices.ALL) {
                 val inst = PiperVoices.installed(act, v)
-                list.addView(radio("${v.name} – głos ${v.about}", sel == v.id, inst) { choose(v.id) })
+                list.addView(radio(tr("${v.name} – głos ${v.about}", "${v.name} – ${v.about} voice"), sel == v.id, inst) { choose(v.id) })
                 val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(32), 0, 0, dp(6)) }
                 val pct = downloading[v.id]
                 when {
@@ -75,14 +77,14 @@ object LectorVoiceDialog {
                             max = 100; progress = pct
                             layoutParams = LinearLayout.LayoutParams(dp(160), ViewGroup.LayoutParams.WRAP_CONTENT)
                         })
-                        row.addView(text("  pobieram… $pct%", 14f, true))
+                        row.addView(text(tr("  pobieram… $pct%", "  downloading… $pct%"), 14f, true))
                     }
-                    inst -> row.addView(smallButton("Usuń") {
-                        AlertDialog.Builder(act).setMessage("Usunąć głos ${v.name}? Można go później pobrać ponownie.")
-                            .setPositiveButton("Usuń") { _, _ -> PiperVoices.delete(act, v); onChange(); rebuild() }
-                            .setNegativeButton("Anuluj", null).show()
+                    inst -> row.addView(smallButton(tr("Usuń", "Delete")) {
+                        AlertDialog.Builder(act).setMessage(tr("Usunąć głos ${v.name}? Można go później pobrać ponownie.", "Delete the voice ${v.name}? You can download it again later."))
+                            .setPositiveButton(tr("Usuń", "Delete")) { _, _ -> PiperVoices.delete(act, v); onChange(); rebuild() }
+                            .setNegativeButton(tr("Anuluj", "Cancel"), null).show()
                     })
-                    else -> row.addView(smallButton("Pobierz (${v.sizeMb} MB)") {
+                    else -> row.addView(smallButton(tr("Pobierz (${v.sizeMb} MB)", "Download (${v.sizeMb} MB)")) {
                         downloading[v.id] = 0; rebuild()
                         Thread {
                             val r = runCatching {
@@ -98,8 +100,8 @@ object LectorVoiceDialog {
                                 if (closed || act.isFinishing) return@post
                                 r.onSuccess { choose(v.id) }
                                     .onFailure { e ->
-                                        AlertDialog.Builder(act).setTitle("Nie udało się pobrać")
-                                            .setMessage("Głos ${v.name}: ${e.message ?: "brak połączenia"}")
+                                        AlertDialog.Builder(act).setTitle(tr("Nie udało się pobrać", "Download failed"))
+                                            .setMessage(tr("Głos ${v.name}: ", "Voice ${v.name}: ") + (e.message ?: tr("brak połączenia", "no connection")))
                                             .setPositiveButton("OK", null).show()
                                         rebuild()
                                     }
@@ -109,16 +111,18 @@ object LectorVoiceDialog {
                 }
                 list.addView(row)
             }
-            list.addView(text("Głosy Piper (licencje otwarte) działają przez silnik sherpa-onnx. Można ich też używać " +
-                "w innych aplikacjach: Ustawienia Androida → Zamiana tekstu na mowę → silnik „LepszaMowa”.", 13f, true).apply {
+            list.addView(text(tr("Głosy Piper (licencje otwarte) działają przez silnik sherpa-onnx. Można ich też używać " +
+                "w innych aplikacjach: Ustawienia Androida → Zamiana tekstu na mowę → silnik „LepszaMowa”.",
+                "Piper voices (open licences) run on the sherpa-onnx engine. You can also use them " +
+                "in other apps: Android settings → Text-to-speech output → engine “Better Speech”."), 13f, true).apply {
                 setPadding(0, dp(8), 0, 0)
             })
         }
         rebuild()
         AlertDialog.Builder(act)
-            .setTitle("Głos lektora")
+            .setTitle(tr("Głos lektora", "Narrator voice"))
             .setView(ScrollView(act).apply { addView(list) })
-            .setPositiveButton("Zamknij", null)
+            .setPositiveButton(tr("Zamknij", "Close"), null)
             .setOnDismissListener { closed = true }
             .show()
     }

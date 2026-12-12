@@ -23,13 +23,17 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assemblePlDebug assembleEnDebug
       - name: Zmień nazwę
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk LepszaMowa-android.apk
+        run: |
+          cp android/app/build/outputs/apk/pl/debug/app-pl-debug.apk LepszaMowa-android.apk
+          cp android/app/build/outputs/apk/en/debug/app-en-debug.apk BetterSpeech-android-en.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: LepszaMowa-android.apk
+          path: |
+            LepszaMowa-android.apk
+            BetterSpeech-android-en.apk
 
   windows:
     name: Windows (program i instalator)
@@ -88,5 +92,6 @@ jobs:
             --notes "Zbudowane automatycznie z ostatnich zmian.
 
           - **LepszaMowa-android.apk** – aplikacja na telefon (Android 10+)
+          - **BetterSpeech-android-en.apk** – angielska wersja aplikacji (Better Speech), instaluje się obok polskiej
           - **LepszaMowa-windows.msi** – instalator dla Windows 10/11 (instaluje się bez uprawnień administratora)
           - **LepszaMowa-windows.zip** – wersja bez instalacji: rozpakuj i uruchom LepszaMowa.exe"

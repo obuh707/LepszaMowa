@@ -58,7 +58,8 @@ object ProsodyAnalyzer {
 
     /** Liczba sylab ≈ liczba samogłosek (w polskim prawie zawsze tak jest). */
     fun syllables(word: String): Int =
-        word.lowercase().count { it in "aąeęioóuy" }.coerceAtLeast(1)
+        if (Lang.EN) VoiceAnalysis.syllabify(word.filter { it.isLetter() || it == '\'' }.ifEmpty { "a" }).size
+        else word.lowercase().count { it in "aąeęioóuy" }.coerceAtLeast(1)
 
     /** Ton podstawowy co 10 ms (Hz, 0 = brak dźwięczności) – autokorelacja znormalizowana. */
     fun pitchTrack(x: ShortArray, rate: Int = 16000, frameStep: Int = 1): DoubleArray {
@@ -263,16 +264,16 @@ object ProsodyAnalyzer {
             Span(k, WordMatcher.normalize(c.word), st, en)
         }
         if (spans.none { it.wordIndex == target })
-            return SentenceStress(WordMatcher.Verdict.UNCLEAR, "Nie rozpoznałem słowa „$targetWord”, więc nie mogę ocenić akcentu.", null, null)
+            return SentenceStress(WordMatcher.Verdict.UNCLEAR, tr("Nie rozpoznałem słowa „$targetWord”, więc nie mogę ocenić akcentu.", "I did not recognise the word “$targetWord”, so I cannot check the stress."), null, null)
         val r = analyze(bytesToShorts(pcm), spans, target)
-            ?: return SentenceStress(WordMatcher.Verdict.UNCLEAR, "Za mało rozpoznanych słów, by ocenić akcent.", null, null)
+            ?: return SentenceStress(WordMatcher.Verdict.UNCLEAR, tr("Za mało rozpoznanych słów, by ocenić akcent.", "Too few words recognised to check the stress."), null, null)
         val strongest = ev.words.getOrNull(r.strongest.wordIndex)?.word?.trim { !it.isLetterOrDigit() } ?: ""
         return when (r.verdict) {
-            StressVerdict.CORRECT -> SentenceStress(WordMatcher.Verdict.CORRECT, "Akcent na „$targetWord” – dobrze!", r, strongest)
+            StressVerdict.CORRECT -> SentenceStress(WordMatcher.Verdict.CORRECT, tr("Akcent na „$targetWord” – dobrze!", "Stress on “$targetWord” – well done!"), r, strongest)
             StressVerdict.WEAK -> SentenceStress(WordMatcher.Verdict.UNCLEAR,
-                "Akcent za słaby. Mocniej podkreśl „$targetWord” – wyżej, głośniej i trochę dłużej.", r, strongest)
+                tr("Akcent za słaby. Mocniej podkreśl „$targetWord” – wyżej, głośniej i trochę dłużej.", "Stress too weak. Emphasise “$targetWord” more – higher, louder and a little longer."), r, strongest)
             StressVerdict.WRONG -> SentenceStress(WordMatcher.Verdict.WRONG,
-                "Akcent padł na „$strongest”, a powinien na „$targetWord”.", r, strongest)
+                tr("Akcent padł na „$strongest”, a powinien na „$targetWord”.", "The stress fell on “$strongest”, but it should be on “$targetWord”."), r, strongest)
         }
     }
 }

@@ -283,16 +283,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<TextView>(R.id.versionText).text = BuildConfigInfo.version(this)
         CrashLog.takeLast(this)?.let { report ->
             AlertDialog.Builder(this)
-                .setTitle("Ostatnio wystąpił błąd")
-                .setMessage("Aplikacja zamknęła się z powodu błędu. Wyślij mi ten opis – pomoże go naprawić.\n\n" + report.take(1500))
-                .setPositiveButton("Udostępnij") { _, _ ->
+                .setTitle(tr("Ostatnio wystąpił błąd", "An error occurred last time"))
+                .setMessage(tr("Aplikacja zamknęła się z powodu błędu. Wyślij mi ten opis – pomoże go naprawić.\n\n", "The app closed because of an error. Send me this description – it will help fix it.\n\n") + report.take(1500))
+                .setPositiveButton(tr("Udostępnij", "Share")) { _, _ ->
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Trening wymowy – błąd")
+                        putExtra(Intent.EXTRA_SUBJECT, "${Lang.appName} – " + tr("błąd", "error"))
                         putExtra(Intent.EXTRA_TEXT, report)
-                    }, "Udostępnij opis błędu"))
+                    }, tr("Udostępnij opis błędu", "Share error description")))
                 }
-                .setNegativeButton("Zamknij", null)
+                .setNegativeButton(tr("Zamknij", "Close"), null)
                 .show()
         }
     }
@@ -304,14 +304,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val m = selectedMode()
         val setId = ExerciseLists.selectedSet(this)
         val list = retryItems ?: ExerciseLists.loadSet(this, m, setId)
-        findViewById<Button>(R.id.setButton).text = "📚  Zestaw: ${ExerciseLists.setTitle(setId)}  ▾"
-        val what = if (m == ExerciseLists.MODE_SENTENCES) "zdań" else "słów"
+        findViewById<Button>(R.id.setButton).text = tr("📚  Zestaw: ${ExerciseLists.setTitle(setId)}  ▾", "📚  Set: ${ExerciseLists.setTitle(setId)}  ▾")
+        val what = if (m == ExerciseLists.MODE_SENTENCES) tr("zdań", "sentences") else tr("słów", "words")
         startInfo.text = getString(
             if (m == ExerciseLists.MODE_SENTENCES) R.string.start_info_sentences else R.string.start_info_words) +
             "\n\n" + when {
                 retryItems != null && listName != null -> "$listName: ${list.size} $what."
-                retryItems != null -> "Powtórka: ${list.size} $what."
-                else -> "Na liście: ${list.size} $what."
+                retryItems != null -> tr("Powtórka: ${list.size} $what.", "Review: ${list.size} $what.")
+                else -> tr("Na liście: ${list.size} $what.", "On the list: ${list.size} $what.")
             }
         val offline = engineOffline.isChecked
         recordCheck.isEnabled = offline
@@ -320,9 +320,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stressInfo.setText(if (stressAvailable) R.string.stress_info_ok else R.string.stress_info_off)
         recordInfo.setText(if (offline) R.string.record_info_ok else R.string.record_info_google)
         engineInfo.text = when {
-            !offline -> "Wymaga internetu i aplikacji Google."
-            VoskEngine.isInstalled(this) -> "Działa bez internetu."
-            else -> "Przy pierwszym uruchomieniu zostanie pobrany polski model mowy (ok. 50 MB)."
+            !offline -> tr("Wymaga internetu i aplikacji Google.", "Needs internet and the Google app.")
+            VoskEngine.isInstalled(this) -> tr("Działa bez internetu.", "Works without internet.")
+            else -> tr("Przy pierwszym uruchomieniu zostanie pobrany polski model mowy (ok. 50 MB).", "The first time, an English speech model will be downloaded (about 40 MB).")
         }
     }
 
@@ -331,17 +331,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     /** Wybór zestawu: własna lista albo wbudowane zestawy wg głosek. */
     private fun chooseSet() {
         val ids = listOf(WordSets.OWN) + WordSets.SETS.map { it.id }
-        val labels = listOf("Moja lista (edytowalna)") + WordSets.SETS.map { "${it.title} – ${it.hint}" }
+        val labels = listOf(tr("Moja lista (edytowalna)", "My list (editable)")) + WordSets.SETS.map { "${it.title} – ${it.hint}" }
         val current = ids.indexOf(ExerciseLists.selectedSet(this)).coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Wybierz zestaw")
+            .setTitle(tr("Wybierz zestaw", "Choose a set"))
             .setSingleChoiceItems(labels.toTypedArray(), current) { d, which ->
                 ExerciseLists.setSelectedSet(this, ids[which])
                 retryItems = null; listName = null; historyKey = null
                 updateStartInfo()
                 d.dismiss()
             }
-            .setNegativeButton("Anuluj", null)
+            .setNegativeButton(tr("Anuluj", "Cancel"), null)
             .show()
     }
 
@@ -361,21 +361,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(pad, pad, pad, pad)
         }
         AlertDialog.Builder(this)
-            .setTitle(if (sentences) "Lista zdań" else "Lista słów")
-            .setMessage(if (sentences) "Jedno zdanie w każdej linii." else "Jedno słowo w każdej linii.")
+            .setTitle(if (sentences) tr("Lista zdań", "Sentence list") else tr("Lista słów", "Word list"))
+            .setMessage(if (sentences) tr("Jedno zdanie w każdej linii.", "One sentence per line.") else tr("Jedno słowo w każdej linii.", "One word per line."))
             .setView(edit)
-            .setPositiveButton("Zapisz") { _, _ ->
+            .setPositiveButton(tr("Zapisz", "Save")) { _, _ ->
                 val list = ExerciseLists.parse(edit.text.toString())
                 if (list.isEmpty()) ExerciseLists.reset(this, m) else ExerciseLists.save(this, m, list)
                 retryItems = null
                 updateStartInfo()
             }
-            .setNeutralButton("Przywróć domyślne") { _, _ ->
+            .setNeutralButton(tr("Przywróć domyślne", "Restore defaults")) { _, _ ->
                 ExerciseLists.reset(this, m)
                 retryItems = null
                 updateStartInfo()
             }
-            .setNegativeButton("Anuluj", null)
+            .setNegativeButton(tr("Anuluj", "Cancel"), null)
             .show()
     }
 
@@ -385,7 +385,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun updateLectorButton() {
         findViewById<Button>(R.id.lectorVoiceButton).text =
-            "🔊  Głos lektora: " + (PiperVoices.selected(this)?.name ?: "systemowy")
+            tr("🔊  Głos lektora: ", "🔊  Narrator voice: ") + (PiperVoices.selected(this)?.name ?: tr("systemowy", "system"))
     }
 
     /** Po zmianie głosu: nowy lektor (silnik Piper albo systemowy) i – jeśli [sample] – próbka głosu. */
@@ -399,21 +399,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
-            showInfoDialog("Synteza mowy niedostępna",
-                "Nie udało się uruchomić syntezy mowy. Słowa będą tylko wyświetlane.")
+            showInfoDialog(tr("Synteza mowy niedostępna", "Text-to-speech unavailable"),
+                tr("Nie udało się uruchomić syntezy mowy. Słowa będą tylko wyświetlane.", "Could not start text-to-speech. Words will only be displayed."))
             return
         }
-        val res = tts.setLanguage(Locale("pl", "PL"))
+        val res = tts.setLanguage(Lang.locale)
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
             AlertDialog.Builder(this)
-                .setTitle("Brak polskiego głosu")
-                .setMessage("Pobierz naturalny polski głos lektora (ok. 20 MB, potem działa bez internetu) albo zainstaluj " +
-                    "polski głos w ustawieniach Androida (Ułatwienia dostępu → Zamiana tekstu na mowę).")
-                .setPositiveButton("Pobierz głos") { _, _ -> LectorVoiceDialog.show(this) { restartTts(sample = true) } }
-                .setNeutralButton("Ustawienia Androida") { _, _ ->
+                .setTitle(tr("Brak polskiego głosu", "No English voice"))
+                .setMessage(tr("Pobierz naturalny polski głos lektora (ok. 20 MB, potem działa bez internetu) albo zainstaluj " +
+                    "polski głos w ustawieniach Androida (Ułatwienia dostępu → Zamiana tekstu na mowę).",
+                    "Download a natural English narrator voice (about 20 MB, then works offline) or install " +
+                    "an English voice in Android settings (Accessibility → Text-to-speech output)."))
+                .setPositiveButton(tr("Pobierz głos", "Download voice")) { _, _ -> LectorVoiceDialog.show(this) { restartTts(sample = true) } }
+                .setNeutralButton(tr("Ustawienia Androida", "Android settings")) { _, _ ->
                     runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
                 }
-                .setNegativeButton("Później", null)
+                .setNegativeButton(tr("Później", "Later"), null)
                 .show()
             return
         }
@@ -448,7 +450,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (thenListen) startListening()
             return
         }
-        setStatus("🔊 Posłuchaj…", R.color.text)
+        setStatus(tr("🔊 Posłuchaj…", "🔊 Listen…"), R.color.text)
         val last = (if (thenListen) UTT_LISTEN else UTT_INFO) + (utteranceCounter++)
         if (stressMode) {
             speakStressed(item, prefix, last)
@@ -510,8 +512,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun waitForUser() {
         if (!sessionActive) return
         listenButton.isEnabled = true
-        val hint = if (stressMode) " Pamiętaj o akcencie na „${stressWord()}”." else ""
-        setStatus("Gdy będziesz gotowy, naciśnij „🎤 Mów teraz”.$hint", R.color.text_secondary)
+        val hint = if (stressMode) tr(" Pamiętaj o akcencie na „${stressWord()}”.", " Remember to stress “${stressWord()}”.") else ""
+        setStatus(tr("Gdy będziesz gotowy, naciśnij „🎤 Mów teraz”.$hint", "When you are ready, press “🎤 Speak now”.$hint"), R.color.text_secondary)
     }
 
     // ------------------------------------------------------- przygotowanie
@@ -526,8 +528,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_AUDIO && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
-            showInfoDialog("Potrzebny mikrofon",
-                "Bez dostępu do mikrofonu aplikacja nie może nagrać i ocenić wymowy.")
+            showInfoDialog(tr("Potrzebny mikrofon", "Microphone needed"),
+                tr("Bez dostępu do mikrofonu aplikacja nie może nagrać i ocenić wymowy.", "Without microphone access the app cannot record and check your pronunciation."))
         }
     }
 
@@ -566,10 +568,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             VoskEngine.isLoaded -> startSession()
             VoskEngine.isInstalled(this) -> loadModelThenStart()
             else -> AlertDialog.Builder(this)
-                .setTitle("Pobrać model mowy?")
-                .setMessage("Do rozpoznawania w telefonie potrzebny jest polski model mowy (ok. 50 MB). Pobiera się tylko raz – najlepiej przez Wi-Fi.")
-                .setPositiveButton("Pobierz") { _, _ -> downloadModelThenStart() }
-                .setNegativeButton("Anuluj", null)
+                .setTitle(tr("Pobrać model mowy?", "Download the speech model?"))
+                .setMessage(tr("Do rozpoznawania w telefonie potrzebny jest polski model mowy (ok. 50 MB). Pobiera się tylko raz – najlepiej przez Wi-Fi.", "On-phone recognition needs an English speech model (about 40 MB). It downloads only once – Wi-Fi is best."))
+                .setPositiveButton(tr("Pobierz", "Download")) { _, _ -> downloadModelThenStart() }
+                .setNegativeButton(tr("Anuluj", "Cancel"), null)
                 .show()
         }
     }
@@ -582,7 +584,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun downloadModelThenStart() {
-        setStartBusy(true, "Pobieranie modelu…")
+        setStartBusy(true, tr("Pobieranie modelu…", "Downloading model…"))
         downloadProgress.visibility = View.VISIBLE
         downloadProgress.isIndeterminate = true
         worker.execute {
@@ -592,7 +594,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         if (pct >= 0) {
                             downloadProgress.isIndeterminate = false
                             downloadProgress.progress = pct
-                            engineInfo.text = if (pct < 100) "Pobieranie modelu… $pct%" else "Rozpakowywanie…"
+                            engineInfo.text = if (pct < 100) tr("Pobieranie modelu… $pct%", "Downloading model… $pct%") else tr("Rozpakowywanie…", "Unpacking…")
                         }
                     }
                 }
@@ -603,28 +605,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } catch (e: Exception) {
                 handler.post {
                     downloadProgress.visibility = View.GONE
-                    setStartBusy(false, "Nie udało się pobrać modelu.")
-                    showInfoDialog("Błąd pobierania",
-                        "Sprawdź połączenie z internetem i spróbuj ponownie.\n(${e.message})")
+                    setStartBusy(false, tr("Nie udało się pobrać modelu.", "Could not download the model."))
+                    showInfoDialog(tr("Błąd pobierania", "Download error"),
+                        tr("Sprawdź połączenie z internetem i spróbuj ponownie.\n(${e.message})", "Check your internet connection and try again.\n(${e.message})"))
                 }
             }
         }
     }
 
     private fun loadModelThenStart() {
-        setStartBusy(true, "Wczytywanie modelu mowy…")
+        setStartBusy(true, tr("Wczytywanie modelu mowy…", "Loading speech model…"))
         worker.execute {
             try {
                 VoskEngine.load(this)
                 handler.post {
-                    setStartBusy(false, "Działa bez internetu.")
+                    setStartBusy(false, tr("Działa bez internetu.", "Works without internet."))
                     startSession()
                 }
             } catch (e: Throwable) {
                 handler.post {
-                    setStartBusy(false, "Nie udało się wczytać modelu.")
-                    showInfoDialog("Błąd modelu",
-                        "Nie udało się wczytać modelu mowy. Możesz wybrać rozpoznawanie Google.\n(${e.message})")
+                    setStartBusy(false, tr("Nie udało się wczytać modelu.", "Could not load the model."))
+                    showInfoDialog(tr("Błąd modelu", "Model error"),
+                        tr("Nie udało się wczytać modelu mowy. Możesz wybrać rozpoznawanie Google.\n(${e.message})", "Could not load the speech model. You can choose Google recognition.\n(${e.message})"))
                 }
             }
         }
@@ -655,16 +657,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         SentenceMatcher.tokens(items[index]).getOrNull(stressTarget)?.trim { !it.isLetterOrDigit() } ?: ""
 
     private fun promptText() = when {
-        stressMode -> "🎤 Przeczytaj zdanie z naciskiem na „${stressWord()}”"
-        sentenceMode -> "🎤 Teraz przeczytaj zdanie na głos"
-        else -> "🎤 Teraz przeczytaj słowo na głos"
+        stressMode -> tr("🎤 Przeczytaj zdanie z naciskiem na „${stressWord()}”", "🎤 Read the sentence stressing “${stressWord()}”")
+        sentenceMode -> tr("🎤 Teraz przeczytaj zdanie na głos", "🎤 Now read the sentence aloud")
+        else -> tr("🎤 Teraz przeczytaj słowo na głos", "🎤 Now read the word aloud")
     }
 
     private fun startOfflineListening(token: Int) {
         val listener = object : VoiceRecorder.Listener {
             override fun onLevel(level: Float) {}
             override fun onSpeechStart() {
-                if (token == listenToken) setStatus("🎤 Słucham…", R.color.accent)
+                if (token == listenToken) setStatus(tr("🎤 Słucham…", "🎤 Listening…"), R.color.accent)
             }
             override fun onFinished(result: VoiceRecorder.Result) {
                 if (token != listenToken) return
@@ -680,7 +682,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         meter.reset()
         meter.setZone(zoneTarget())
         if (!rec.start()) {
-            setStatus("Nie udało się włączyć mikrofonu. Naciśnij „Mów teraz”.", R.color.bad)
+            setStatus(tr("Nie udało się włączyć mikrofonu. Naciśnij „Mów teraz”.", "Could not turn on the microphone. Press “Speak now”."), R.color.bad)
             return
         }
         recorder = rec
@@ -693,7 +695,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun recordingName(item: String): String {
         val short = SentenceMatcher.tokens(item).take(4).joinToString("_")
             .let { RecordingStore.safeName(it) }.take(40)
-        return "%02d_%s_proba%d".format(index + 1, short, attempt + 1)
+        return tr("%02d_%s_proba%d", "%02d_%s_try%d").format(index + 1, short, attempt + 1)
     }
 
     private fun onOfflineRecorded(token: Int, result: VoiceRecorder.Result) {
@@ -702,13 +704,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (!result.speechDetected) {
             setListeningUi(false)
             nothingHeardReason = if (result.peak < QUIET_PEAK)
-                "Nie usłyszałem głosu. Spróbujmy jeszcze raz – trochę głośniej."
+                tr("Nie usłyszałem głosu. Spróbujmy jeszcze raz – trochę głośniej.", "I did not hear your voice. Let’s try again – a bit louder.")
             else
-                "Nie złapałem wypowiedzi. Spróbujmy jeszcze raz, spokojnie."
+                tr("Nie złapałem wypowiedzi. Spróbujmy jeszcze raz, spokojnie.", "I didn’t catch that. Let’s try again, calmly.")
             handleOutcome(Outcome(WordMatcher.Verdict.NOTHING_HEARD, null))
             return
         }
-        setStatus("⏳ Sprawdzam…", R.color.text_secondary)
+        setStatus(tr("⏳ Sprawdzam…", "⏳ Checking…"), R.color.text_secondary)
         val item = items[index]
         val name = recordingName(item)
         val save = recordEnabled
@@ -741,7 +743,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (token != listenToken || !sessionActive) return@post
                 setListeningUi(false)
                 if (outcome == null) {
-                    setStatus("Błąd rozpoznawania. Naciśnij „Mów teraz”.", R.color.bad)
+                    setStatus(tr("Błąd rozpoznawania. Naciśnij „Mów teraz”.", "Recognition error. Press “Speak now”."), R.color.bad)
                 } else {
                     handleOutcome(outcome, uri)
                 }
@@ -771,32 +773,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         if (spans.none { it.wordIndex == target }) {
             return Outcome(WordMatcher.Verdict.UNCLEAR, heard, ev.words,
-                reason = "Nie rozpoznałem słowa „$targetWord”, więc nie mogę ocenić akcentu.")
+                reason = tr("Nie rozpoznałem słowa „$targetWord”, więc nie mogę ocenić akcentu.", "I did not recognise the word “$targetWord”, so I cannot check the stress."))
         }
         val r = ProsodyAnalyzer.analyze(ProsodyAnalyzer.bytesToShorts(pcm), spans, target)
             ?: return Outcome(WordMatcher.Verdict.UNCLEAR, heard, ev.words,
-                reason = "Za mało rozpoznanych słów, by ocenić akcent.")
+                reason = tr("Za mało rozpoznanych słów, by ocenić akcent.", "Too few words recognised to check the stress."))
         val strongestWord = ev.words.getOrNull(r.strongest.wordIndex)?.word?.trim { !it.isLetterOrDigit() } ?: ""
-        val heardWithStress = (heard ?: "") + " · akcent: $strongestWord"
+        val heardWithStress = (heard ?: "") + tr(" · akcent: $strongestWord", " · stress: $strongestWord")
         return when (r.verdict) {
             ProsodyAnalyzer.StressVerdict.CORRECT ->
                 Outcome(WordMatcher.Verdict.CORRECT, heardWithStress, ev.words,
-                    reason = "Akcent na „$targetWord” – dobrze!", stress = r)
+                    reason = tr("Akcent na „$targetWord” – dobrze!", "Stress on “$targetWord” – well done!"), stress = r)
             ProsodyAnalyzer.StressVerdict.WEAK ->
                 Outcome(WordMatcher.Verdict.UNCLEAR, heardWithStress, ev.words,
-                    reason = "Akcent za słaby. Mocniej podkreśl „$targetWord” – wyżej, głośniej i trochę dłużej.",
+                    reason = tr("Akcent za słaby. Mocniej podkreśl „$targetWord” – wyżej, głośniej i trochę dłużej.", "Stress too weak. Emphasise “$targetWord” more – higher, louder and a little longer."),
                     stress = r)
             ProsodyAnalyzer.StressVerdict.WRONG ->
                 Outcome(WordMatcher.Verdict.WRONG, heardWithStress, ev.words,
-                    reason = "Akcent padł na „$strongestWord”, a powinien na „$targetWord”.", stress = r)
+                    reason = tr("Akcent padł na „$strongestWord”, a powinien na „$targetWord”.", "The stress fell on “$strongestWord”, but it should be on “$targetWord”."), stress = r)
         }
     }
 
     private fun startGoogleListening() {
         if (googleRecognizer == null) {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                showInfoDialog("Brak rozpoznawania mowy",
-                    "Na tym telefonie nie ma usługi rozpoznawania mowy Google. Wybierz rozpoznawanie w telefonie.")
+                showInfoDialog(tr("Brak rozpoznawania mowy", "No speech recognition"),
+                    tr("Na tym telefonie nie ma usługi rozpoznawania mowy Google. Wybierz rozpoznawanie w telefonie.", "This phone has no Google speech recognition service. Choose on-phone recognition."))
                 return
             }
             googleRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
@@ -805,8 +807,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pl-PL")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.tag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, Lang.tag)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
@@ -823,13 +825,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         override fun onReadyForSpeech(params: Bundle?) {
             meter.reset(); meter.setZone(null); micLevel.visibility = View.VISIBLE
         }
-        override fun onBeginningOfSpeech() { setStatus("🎤 Słucham…", R.color.accent) }
+        override fun onBeginningOfSpeech() { setStatus(tr("🎤 Słucham…", "🎤 Listening…"), R.color.accent) }
         override fun onRmsChanged(rmsdB: Float) {
             // Google podaje własną skalę (ok. −2…10) – przeliczenie przybliżone, bez strefy
             meter.setLevel(-58.0 + rmsdB.coerceIn(-2f, 12f) * 4.0)
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() { setStatus("⏳ Sprawdzam…", R.color.text_secondary) }
+        override fun onEndOfSpeech() { setStatus(tr("⏳ Sprawdzam…", "⏳ Checking…"), R.color.text_secondary) }
         override fun onError(error: Int) {
             isListening = false
             micLevel.visibility = View.INVISIBLE
@@ -837,21 +839,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    nothingHeardReason = "Rozpoznawanie Google nie wychwyciło wypowiedzi. Przeczytaj wyraźnie po sygnale."
+                    nothingHeardReason = tr("Rozpoznawanie Google nie wychwyciło wypowiedzi. Przeczytaj wyraźnie po sygnale.", "Google recognition did not catch anything. Read clearly after the signal.")
                     handleOutcome(Outcome(WordMatcher.Verdict.NOTHING_HEARD, null))
                 }
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                 SpeechRecognizer.ERROR_SERVER -> setStatus(
-                    "Brak połączenia z Google. Sprawdź internet i naciśnij „Mów teraz”.", R.color.bad)
+                    tr("Brak połączenia z Google. Sprawdź internet i naciśnij „Mów teraz”.", "No connection to Google. Check the internet and press “Speak now”."), R.color.bad)
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> ensureAudioPermission()
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
                 SpeechRecognizer.ERROR_CLIENT -> {
                     googleRecognizer?.destroy()
                     googleRecognizer = null
-                    setStatus("Naciśnij „Mów teraz”, aby spróbować ponownie.", R.color.text_secondary)
+                    setStatus(tr("Naciśnij „Mów teraz”, aby spróbować ponownie.", "Press “Speak now” to try again."), R.color.text_secondary)
                 }
-                else -> setStatus("Błąd rozpoznawania ($error). Naciśnij „Mów teraz”.", R.color.bad)
+                else -> setStatus(tr("Błąd rozpoznawania ($error). Naciśnij „Mów teraz”.", "Recognition error ($error). Press “Speak now”."), R.color.bad)
             }
         }
         override fun onResults(results: Bundle?) {
@@ -861,7 +863,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val item = items.getOrNull(index) ?: return
             val hyps = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
             val conf = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-            nothingHeardReason = "Rozpoznawanie Google nie wychwyciło wypowiedzi. Przeczytaj wyraźnie po sygnale."
+            nothingHeardReason = tr("Rozpoznawanie Google nie wychwyciło wypowiedzi. Przeczytaj wyraźnie po sygnale.", "Google recognition did not catch anything. Read clearly after the signal.")
             if (sentenceMode) {
                 // wybieramy tę z hipotez Google, która najlepiej pasuje do zdania
                 val best = hyps.map { h -> SentenceMatcher.evaluate(item, h.split(" ")) }
@@ -909,16 +911,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setDataSource(this@MainActivity, uri)
                 setOnCompletionListener {
                     stopPlayer()
-                    setStatus("Naciśnij „Odsłuchaj”, żeby porównać z wzorcem, albo „Mów teraz”.",
+                    setStatus(tr("Naciśnij „Odsłuchaj”, żeby porównać z wzorcem, albo „Mów teraz”.", "Press “Listen” to compare with the example, or “Speak now”."),
                         R.color.text_secondary)
                 }
                 prepare()
                 start()
             }
-            setStatus("▶ Twoje nagranie…", R.color.accent)
+            setStatus(tr("▶ Twoje nagranie…", "▶ Your recording…"), R.color.accent)
         } catch (e: Exception) {
             stopPlayer()
-            setStatus("Nie udało się odtworzyć nagrania.", R.color.bad)
+            setStatus(tr("Nie udało się odtworzyć nagrania.", "Could not play the recording."), R.color.bad)
         }
     }
 
@@ -994,16 +996,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } else {
             showItem(item, R.color.text)
         }
-        val label = if (sentenceMode) "Zdanie" else "Słowo"
-        progressText.text = "$label ${index + 1} z ${items.size}" +
-            if (useOffline && VoskEngine.isLoaded && !offlineFor(item)) "  (ocena: Google)" else ""
+        val label = if (sentenceMode) tr("Zdanie", "Sentence") else tr("Słowo", "Word")
+        progressText.text = tr("$label ${index + 1} z ${items.size}", "$label ${index + 1} of ${items.size}") +
+            if (useOffline && VoskEngine.isLoaded && !offlineFor(item)) tr("  (ocena: Google)", "  (checked by: Google)") else ""
         progressBar.progress = index
         if (lectorOn) {
             handler.postDelayed({ beginAttempt() }, 500)
         } else {
             if (manualStart) waitForUser()
             else {
-                setStatus(if (stressMode) "Przygotuj się – akcent na „${stressWord()}”…" else "Przygotuj się…",
+                setStatus(if (stressMode) tr("Przygotuj się – akcent na „${stressWord()}”…", "Get ready – stress on “${stressWord()}”…") else tr("Przygotuj się…", "Get ready…"),
                     R.color.text_secondary)
                 // bez lektora: chwila na przeczytanie w myślach, potem mikrofon
                 handler.postDelayed({ beginAttempt() }, if (sentenceMode) 2000L else 1000L)
@@ -1028,7 +1030,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stressTarget = k
         lastStress = null
         showStressSentence()
-        setStatus("Zmieniono akcent na „${SentenceMatcher.tokens(items[index])[k].trim { !it.isLetterOrDigit() }}”.",
+        setStatus(tr("Zmieniono akcent na „${SentenceMatcher.tokens(items[index])[k].trim { !it.isLetterOrDigit() }}”.", "Stress changed to “${SentenceMatcher.tokens(items[index])[k].trim { !it.isLetterOrDigit() }}”."),
             R.color.text_secondary)
         handler.postDelayed({ beginAttempt() }, 800)
     }
@@ -1118,8 +1120,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val missing = checks.filter { it.status == WordStatus.MISSING }
             .joinToString(", ") { "„${clean(it.word)}”" }
         return buildString {
-            if (unclear.isNotEmpty()) append("Warto powtórzyć: $unclear. ")
-            if (missing.isNotEmpty()) append("Zabrakło mi: $missing.")
+            if (unclear.isNotEmpty()) append(tr("Warto powtórzyć: $unclear. ", "Worth repeating: $unclear. "))
+            if (missing.isNotEmpty()) append(tr("Zabrakło mi: $missing.", "Missing: $missing."))
         }.trim()
     }
 
@@ -1144,7 +1146,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         if (o.verdict == WordMatcher.Verdict.CORRECT) {
             if (!sentenceMode) showItem(items[index], R.color.good)
-            setStatus(if (o.reason != null) "✅ ${o.reason}" else "✅ Dobrze!", R.color.good)
+            setStatus(if (o.reason != null) "✅ ${o.reason}" else tr("✅ Dobrze!", "✅ Well done!"), R.color.good)
             recordResult(passed = true)
             handler.postDelayed({ nextItem() }, if (sentenceMode) 2200L else 1400L)
             return
@@ -1153,29 +1155,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val reason = when {
             o.verdict == WordMatcher.Verdict.NOTHING_HEARD -> nothingHeardReason
             o.reason != null -> o.reason
-            o.checks != null -> sentenceProblems(o.checks).ifEmpty { "Prawie." }
+            o.checks != null -> sentenceProblems(o.checks).ifEmpty { tr("Prawie.", "Almost.") }
             o.verdict == WordMatcher.Verdict.UNCLEAR -> if (o.heard != null)
-                "Prawie! Brzmiało jak „${o.heard}”." else "Prawie!"
-            else -> "Brzmiało jak „${o.heard}”."
+                tr("Prawie! Brzmiało jak „${o.heard}”.", "Almost! It sounded like “${o.heard}”.") else tr("Prawie!", "Almost!")
+            else -> tr("Brzmiało jak „${o.heard}”.", "It sounded like “${o.heard}”.")
         }
 
         if (attempt < MAX_ATTEMPTS) {
             if (!sentenceMode) showItem(items[index], R.color.warn)
-            val next = "(próba ${attempt + 1} z $MAX_ATTEMPTS)"
-            setStatus("$reason\nSpróbujmy jeszcze raz – trochę wolniej. $next", R.color.warn)
+            val next = tr("(próba ${attempt + 1} z $MAX_ATTEMPTS)", "(attempt ${attempt + 1} of $MAX_ATTEMPTS)")
+            setStatus(tr("$reason\nSpróbujmy jeszcze raz – trochę wolniej. $next", "$reason\nLet’s try again – a little slower. $next"), R.color.warn)
             // dłuższa pauza, gdy trzeba przeczytać, które słowa były niewyraźne
             val pause = if (o.checks != null) 3500L else if (lectorOn) 1800L else 2500L
             handler.postDelayed({
                 if (lectorOn) {
-                    beginAttempt(prefix = "Spróbujmy jeszcze raz, spokojnie.")
-                    setStatus("$reason\n🔊 Posłuchaj i spróbuj jeszcze raz – trochę wolniej. $next", R.color.warn)
+                    beginAttempt(prefix = tr("Spróbujmy jeszcze raz, spokojnie.", "Let’s try again, calmly."))
+                    setStatus(tr("$reason\n🔊 Posłuchaj i spróbuj jeszcze raz – trochę wolniej. $next", "$reason\n🔊 Listen and try again – a little slower. $next"), R.color.warn)
                 } else {
                     beginAttempt()
                 }
             }, pause)
         } else {
             if (!sentenceMode) showItem(items[index], R.color.text_secondary)
-            setStatus("$reason\nNic nie szkodzi – wrócimy do tego później. Idziemy dalej.", R.color.text_secondary)
+            setStatus(tr("$reason\nNic nie szkodzi – wrócimy do tego później. Idziemy dalej.", "$reason\nNo problem – we’ll come back to it later. Moving on."), R.color.text_secondary)
             recordResult(passed = false)
             handler.postDelayed({ nextItem() }, if (o.checks != null) 3500L else 2200L)
         }
@@ -1208,7 +1210,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     "firstTry" to 100.0 * results.count { it.passed && it.attempts == 1 } / n,
                     "passed" to 100.0 * results.count { it.passed } / n,
                     "items" to n
-                ), "${results.size} ${if (sentenceMode) "zdań" else "słów"}")
+                ), "${results.size} ${if (sentenceMode) tr("zdań", "sentences") else tr("słów", "words")}")
             }
         }
         val i = Intent(this, SummaryActivity::class.java)
@@ -1276,31 +1278,31 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun refreshHome() {
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         greetingText.text = when (hour) {
-            in 5..10 -> "Dzień dobry"
-            in 11..17 -> "Witaj"
-            else -> "Dobry wieczór"
+            in 5..10 -> tr("Dzień dobry", "Good morning")
+            in 11..17 -> tr("Witaj", "Hello")
+            else -> tr("Dobry wieczór", "Good evening")
         }
         runCatching {
             val last = SpontaneousHistory.load(this).lastOrNull { it.task == CheckupActivity.KEY }
             val days = last?.let { ((System.currentTimeMillis() - it.time) / 86_400_000L).toInt() }
             findViewById<TextView>(R.id.tileCheckupSub).text = when {
-                days == null -> "raport dla logopedy"
-                days >= 7 -> "czas na test!"
-                else -> "kolejny za ${7 - days} dni"
+                days == null -> tr("raport dla logopedy", "report for your therapist")
+                days >= 7 -> tr("czas na test!", "time for the test!")
+                else -> tr("kolejny za ${7 - days} dni", "next in ${7 - days} days")
             }
-            findViewById<TextView>(R.id.tileSwallowSub).text = if (SwallowService.running) "✅ włączone" else "przypomnienia"
+            findViewById<TextView>(R.id.tileSwallowSub).text = if (SwallowService.running) tr("✅ włączone", "✅ on") else tr("przypomnienia", "reminders")
         }
         val streak = SpontaneousHistory.streak(this)
         val (done, total) = SpontaneousHistory.planProgress(this)
         val streakText = when {
-            streak == 0 -> "Zacznij dziś serię ćwiczeń"
-            streak == 1 -> "🔥 1 dzień z rzędu"
-            else -> "🔥 $streak dni z rzędu"
+            streak == 0 -> tr("Zacznij dziś serię ćwiczeń", "Start a practice streak today")
+            streak == 1 -> tr("🔥 1 dzień z rzędu", "🔥 1 day in a row")
+            else -> tr("🔥 $streak dni z rzędu", "🔥 $streak days in a row")
         }
-        streakPill.text = "$streakText   ·   plan dnia: $done/$total"
+        streakPill.text = tr("$streakText   ·   plan dnia: $done/$total", "$streakText   ·   daily plan: $done/$total")
         showWeek()
         findViewById<Button>(R.id.homePlanButton).text =
-            if (done >= total) "✅  Plan dnia wykonany" else if (done > 0) "▶  Dokończ plan dnia" else "▶  Zacznij plan dnia"
+            if (done >= total) tr("✅  Plan dnia wykonany", "✅  Daily plan done") else if (done > 0) tr("▶  Dokończ plan dnia", "▶  Finish daily plan") else tr("▶  Zacznij plan dnia", "▶  Start daily plan")
     }
 
     /** Tydzień do tygodnia: średnia głośność i tempo z wszystkich ćwiczeń, które je mierzą. */
@@ -1314,15 +1316,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val lines = ArrayList<String>()
         val l1 = avg("loudness", now - 7 * day, now + 1)
         val l0 = avg("loudness", now - 14 * day, now - 7 * day)
-        if (l1 != null) lines.add("🔊 Głośność: %.0f dB".format(l1) + (l0?.let {
+        if (l1 != null) lines.add(tr("🔊 Głośność: %.0f dB", "🔊 Loudness: %.0f dB").format(l1) + (l0?.let {
             val d = l1 - it
-            "  (tydzień wcześniej %.0f dB%s)".format(it, when { d >= 1.5 -> " – głośniej ↑"; d <= -1.5 -> " – ciszej"; else -> "" })
+            tr("  (tydzień wcześniej %.0f dB%s)", "  (week before %.0f dB%s)").format(it, when { d >= 1.5 -> tr(" – głośniej ↑", " – louder ↑"); d <= -1.5 -> tr(" – ciszej", " – quieter"); else -> "" })
         } ?: ""))
         val r1 = avg("rate", now - 7 * day, now + 1)
         val r0 = avg("rate", now - 14 * day, now - 7 * day)
-        if (r1 != null) lines.add("⏱ Tempo: %.1f syl/s".format(r1) + (r0?.let { "  (tydzień wcześniej %.1f)".format(it) } ?: ""))
+        if (r1 != null) lines.add(tr("⏱ Tempo: %.1f syl/s", "⏱ Pace: %.1f syl/s").format(r1) + (r0?.let { tr("  (tydzień wcześniej %.1f)", "  (week before %.1f)").format(it) } ?: ""))
         val n = all.count { it.time >= now - 7 * day }
-        if (n > 0) lines.add("✔ Ćwiczeń w tym tygodniu: $n")
+        if (n > 0) lines.add(tr("✔ Ćwiczeń w tym tygodniu: $n", "✔ Exercises this week: $n"))
         view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
         view.text = lines.joinToString("\n")
     }
@@ -1336,7 +1338,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         super.onPause()
         if (sessionActive) {
             stopAll()
-            setStatus("Wstrzymano. Naciśnij „Odsłuchaj” lub „Mów teraz”, aby kontynuować.", R.color.text_secondary)
+            setStatus(tr("Wstrzymano. Naciśnij „Odsłuchaj” lub „Mów teraz”, aby kontynuować.", "Paused. Press “Listen” or “Speak now” to continue."), R.color.text_secondary)
         }
     }
 

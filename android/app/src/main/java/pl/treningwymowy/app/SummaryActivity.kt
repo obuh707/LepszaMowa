@@ -56,16 +56,16 @@ class SummaryActivity : AppCompatActivity() {
                 if (bold) setTypeface(typeface, Typeface.BOLD)
             }
 
-        root.addView(text((if (sentences) "Przeczytane zdania: " else "Przeczytane słowa: ") + results.size, 24f, bold = true))
-        root.addView(text("✅ Za pierwszym razem: $firstTry", 20f, R.color.good))
-        root.addView(text("🔁 Po powtórzeniu: $afterRepeat", 20f, R.color.warn))
-        root.addView(text("↻ Do powtórki: ${failed.size}", 20f, R.color.warn))
+        root.addView(text((if (sentences) tr("Przeczytane zdania: ", "Sentences read: ") else tr("Przeczytane słowa: ", "Words read: ")) + results.size, 24f, bold = true))
+        root.addView(text(tr("✅ Za pierwszym razem: $firstTry", "✅ First time: $firstTry"), 20f, R.color.good))
+        root.addView(text(tr("🔁 Po powtórzeniu: $afterRepeat", "🔁 After repeating: $afterRepeat"), 20f, R.color.warn))
+        root.addView(text(tr("↻ Do powtórki: ${failed.size}", "↻ To practise again: ${failed.size}"), 20f, R.color.warn))
         if (folder != null && allRecordings.isNotEmpty()) {
-            root.addView(text("\n🎙 Zapisano nagrań: ${allRecordings.size}\nFolder: $folder",
+            root.addView(text(tr("\n🎙 Zapisano nagrań: ${allRecordings.size}\nFolder: $folder", "\n🎙 Recordings saved: ${allRecordings.size}\nFolder: $folder"),
                 16f, R.color.text_secondary))
         }
 
-        root.addView(text("Szczegóły", 18f, R.color.accent, bold = true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        root.addView(text(tr("Szczegóły", "Details"), 18f, R.color.accent, bold = true).apply { setPadding(0, dp(16), 0, dp(4)) })
         for (r in results) {
             val (icon, color) = when {
                 r.passed && r.attempts <= 1 -> "✅" to R.color.good
@@ -83,16 +83,16 @@ class SummaryActivity : AppCompatActivity() {
             }
             card.addView(text("$icon  ${r.word}", 18f, color, bold = true))
             val status = when {
-                r.skipped -> "pominięte"
-                r.passed && r.attempts <= 1 -> "za pierwszym razem"
-                r.passed -> "zaliczone za ${r.attempts}. razem"
-                else -> "do powtórki – wróć do niego następnym razem"
+                r.skipped -> tr("pominięte", "skipped")
+                r.passed && r.attempts <= 1 -> tr("za pierwszym razem", "first time")
+                r.passed -> tr("zaliczone za ${r.attempts}. razem", "passed on attempt ${r.attempts}")
+                else -> tr("do powtórki – wróć do niego następnym razem", "to practise – come back to it next time")
             }
             card.addView(text(status, 14f, R.color.text_secondary))
             if (!(r.passed && r.attempts <= 1)) {
                 val heard = r.heard.filter { it.isNotBlank() && it != "—" }
                 if (heard.isNotEmpty()) card.addView(text(
-                    "usłyszano: " + heard.joinToString("  ·  ") { "„$it”" }, 14f, R.color.text_secondary).apply {
+                    tr("usłyszano: ", "heard: ") + heard.joinToString("  ·  ") { "“$it”" }, 14f, R.color.text_secondary).apply {
                     setPadding(0, dp(2), 0, 0)
                 })
             }
@@ -104,7 +104,7 @@ class SummaryActivity : AppCompatActivity() {
                     isBaselineAligned = false
                     setPadding(0, dp(6), 0, 0)
                 }
-                row.addView(text("Nagrania:", 14f, R.color.text_secondary).apply {
+                row.addView(text(tr("Nagrania:", "Recordings:"), 14f, R.color.text_secondary).apply {
                     setPadding(0, 0, dp(8), 0)
                     gravity = android.view.Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40))
@@ -152,18 +152,18 @@ class SummaryActivity : AppCompatActivity() {
             finish()
         })
 
-        val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale("pl", "PL")).format(Date())
+        val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Lang.locale).format(Date())
         val body = buildString {
-            appendLine("Trening wymowy – $date")
-            appendLine((if (sentences) "Zdania: " else "Słowa: ") + "${results.size}, za 1. razem: $firstTry, po powtórzeniu: $afterRepeat, niezaliczone: ${failed.size}")
-            if (folder != null) appendLine("Nagrania: $folder")
+            appendLine("${Lang.appName} – $date")
+            appendLine((if (sentences) tr("Zdania: ", "Sentences: ") else tr("Słowa: ", "Words: ")) + tr("${results.size}, za 1. razem: $firstTry, po powtórzeniu: $afterRepeat, niezaliczone: ${failed.size}", "${results.size}, first time: $firstTry, after repeating: $afterRepeat, not passed: ${failed.size}"))
+            if (folder != null) appendLine(tr("Nagrania: $folder", "Recordings: $folder"))
             appendLine()
-            appendLine((if (sentences) "zdanie" else "słowo") + ";próby;wynik;usłyszano")
+            appendLine((if (sentences) tr("zdanie", "sentence") else tr("słowo", "word")) + tr(";próby;wynik;usłyszano", ";attempts;result;heard"))
             for (r in results) {
                 val res = when {
-                    r.passed -> "zaliczone"
-                    r.skipped -> "pominięte"
-                    else -> "niezaliczone"
+                    r.passed -> tr("zaliczone", "passed")
+                    r.skipped -> tr("pominięte", "skipped")
+                    else -> tr("niezaliczone", "not passed")
                 }
                 appendLine("${r.word.replace(";", ",")};${r.attempts};$res;${r.heard.joinToString(" | ")}")
             }
@@ -172,7 +172,7 @@ class SummaryActivity : AppCompatActivity() {
         root.addView(button(getString(R.string.share)) {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Trening wymowy – $date")
+                putExtra(Intent.EXTRA_SUBJECT, "${Lang.appName} – $date")
                 putExtra(Intent.EXTRA_TEXT, body)
             }, getString(R.string.share)))
         })
@@ -183,7 +183,7 @@ class SummaryActivity : AppCompatActivity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                     type = "audio/*"
                     putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                    putExtra(Intent.EXTRA_SUBJECT, "Trening wymowy – nagrania $date")
+                    putExtra(Intent.EXTRA_SUBJECT, "${Lang.appName} – " + tr("nagrania", "recordings") + " $date")
                     putExtra(Intent.EXTRA_TEXT, body)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, getString(R.string.share_recordings)))
@@ -208,7 +208,7 @@ class SummaryActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             stopPlayer()
-            Toast.makeText(this, "Nie udało się odtworzyć nagrania", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Nie udało się odtworzyć nagrania", "Could not play the recording"), Toast.LENGTH_SHORT).show()
         }
     }
 

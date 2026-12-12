@@ -76,8 +76,8 @@
                     android:layout_marginEnd="12dp">
 
                     <TextView style="@style/TileIcon" android:text="🔤" />
-                    <TextView style="@style/TileTitle" android:text="Słowa i zdania" />
-                    <TextView style="@style/TileSub" android:text="wymowa, akcent" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_words" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_words_sub" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -85,8 +85,8 @@
                     style="@style/Tile">
 
                     <TextView style="@style/TileIcon" android:text="💬" />
-                    <TextView style="@style/TileTitle" android:text="Mowa spontaniczna" />
-                    <TextView style="@style/TileSub" android:text="pytania, scenki" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_spont" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_spont_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -103,8 +103,8 @@
                     android:layout_marginEnd="12dp">
 
                     <TextView style="@style/TileIcon" android:text="🎵" />
-                    <TextView style="@style/TileTitle" android:text="Ćwiczenia głosu" />
-                    <TextView style="@style/TileSub" android:text="głośność, rytm" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_voice" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_voice_sub" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -112,8 +112,8 @@
                     style="@style/Tile">
 
                     <TextView style="@style/TileIcon" android:text="🧘" />
-                    <TextView style="@style/TileTitle" android:text="Oddech i luz" />
-                    <TextView style="@style/TileSub" android:text="rozluźnienie" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_relax" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_relax_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -130,8 +130,8 @@
                     android:layout_marginEnd="12dp">
 
                     <TextView style="@style/TileIcon" android:text="📅" />
-                    <TextView style="@style/TileTitle" android:text="Plan dnia" />
-                    <TextView style="@style/TileSub" android:text="10 minut dziennie" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_plan" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_plan_sub" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -139,8 +139,8 @@
                     style="@style/Tile">
 
                     <TextView style="@style/TileIcon" android:text="📈" />
-                    <TextView style="@style/TileTitle" android:text="Postępy" />
-                    <TextView style="@style/TileSub" android:text="wykresy" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_progress" />
+                    <TextView style="@style/TileSub" android:text="@string/tile_progress_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -157,8 +157,8 @@
                     android:layout_marginEnd="12dp">
 
                     <TextView style="@style/TileIcon" android:text="📋" />
-                    <TextView style="@style/TileTitle" android:text="Test tygodniowy" />
-                    <TextView android:id="@+id/tileCheckupSub" style="@style/TileSub" android:text="raport dla logopedy" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_checkup" />
+                    <TextView android:id="@+id/tileCheckupSub" style="@style/TileSub" android:text="@string/tile_checkup_sub" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -166,8 +166,8 @@
                     style="@style/Tile">
 
                     <TextView style="@style/TileIcon" android:text="💧" />
-                    <TextView style="@style/TileTitle" android:text="Przełykanie" />
-                    <TextView android:id="@+id/tileSwallowSub" style="@style/TileSub" android:text="przypomnienia" />
+                    <TextView style="@style/TileTitle" android:text="@string/tile_swallow" />
+                    <TextView android:id="@+id/tileSwallowSub" style="@style/TileSub" android:text="@string/tile_swallow_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -177,7 +177,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="62dp"
                 android:layout_marginTop="18dp"
-                android:text="▶  Zacznij plan dnia"
+                android:text="@string/start_plan"
                 android:textSize="20sp" />
 
             <Button
@@ -186,7 +186,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="54dp"
                 android:layout_marginTop="10dp"
-                android:text="🔊  Głos lektora"
+                android:text="@string/lector_voice"
                 android:textSize="17sp" />
 
             <TextView
@@ -227,7 +227,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="44dp"
                     android:minHeight="44dp"
-                    android:text="‹ Menu"
+                    android:text="@string/back_menu"
                     android:textSize="16sp" />
 
                 <TextView
@@ -235,7 +235,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="12dp"
-                    android:text="Słowa i zdania"
+                    android:text="@string/tile_words"
                     android:textSize="26sp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="@color/accent_dark" />
@@ -331,21 +331,21 @@
                 android:id="@+id/warmupCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Najpierw minuta spokojnego oddechu"
+                android:text="@string/breath_first"
                 android:textSize="19sp" />
 
             <CheckBox
                 android:id="@+id/manualCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Mikrofon włączam sam („Mów teraz”)"
+                android:text="@string/manual_mic"
                 android:textSize="19sp" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Długość sesji"
+                android:text="@string/session_length"
                 android:textSize="16sp"
                 android:textColor="@color/text_secondary" />
 
@@ -376,7 +376,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="wszystkie"
+                    android:text="@string/all_items"
                     android:textSize="18sp" />
             </RadioGroup>
 

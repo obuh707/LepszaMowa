@@ -16,17 +16,20 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
- * Rozpoznawanie mowy offline (Vosk, polski model vosk-model-small-pl-0.22, ok. 50 MB).
+ * Rozpoznawanie mowy offline (Vosk, polski model vosk-model-small-pl-0.22, ok. 50 MB;
+ * wersja angielska: vosk-model-small-en-us-0.15, ok. 40 MB).
  * Model pobierany jest jednorazowo do pamięci aplikacji.
  * Rozpoznawanie jest ograniczone do słów z listy (+ "[unk]" = coś spoza listy),
  * więc system wybiera, które słowo z listy najlepiej pasuje i jak bardzo jest pewny.
  */
 object VoskEngine {
 
-    const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip"
-    private const val DIR = "vosk-pl"
+    val MODEL_URL: String = byLang(
+        "https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip",
+        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip")
+    private val DIR: String = byLang("vosk-pl", "vosk-en")
     private const val MARKER = ".installed"
-    private val PL = Locale("pl", "PL")
+    private val PL get() = Lang.locale
     private const val SAMPLE_RATE = 16000f   // nagrania 16 kHz (telefon i komputer)
 
     @Volatile private var model: Model? = null
@@ -99,11 +102,11 @@ object VoskEngine {
 
         if (!File(tmp, "am").exists() && !File(tmp, "conf").exists()) {
             tmp.deleteRecursively()
-            throw IOException("Nieprawidłowe archiwum modelu")
+            throw IOException(tr("Nieprawidłowe archiwum modelu", "Invalid model archive"))
         }
         val dir = modelDir(ctx)
         dir.deleteRecursively()
-        if (!tmp.renameTo(dir)) throw IOException("Nie udało się zapisać modelu")
+        if (!tmp.renameTo(dir)) throw IOException(tr("Nie udało się zapisać modelu", "Could not save the model"))
         File(dir, MARKER).writeText("ok")
     }
 
@@ -138,7 +141,7 @@ object VoskEngine {
      * Zwraca tekst ("" lub "[unk]" gdy nic z listy nie pasuje) i najniższą pewność słowa (0..1).
      */
     fun recognize(pcm: ByteArray, words: Collection<String>): Hypothesis {
-        val m = model ?: throw IllegalStateException("Model nie jest załadowany")
+        val m = model ?: throw IllegalStateException(tr("Model nie jest załadowany", "Model is not loaded"))
         val grammar = JSONArray().apply {
             words.map { it.lowercase(PL) }.filter { inVocabulary(it) }.distinct().forEach { put(it) }
             put("[unk]")
@@ -153,7 +156,7 @@ object VoskEngine {
 
     /** Rozpoznawanie bez ograniczenia słownictwa – do mowy spontanicznej. */
     fun recognizeFree(pcm: ByteArray): Hypothesis {
-        val m = model ?: throw IllegalStateException("Model nie jest załadowany")
+        val m = model ?: throw IllegalStateException(tr("Model nie jest załadowany", "Model is not loaded"))
         val rec = Recognizer(m, SAMPLE_RATE)
         try {
             return decode(rec, pcm)
