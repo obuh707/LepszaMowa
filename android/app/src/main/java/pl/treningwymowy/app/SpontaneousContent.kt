@@ -9,7 +9,7 @@ object SpontaneousContent {
         "basic" to Section("Podstawy", ""),
         "clear" to Section("Mów jasno i na luzie", "Gotowe plany wypowiedzi i zabawy na myślenie w biegu. Nie musi być idealnie – ma być jasno."),
         "story" to Section("Opowiadanie", "Jak zacząć, żeby słuchacz chciał słuchać dalej, i jak sprawić, by zobaczył to, o czym mówisz."),
-        "talk" to Section("Rozmowa", "Pogawędka, dobre pytania i spokojna odpowiedź, gdy ktoś jest zdenerwowany."),
+        "talk" to Section("Rozmowa", "Przedstawianie się, pogawędka, dobre pytania, słuchanie ze zrozumieniem i spokojna rozmowa o tym, co przeszkadza."),
         "humor" to Section("Z humorem", "Humor zbliża ludzi. Tu ćwiczysz pomysły i wyczucie chwili – pauzę przed puentą."),
         "memory" to Section("Słowa i pamięć", "Szukanie słów, pamięć słuchowa i mowa automatyczna – pomocne m.in. po udarze i przy kłopotach ze znajdowaniem słów.")
     )
@@ -34,6 +34,8 @@ object SpontaneousContent {
             "Powiedz to samo trzy razy: najpierw w ok. 50 słowach, potem w 25, na koniec w 12.", "clear"),
         SUMMARY("Krótko mówiąc", "🎯",
             "Posłuchaj rozwlekłej wypowiedzi. Streść ją jednym zdaniem, zaczynając od „Krótko mówiąc…”.", "clear"),
+        BREATH("Oddech przed odpowiedzią", "🌬",
+            "Po pytaniu nie zaczynaj od razu. Naciśnij przycisk, weź spokojny wdech nosem i dopiero wtedy odpowiedz – bez „yyy” na początku.", "clear"),
         WRONG_NAME("Zła nazwa", "🙃",
             "Na ekranie pojawiają się przedmioty. Nazwij każdy szybko i ŹLE – byle jak, byle nie prawdziwą nazwą.", "clear"),
         // --- opowiadanie ---
@@ -44,14 +46,22 @@ object SpontaneousContent {
         SENSES("Film w głowie", "👁",
             "Opisz wspomnienie tak, żeby słuchacz je zobaczył, usłyszał, poczuł zapach, smak i dotyk.", "story"),
         // --- rozmowa ---
+        INTRODUCE("Przedstaw się", "👋",
+            "Wyobraź sobie sytuację i zacznij rozmowę: pierwsze zdanie, przedstaw się i powiedz, o co chodzi. Głośno i pewnie.", "talk"),
         YES_AND("Tak, i…", "🤝",
             "Posłuchaj pomysłu. Przyjmij go, zaczynając od „Tak, i…”, i dodaj coś od siebie. Bez „ale”!", "talk"),
         SMALL_TALK("Pogawędka", "☕",
             "Ktoś zagaduje. Nie odbijaj jak lustro – dorzuć coś od siebie i zakończ pytaniem, które otwiera rozmowę.", "talk"),
         OPEN_QUESTION("Pytanie, które otwiera", "❓",
             "Zamień nudne pytanie na takie, po którym rozmówca opowie historię. Nie zaczynaj od „czy”.", "talk"),
+        RALLY("Odbij piłeczkę", "🎾",
+            "Rozmowa jest jak tenis. Posłuchaj, co mówi rozmówca: zareaguj, dorzuć coś od siebie i odbij pytaniem. Przyciskiem przechodzisz dalej.", "talk"),
+        PARAPHRASE("Czy dobrze rozumiem?", "👂",
+            "Posłuchaj rozmówcy. Oddaj sens jego słów własnymi słowami („Jeśli dobrze rozumiem…”) i zadaj jedno pytanie, które pogłębia temat.", "talk"),
         CALM_REPLY("Spokojnie pod ostrzałem", "🥋",
             "Ktoś jest zdenerwowany. Odpowiedz spokojnie, krok po kroku – przyciskiem przechodzisz do kolejnego kroku.", "talk"),
+        I_MESSAGE("Powiedz, co Ci przeszkadza", "🕊",
+            "Powiedz spokojnie, co Ci przeszkadza: co się stało, jak się z tym czujesz i o co prosisz. Bez oskarżeń. Przyciskiem przechodzisz dalej.", "talk"),
         // --- humor ---
         HUMOR("Z przymrużeniem oka", "😄",
             "Powiedz coś zabawnego o codziennej sprawie: najpierw prawda, potem za co jej nie znosisz, a na koniec – za co ją uwielbiasz.", "humor"),
@@ -67,7 +77,99 @@ object SpontaneousContent {
     }
 
     /** Zadania z planem wypowiedzi zaznaczanym przyciskiem (kroki). */
-    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR)
+    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE)
+
+    // ------------------------------------------------------- rozmowa: nowe zadania
+
+    /** „Przedstaw się”: rodzaj sytuacji, opis i podpowiedź, jak zacząć. */
+    class Intro(val kind: String, val situation: String, val tip: String)
+    val INTROS = listOf(
+        Intro("Wspólny znajomy", "Na imieninach u kuzynki stoi obok Ciebie ktoś, kto – jak słyszałeś – pracuje z Twoim bratem.",
+            "Zacznij od wspólnej osoby: „Pan chyba zna mojego brata…?”, potem imię."),
+        Intro("Wspólny znajomy", "Na weselu przy stole siedzi osoba, o której przyjaciółka mówiła, że razem chodziły do szkoły.",
+            "Wspólna znajoma to gotowy temat: „Słyszałem, że zna pani Basię…”."),
+        Intro("Wprost", "Na zebraniu wspólnoty siada obok Ciebie nowy sąsiad. Jeszcze się nie znacie.",
+            "Najprościej: „Dzień dobry, jestem … z trzeciego piętra”, i jedno pytanie."),
+        Intro("Wprost", "Pierwszy dzień na zajęciach (np. basen, chór, kurs komputerowy). Obok stoi ktoś, kto też jest tu nowy.",
+            "Powitanie, imię i coś o sytuacji: „Też pierwszy raz?”."),
+        Intro("Sprawa do załatwienia", "Podchodzisz do kierownika sklepu, bo chcesz porozmawiać o reklamacji pralki.",
+            "Konkretnie: powitanie, imię i nazwisko, sprawa w jednym zdaniu, prośba o chwilę rozmowy."),
+        Intro("Sprawa do załatwienia", "Dzwonisz do przychodni, żeby umówić wizytę u nowego lekarza.",
+            "Bez długiego wstępu: kim jesteś i czego potrzebujesz."),
+        Intro("Sprawa do załatwienia", "Zaczepiasz administratora budynku na korytarzu, bo od tygodnia nie działa światło na klatce.",
+            "Powitanie, kim jesteś, sprawa w jednym zdaniu i prośba."),
+        Intro("Przypomnienie", "W sklepie widzisz osobę, którą poznałeś latem na wczasach. Ona chyba Cię nie poznaje.",
+            "„Chyba się znamy – poznaliśmy się w …”, potem imię i szczegół z tamtego spotkania."),
+        Intro("Przypomnienie", "Na festynie podchodzisz do dawnego kolegi z pracy, którego nie widziałeś kilka lat.",
+            "Przypomnij, skąd się znacie, i zapytaj, co u niego."),
+        Intro("Pytanie o drogę", "Jesteś w obcym mieście i szukasz poczty. Na przystanku czeka starsza pani.",
+            "„Przepraszam, czy wie pani, gdzie…?” – a potem możesz dorzucić coś od siebie."),
+        Intro("Pytanie o drogę", "Na dużym festynie szukasz stoiska z miodem. Obok przechodzi ktoś z identyfikatorem organizatora.",
+            "Krótko, uprzejmie, z podziękowaniem na końcu."),
+        Intro("Komplement", "Na wystawie w domu kultury ktoś długo ogląda ten sam obraz co Ty.",
+            "Zacznij od tego, co widzicie oboje: „Piękne kolory, prawda? Co pan o tym myśli?”.")
+    )
+    val INTRO_PHRASES = listOf("nazywam się", "mam na imię", "jestem", "to ja", "moje nazwisko", "z tej strony")
+    val GREETINGS = listOf("dzień dobry", "dobry wieczór", "cześć", "witam", "witaj", "przepraszam", "dobry")
+
+    /** „Odbij piłeczkę”: rozmówca mówi coś o sobie. */
+    val RALLY_LINES = listOf(
+        "W weekend byłem na rybach nad jeziorem.",
+        "Wczoraj upiekłam pierwszy raz chleb na zakwasie.",
+        "Zapisałam się na kurs tańca.",
+        "Wnuczka nauczyła mnie robić zdjęcia telefonem.",
+        "Byliśmy w niedzielę w górach, ale pogoda nas zaskoczyła.",
+        "Kupiłem rower elektryczny.",
+        "Oglądałam wczoraj stary film z młodości.",
+        "Posadziłem w ogródku pomidory.",
+        "Mój pies nauczył się nowej sztuczki.",
+        "Wróciłam właśnie z sanatorium.",
+        "Czytam teraz książkę o historii naszego miasta.",
+        "Przeprowadzamy się w przyszłym miesiącu."
+    )
+    val RALLY_STEPS = listOf("Reakcja – co o tym myślisz albo czujesz", "Coś od siebie na ten temat", "Pytanie z powrotem")
+
+    /** „Czy dobrze rozumiem?”: wypowiedzi rozmówcy do sparafrazowania. */
+    val PARAPHRASE_LINES = listOf(
+        "Mam już dość tych remontów na naszej ulicy. Codziennie stoję w korku, a autobus i tak się spóźnia.",
+        "Nie wiem, czy iść na to spotkanie klasowe. Niby chcę wszystkich zobaczyć, ale boję się, że nikogo nie poznam.",
+        "Syn chce, żebym przeprowadziła się bliżej nich, ale tu mam przyjaciół, działkę i swoje miejsca.",
+        "Lekarz kazał mi więcej chodzić, ale jak jest zimno i ślisko, to po prostu boję się wyjść z domu.",
+        "W pracy dostałem nowe zadanie i niby to wyróżnienie, ale mam wrażenie, że nikt mi nie wyjaśnił, o co chodzi.",
+        "Wnuki przyjeżdżają coraz rzadziej. Rozumiem, że mają swoje sprawy, ale trochę mi przykro.",
+        "Chciałbym nauczyć się obsługi komputera, ale wszystko tam jest takie szybkie i nie chcę ciągle prosić o pomoc.",
+        "Sąsiadka zaproponowała, żebyśmy razem chodzili na spacery. Fajny pomysł, tylko ona chodzi bardzo szybko.",
+        "Zastanawiam się, czy nie kupić psa. Byłoby mi raźniej, ale nie wiem, czy dam radę z codziennymi spacerami.",
+        "Na zebraniu znowu nikt mnie nie słuchał. Mówiłem o ważnej sprawie, a wszyscy rozmawiali o czymś innym."
+    )
+    val PARAPHRASE_STARTS = listOf("jeśli dobrze rozumiem", "dobrze rozumiem", "rozumiem że", "czyli", "chodzi o to",
+        "mówisz że", "mówi pan że", "mówi pani że", "jeżeli dobrze", "z tego co mówisz", "z tego co pan mówi", "z tego co pani mówi")
+
+    /** „Powiedz, co Ci przeszkadza”: sytuacje do spokojnej rozmowy. */
+    val I_SITUATIONS = listOf(
+        "Sąsiad z góry od tygodnia słucha głośno muzyki późnym wieczorem.",
+        "Znajomy znowu spóźnił się pół godziny i nie dał znać.",
+        "Ktoś w rodzinie ciągle przerywa Ci, gdy mówisz.",
+        "Sąsiad kolejny raz zastawił samochodem Twój wyjazd z garażu.",
+        "Kolega pożyczył od Ciebie książkę pół roku temu i jej nie oddaje.",
+        "Ktoś bliski robi wszystko za Ciebie, choć chcesz radzić sobie sam.",
+        "W kolejce do lekarza ktoś wchodzi przed Tobą „tylko na chwilkę”.",
+        "Wnuk przy każdym obiedzie siedzi z nosem w telefonie."
+    )
+    val I_STEPS = listOf("Co się stało – same fakty, bez ocen", "Jak się z tym czujesz albo jaki to ma skutek",
+        "O co prosisz – konkretnie i uprzejmie")
+    /** Zwroty oskarżające – zwykle wywołują obronę zamiast rozmowy. */
+    val BLAME_PHRASES = listOf("zawsze", "nigdy", "znowu", "jak zwykle", "przez ciebie", "przez pana", "przez panią",
+        "co ty sobie", "nie da się z tobą", "w ogóle cię nie obchodzi", "egoista", "egoistka")
+    /** Zwroty „ja” i prośby – mówią o sobie, nie atakują. */
+    val I_GOOD = listOf("czuję", "martwi mnie", "przeszkadza mi", "zależy mi", "jest mi", "przykro mi",
+        "proszę", "czy mógłbyś", "czy mogłabyś", "czy mógłby pan", "czy mogłaby pani", "czy moglibyśmy", "dziękuję",
+        "byłoby mi", "wolałbym", "wolałabym")
+
+    /** „Oddech przed odpowiedzią”: ile sekund ciszy na wdech przed pierwszym słowem to dobrze. */
+    const val BREATH_MIN_S = 1.0
+    const val BREATH_MAX_S = 5.0
+
 
     // ------------------------------------------------------- plany wypowiedzi
 
@@ -247,6 +349,16 @@ object SpontaneousContent {
 
 
     val QUESTIONS = listOf(
+        "Kto jest najciekawszą osobą, jaką spotkałeś w życiu?",
+        "Dokąd najbardziej chciałbyś pojechać i dlaczego właśnie tam?",
+        "Jakie wydarzenie najbardziej zmieniło Twoje życie?",
+        "Jaka była najbardziej spontaniczna rzecz, jaką zrobiłeś?",
+        "Od kogo nauczyłeś się najwięcej w życiu?",
+        "Jakie marzenie chciałbyś jeszcze spełnić?",
+        "Jaką cechę masz po mamie albo po tacie?",
+        "Jakiej muzyki lubisz słuchać i przy jakiej okazji?",
+        "Jakie jest Twoje ulubione danie i kto je najlepiej gotuje?",
+        "Jakie zwierzę miałeś albo chciałbyś mieć – i dlaczego?",
         "Jak przygotowujesz swoją ulubioną herbatę lub kawę?",
         "Opowiedz o miejscu, w którym dorastałeś.",
         "Jak wygląda Twój typowy poranek?",
@@ -365,7 +477,10 @@ object SpontaneousContent {
 
     // --------------------------------------------------------------- pogawędka
 
-    val SMALL_TALK_PROMPTS = listOf("Ale dziś zimno, prawda?", "Znowu te korki…", "Wszystko tak zdrożało!",
+    val SMALL_TALK_PROMPTS = listOf("Widział pan wczorajszy mecz?", "Ma pani działkę? Widzę, że ma pani nasiona.",
+        "Jaki śliczny pies! Długo go pan ma?", "Coś pysznie pachnie – gotuje pani coś dobrego?",
+        "Ładny szalik – sama pani zrobiła?", "Pani też pierwszy raz na tych zajęciach?",
+        "Ale dziś zimno, prawda?", "Znowu te korki…", "Wszystko tak zdrożało!",
         "Długo pan czeka na autobus?", "Ładny macie ten ogródek.", "Widział pan, że rozkopali ulicę?",
         "Ten deszcz pada już trzeci dzień.", "Ale tłok w tym sklepie!", "Pierwszy raz pan tutaj?",
         "Piękny pies! Jak się wabi?", "Nareszcie piątek!", "Słyszał pan, że otwierają nowy park?",

@@ -40,7 +40,8 @@ class VoiceRecorder(
         val speechDetected: Boolean,
         val peak: Int,                    // szczyt surowego sygnału 0..32767
         val gain: Double = 1.0,           // wzmocnienie użyte przy normalizacji (surowy = pcm / gain)
-        val error: Throwable? = null      // błąd nagrywania (wtedy speechDetected = false)
+        val error: Throwable? = null,     // błąd nagrywania (wtedy speechDetected = false)
+        val speechStartSec: Double = -1.0 // po ilu sekundach od startu nagrywania zaczęła się mowa (-1 = brak)
     )
 
     companion object {
@@ -181,7 +182,7 @@ class VoiceRecorder(
             val from = maxOf(0, startFrame - PAD_FRAMES) * FRAME
             val to = minOf(total, (lastSpeech + 1 + PAD_FRAMES) * FRAME)
             val (pcm, gain) = normalize(samples, from, to)
-            Result(pcm, true, peak, gain)
+            Result(pcm, true, peak, gain, speechStartSec = startFrame * FRAME_MS / 1000.0)
         }
         main.post { if (!cancelled) listener.onFinished(result) }
     }

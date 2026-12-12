@@ -36,7 +36,7 @@ object SpeechLlm {
         Task.STRUCTURE, Task.SELL, Task.BREVITY, Task.SUMMARY,
         Task.SPINE, Task.OPENING, Task.SENSES,
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
-        Task.HUMOR
+        Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH
     )
 
     /** Najmniej słów, przy których analiza ma sens. */
@@ -156,6 +156,15 @@ object SpeechLlm {
                 append("Kroki planu: ${a.steps.joinToString(" → ")}\n")
             }
             Task.YES_AND -> append("Pomysł rozmówcy: „${a.header}”\n")
+            Task.INTRODUCE -> append("Rodzaj sytuacji: ${a.introKind}. Sytuacja: ${a.header}\n" +
+                "Oceń, czy początek rozmowy pasuje do sytuacji (np. w sprawie do załatwienia – od razu konkret; przy przypomnieniu – skąd się znamy), " +
+                "czy osoba się przedstawiła i czy zachęca rozmówcę do odpowiedzi.\n")
+            Task.RALLY -> append("Rozmówca powiedział: „${a.header}”. Osoba miała: zareagować, dorzucić coś od siebie i odbić pytaniem.\n")
+            Task.PARAPHRASE -> append("Rozmówca powiedział: „${a.header}”\nOsoba miała oddać SENS tej wypowiedzi własnymi słowami " +
+                "(np. „Jeśli dobrze rozumiem…”) i zadać jedno pytanie pogłębiające. Sprawdź, czy parafraza wiernie oddaje sens i emocje rozmówcy.\n")
+            Task.I_MESSAGE -> append("Sytuacja: ${a.header}\nOsoba miała spokojnie powiedzieć, co jej przeszkadza: fakty bez ocen, " +
+                "jak się z tym czuje, o co konkretnie prosi – bez oskarżeń („zawsze”, „nigdy”).\n")
+            Task.BREATH -> append("Pytanie: ${a.question}\nOcena tempa i pauz robi aplikacja – tu oceń tylko treść odpowiedzi.\n")
             Task.SMALL_TALK -> append("Rozmówca zagaduje: „${a.header}”\n")
             Task.OPEN_QUESTION -> append("Pytanie zamknięte do zamiany na otwarte: „${a.header}”\n")
             Task.OPENING, Task.SENSES -> append("Temat: ${a.header}\n")

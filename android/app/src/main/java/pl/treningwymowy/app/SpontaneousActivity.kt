@@ -110,6 +110,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var openingTopic = ""
     private var sensesTopic = ""
     private var smallTalk = ""
+    private var intro: SpontaneousContent.Intro? = null
+    private var rallyLine = ""
+    private var paraLine = ""
+    private var iSituation = ""
     private var openQ: SpontaneousContent.OpenQ? = null
     private var complaint = ""
     private var humorTopic: SpontaneousContent.HTopic? = null
@@ -558,6 +562,11 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.OPENING -> openingTopic = SpontaneousContent.OPENING_TOPICS.filter { it != openingTopic }.random()
             Task.SENSES -> sensesTopic = SpontaneousContent.SENSES_TOPICS.filter { it != sensesTopic }.random()
             Task.SMALL_TALK -> smallTalk = SpontaneousContent.SMALL_TALK_PROMPTS.filter { it != smallTalk }.random()
+            Task.INTRODUCE -> intro = SpontaneousContent.INTROS.filter { it != intro }.random()
+            Task.RALLY -> { rallyLine = SpontaneousContent.RALLY_LINES.filter { it != rallyLine }.random(); steps = SpontaneousContent.RALLY_STEPS }
+            Task.PARAPHRASE -> paraLine = SpontaneousContent.PARAPHRASE_LINES.filter { it != paraLine }.random()
+            Task.I_MESSAGE -> { iSituation = SpontaneousContent.I_SITUATIONS.filter { it != iSituation }.random(); steps = SpontaneousContent.I_STEPS }
+            Task.BREATH -> question = SpontaneousContent.QUESTIONS.filter { it != question }.random()
             Task.OPEN_QUESTION -> openQ = SpontaneousContent.OPEN_QUESTIONS.filter { it != openQ }.random()
             Task.CALM_REPLY -> {
                 complaint = SpontaneousContent.COMPLAINTS.filter { it != complaint }.random()
@@ -715,7 +724,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     story!!.text
                 } else "„${story!!.title}”"
             }
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR -> stepsPrompt()
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> stepsPrompt()
+            Task.INTRODUCE -> { taskPrompt.textSize = 22f; "${intro!!.kind}\n\n${intro!!.situation}" }
+            Task.PARAPHRASE -> { taskPrompt.textSize = 22f; "„$paraLine”" }
+            Task.BREATH -> question
             Task.LETTER -> { taskPrompt.textSize = 30f; "Litera:\n$letter" }
             Task.SPAN -> { taskPrompt.textSize = 24f; "🔊 Posłuchaj i powtórz\n\nZdanie z $spanLen słów" +
                 (if (spanBest > 0) "\n(najlepiej: $spanBest)" else "") }
@@ -803,6 +815,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         Task.STRUCTURE -> scenario!!.text
         Task.SELL -> sellText
         Task.CALM_REPLY -> "„$complaint”"
+        Task.RALLY -> "„$rallyLine”"
+        Task.I_MESSAGE -> iSituation
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
         else -> "Bohater: $spineHero"
     }
@@ -836,6 +850,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             task == Task.SENSES -> "Mów o tym, co było widać, słychać, czuć – zapachy, smaki, ciepło i zimno."
             task == Task.SMALL_TALK -> "Odpowiedz, dorzuć coś od siebie i zapytaj o coś, co zaprasza do opowieści."
             task == Task.OPEN_QUESTION -> "Zacznij od „Co…”, „Jak…”, „Dlaczego…” albo „Opowiedz…”."
+            task == Task.INTRODUCE -> "Podpowiedź: ${intro!!.tip}"
+            task == Task.PARAPHRASE -> "Zacznij od „Jeśli dobrze rozumiem…”, oddaj sens własnymi słowami i zadaj jedno pytanie."
+            task == Task.BREATH -> "Naciśnij przycisk, weź spokojny wdech nosem (1–2 sekundy) i dopiero wtedy zacznij mówić."
             task == Task.PUNCHLINE -> "Przeczytaj na głos. Przed pogrubioną puentą – krótka pauza."
             task == Task.WRONG_NAME -> "Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!"
             else -> "Zastanów się chwilę, potem naciśnij przycisk i mów."
@@ -849,6 +866,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
         if (!force && !lectorOn && task !in setOf(Task.RETELL, Task.SUMMARY, Task.YES_AND, Task.SMALL_TALK, Task.CALM_REPLY,
+                Task.RALLY, Task.PARAPHRASE, Task.BREATH,
                 Task.SPAN, Task.AUTOMATIC)) return
         stopPlayer()
         val text = when (task) {
@@ -869,6 +887,11 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.SMALL_TALK -> smallTalk
             Task.OPEN_QUESTION -> "Zamiast pytać: ${openQ!!.closed} Zapytaj ciekawiej."
             Task.CALM_REPLY -> complaint
+            Task.INTRODUCE -> intro!!.situation
+            Task.RALLY -> rallyLine
+            Task.PARAPHRASE -> paraLine
+            Task.I_MESSAGE -> iSituation
+            Task.BREATH -> question
             Task.HUMOR -> "Powiedz coś zabawnego. Temat: ${humorTopic!!.nom}."
             Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
             Task.LETTER -> "Słowa na literę $letter."
@@ -1004,8 +1027,11 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val saveRec = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("record", true)
         val ctx = Analysis(t, question, words3, category, story)
         when (t) {
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR -> {
-                ctx.header = stepHeader()
+            Task.INTRODUCE -> { ctx.header = intro!!.situation; ctx.introKind = intro!!.kind; ctx.example = intro!!.tip }
+            Task.PARAPHRASE -> ctx.header = paraLine
+            Task.BREATH -> if (result.speechStartSec >= 0) ctx.breathDelay = result.speechStartSec
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE -> {
+                ctx.header = if (t == Task.RALLY) rallyLine else stepHeader()
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps
                 // ostatni krok kończy się z końcem nagrania (bez ciszy, po której nagranie stanęło samo)

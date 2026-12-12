@@ -3,7 +3,7 @@ plugins {
     application
 }
 
-version = "1.2.0"
+version = "1.3.0"
 
 /**
  * Naturalne głosy lektora (Piper) przez sherpa-onnx – tej biblioteki nie ma w Maven Central,
