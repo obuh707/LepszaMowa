@@ -104,6 +104,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     // --- interpretacja: to samo zdanie z trzema emocjami ---
     private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
     private var meaning = VoiceContent.MEANING_PAIRS.random()
+    private var growing = VoiceContent.GROWING_SENTENCES.random()
+    private var loudWord = VoiceContent.LOUD_STEP_WORDS.random()
+    private var pitchVowel = VoiceContent.PITCH_STEP_VOWELS.random()
+    private var tempoUp = false
     private var emoList: List<Pair<String, String>> = VoiceContent.EMOTIONS.take(3)
     private var emoIdx = 0
     private val emoTakes = ArrayList<ShortArray>()
@@ -241,7 +245,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     }
 
     private fun needsModel(e: Exercise) =
-        e in setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.SCENE, Exercise.LONG_READ, Exercise.BREATH_WORDS,
+        e in setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.SCENE, Exercise.LONG_READ, Exercise.BREATH_WORDS, Exercise.GROWING,
             Exercise.WALK, Exercise.PACING, Exercise.FATIGUE)
 
     private fun open(e: Exercise) {
@@ -301,6 +305,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             }
             Exercise.SCENE -> scene = VoiceContent.SCENES.filter { it != scene }.random()
             Exercise.MEANING -> meaning = VoiceContent.MEANING_PAIRS.filter { it != meaning }.random()
+            Exercise.GROWING -> growing = VoiceContent.GROWING_SENTENCES.filter { it != growing }.random()
+            Exercise.LOUD_STEPS -> loudWord = VoiceContent.LOUD_STEP_WORDS.filter { it != loudWord }.random()
+            Exercise.PITCH_STEPS -> pitchVowel = VoiceContent.PITCH_STEP_VOWELS.filter { it != pitchVowel }.random()
+            Exercise.TEMPO_CHANGE -> tempoUp = !tempoUp
             Exercise.LOGOTOMY -> {
                 val (t, n) = VoiceContent.logotomy(logoPattern)
                 logoText = t; logoExpected = n
@@ -460,7 +468,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         meter.reset()
         if (ex == Exercise.EMOTION) { emoIdx = 0; emoTakes.clear() }
         meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION,
-            Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING)
+            Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS)
         meter.setZone(if (ex == Exercise.ZONE || ex == Exercise.NOISE) zoneTarget else null)
         (meter.parent as View).layoutParams.height = dp(if (meter.showPitch) 170 else 60)
         (meter.parent as View).requestLayout()
@@ -490,6 +498,16 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             }
             Exercise.EXHALE -> "fffffffff…"
             Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
+            Exercise.GROWING -> {
+                prompt.textSize = 21f
+                prompt.gravity = android.view.Gravity.START
+                spans(VoiceExerciseAnalyzer.growingSegs(growing, -1))
+            }
+            Exercise.LOUD_STEPS -> { prompt.textSize = 26f; "„$loudWord” × 4\n\n" + VoiceContent.LOUD_STEP_LABELS.joinToString(" →\n") }
+            Exercise.STACCATO -> { prompt.textSize = 28f; "a · o · e · u · i · y\n\naoeuiy" }
+            Exercise.PITCH_STEPS -> { prompt.textSize = 26f; "$pitchVowel\n↗ 1 · 2 · 3 · 4\n↘ 3 · 2 · 1" }
+            Exercise.TEMPO_CHANGE -> { prompt.textSize = 24f; "1 2 3 4 5 6 7 8 9 10\n\n" +
+                (if (tempoUp) "bardzo wolno → bardzo szybko" else "bardzo szybko → bardzo wolno") }
             Exercise.LOGOTOMY -> { prompt.textSize = 34f; logoText }
             Exercise.EMOTION -> emotionPrompt()
             Exercise.NOISE -> {
@@ -621,6 +639,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.GLIDE -> listOf("range", "Rekord", "półtonów", true)
             Exercise.DDK -> listOf("rate", "Rekord", "syl/s", true)
             Exercise.BREATH_WORDS -> listOf("count", "Rekord: słów na jednym oddechu", "", true)
+            Exercise.GROWING -> listOf("parts", "Rekord: kawałków na jednym oddechu", "", true)
             Exercise.EXHALE -> listOf("duration", "Rekord wydechu", "s", true)
             Exercise.PUFFS -> listOf("puffs", "Rekord: wydechów", "", true)
             else -> return null
@@ -772,6 +791,11 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.INTONATION -> Triple(1_000, 8_000, true)
             Exercise.SINGSONG -> Triple(3_500, 45_000, true)
             Exercise.MEANING -> Triple(3_000, 15_000, true)
+            Exercise.GROWING -> Triple(1_200, 60_000, false)
+            Exercise.LOUD_STEPS -> Triple(2_500, 25_000, false)
+            Exercise.STACCATO -> Triple(2_000, 25_000, false)
+            Exercise.PITCH_STEPS -> Triple(2_500, 40_000, true)
+            Exercise.TEMPO_CHANGE -> Triple(2_000, 30_000, false)
             Exercise.DDK -> Triple(1_200, 15_000, false)
             Exercise.LONG_READ -> Triple(5_000, 240_000, false)
             Exercise.BREATH_WORDS -> Triple(1_200, 120_000, false)
@@ -803,6 +827,11 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.COUNT -> "🎤 Weź oddech i licz…"
             Exercise.SINGSONG -> "🎤 Do 5 zwyczajnie – przerwa – śpiewnie – przerwa – zwyczajnie…"
             Exercise.MEANING -> "🎤 „${meaning.first}” – krótka przerwa – „${meaning.second}”…"
+            Exercise.GROWING -> "🎤 Weź wdech i czytaj na jednym oddechu jak najdalej…"
+            Exercise.LOUD_STEPS -> "🎤 „${loudWord}” cztery razy: cicho – półgłosem – zwyczajnie – mocno…"
+            Exercise.STACCATO -> "🎤 a, o, e, u, i, y osobno… przerwa… potem płynnie aoeuiy"
+            Exercise.PITCH_STEPS -> "🎤 „$pitchVowel” – 4 stopnie w górę, 3 w dół, krótkie przerwy…"
+            Exercise.TEMPO_CHANGE -> "🎤 Licz do 10 – " + (if (tempoUp) "od bardzo wolno do bardzo szybko…" else "od bardzo szybko do bardzo wolno…")
             Exercise.DDK -> "🎤 Powtarzaj „$ddkVariant” przez $DDK_SECONDS sekund…"
             Exercise.GLIDE -> if (glideSound.isGroup) "🎤 W górę: ${glideSound.label}, w dół na odwrót…"
                 else "🎤 „${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
@@ -908,6 +937,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val my = token
         val ctx = VoiceExerciseAnalyzer.Ctx(e, readingText, intonationItem, ddkVariant, zoneTarget)
         ctx.meaning = meaning
+        ctx.growing = growing
+        ctx.loudWord = loudWord
+        ctx.tempoUp = tempoUp
         ctx.logo = logoText to logoExpected
         ctx.emotions = emoList.map { it.second }
         ctx.emoTakes = ArrayList(emoTakes)
@@ -1454,7 +1486,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         o.colored?.let {
             text(when (o.ex) {
                 Exercise.SCENE -> "Rozmowa:"
-                Exercise.BREATH_WORDS -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
+                Exercise.BREATH_WORDS, Exercise.GROWING -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
                 else -> "Tekst (zielone – dobrze, podkreślone – niewyraźne):"
             }, 16f, bold = true, top = 12)
             text(it, 18f)

@@ -45,7 +45,7 @@ object SpeechMetrics {
 
     /** Słowa i zwroty-wypełniacze („protezy językowe”) – najpierw dłuższe zwroty. */
     val VERBAL_FILLERS = listOf("tak jakby", "jak gdyby", "że tak powiem", "tak naprawdę", "po prostu",
-        "w sumie", "w ogóle", "no więc", "jakby", "generalnie", "kurczę", "wiesz", "znaczy")
+        "w sumie", "w ogóle", "no więc", "jakby", "generalnie", "kurczę", "wiesz", "znaczy", "no właśnie", "tak jakoś")
 
     fun countVerbalFillers(words: List<String>): Map<String, Int> {
         val t = words.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }

@@ -20,16 +20,24 @@ object VoiceContent {
             "Dmuchaj krótkimi wydechami „f! f! fff! f!” – raz krótko, raz dłużej, jakbyś poruszał płomieniem świecy. Przez 10 sekund.", "breath"),
         BREATH_WORDS("Ile słów na jednym oddechu", "🌬",
             "Weź głęboki wdech i czytaj słowa po kolei na jednym wydechu, bez dobierania powietrza. Gdy zabraknie tchu – po prostu przestań.", "breath"),
+        GROWING("Rosnące zdanie", "🪜",
+            "Zdanie rośnie o kolejne kawałki. Weź wdech i czytaj na jednym oddechu jak najdalej – nie dobieraj powietrza w środku. Gdy zabraknie tchu, po prostu przestań. Liczy się, ile kawałków zmieścisz i czy ostatnie słowa są nadal wyraźne.", "breath"),
         COUNT("Liczenie na jednym oddechu", "🔢",
             "Weź oddech i licz na głos „jeden, dwa, trzy…” na jednym wydechu – głośno do samego końca.", "breath"),
         VOWEL("Długie „aaaa”", "🅰",
             "Weź głęboki oddech i wydłużaj „aaaa” tak długo, jak możesz – równo i mocno, do końca oddechu.", "voice"),
         ZONE("Zielona strefa głośności", "🟩",
             "Czytaj tekst na głos tak, by wskaźnik głośności był w zielonej strefie.", "voice"),
+        LOUD_STEPS("Schody głośności", "📶",
+            "Powiedz to samo słowo cztery razy, z krótką przerwą: bardzo cicho (prawie szeptem) – półgłosem – zwyczajnie – mocno, jak do kogoś w drugim pokoju. Nie krzycz – głos niesie oddech, a gardło zostaje luźne.", "voice"),
+        STACCATO("Staccato i legato", "🔘",
+            "Najpierw samogłoski osobno, krótko i wyraźnie: „a, o, e, u, i, y” – każda jak kropka. Krótka przerwa. Potem te same samogłoski płynnie, jednym ciągiem bez przerw: „aoeuiy”.", "voice"),
         EMOTION("Jedno zdanie – różne emocje", "🎭",
             "Przeczytaj to samo zdanie trzy razy, za każdym razem z inną emocją. Przesadzaj śmiało – to ćwiczenie melodii i głośności.", "melody"),
         GLIDE("Zjeżdżalnia tonu", "🎢",
             "Na „aaaa” przejedź głosem od najniższego do najwyższego tonu i z powrotem w dół.", "melody"),
+        PITCH_STEPS("Schody tonu", "🪜",
+            "Na jednej samogłosce wejdź po schodach: cztery stopnie w górę i trzy w dół (razem 7 dźwięków). Każdy dźwięk trzymaj równo przez chwilę, między dźwiękami krótka przerwa. Stopnie mają być wyraźne, ale niewielkie – bez wysiłku.", "melody"),
         INTONATION("Pytanie czy stwierdzenie", "❓",
             "Przeczytaj zdanie z właściwą intonacją: pytanie – ton w górę na końcu, stwierdzenie – w dół.", "melody"),
         SINGSONG("Liczenie śpiewnie", "🎵",
@@ -42,6 +50,8 @@ object VoiceContent {
             "Mów po jednej sylabie na każde uderzenie – podświetlona sylaba pokazuje, gdzie jesteś.", "melody"),
         PACING("Tablica tempa", "🟦",
             "Czytaj zdanie i przy każdym słowie dotknij kolejnego pola. Jedno słowo – jedno dotknięcie. To Ty nadajesz tempo – spokojnie i równo.", "melody"),
+        TEMPO_CHANGE("Przyspiesz i zwolnij", "⏩",
+            "Policz na głos od 1 do 10, płynnie zmieniając tempo: raz od bardzo wolnego do bardzo szybkiego, raz odwrotnie. W szybkim tempie każda liczba nadal ma być wyraźna.", "melody"),
         LOGOTOMY("Sylaby (logotomy)", "🔡",
             "Czytaj sylaby wyraźnie i równo, w spokojnym tempie. Każda sylaba osobno, z pracą warg i języka.", "art"),
         DDK("Pa-ta-ka", "🥁",
@@ -219,7 +229,35 @@ object VoiceContent {
         "Dostałem list z urzędu.", "Pada deszcz.", "Autobus właśnie odjechał.", "Wygrałam sto złotych.",
         "Kot przyniósł mysz.", "Zaprosili nas na wesele.", "Sklep jest już zamknięty.", "Ten film trwa trzy godziny.",
         "Sąsiedzi znowu robią remont.", "Mamy nowego wnuka.", "Klucze zostały w domu.", "Lekarz chce się ze mną zobaczyć.",
-        "Spadł pierwszy śnieg.", "To już ostatni kawałek ciasta."
+        "Spadł pierwszy śnieg.", "To już ostatni kawałek ciasta.",
+        // „nudne” teksty – przepisy, instrukcje, ogłoszenia: emocja musi przyjść z głosu, nie z treści
+        "Dodaj dwie łyżki cukru i dokładnie wymieszaj.", "Pociąg do Krakowa odjedzie z peronu drugiego.",
+        "Zupę gotujemy na małym ogniu dwadzieścia minut.", "Na drugim skrzyżowaniu skręć w lewo.",
+        "Biuro jest czynne od ósmej do szesnastej.", "Proszę zachować paragon do końca miesiąca.",
+        "Baterię w pilocie wymienia się co pół roku.", "Ciasto pieczemy w stu osiemdziesięciu stopniach."
+    )
+
+    // ---------------------------------------------------------------- schody głośności i tonu
+
+    val LOUD_STEP_WORDS = listOf("halo", "mama", "dzień dobry", "uwaga", "Ania", "dobranoc", "witaj", "obiad", "jestem tutaj", "proszę")
+    val LOUD_STEP_LABELS = listOf("bardzo cicho", "półgłosem", "zwyczajnie", "mocno")
+    val PITCH_STEP_VOWELS = listOf("a", "o", "e", "u", "i")
+    const val PITCH_STEP_NOTES = 7          // 4 w górę + 3 w dół
+
+    // ---------------------------------------------------------------- rosnące zdanie
+
+    /** Zdanie rosnące kawałek po kawałku – czytane na jednym oddechu jak najdalej. */
+    val GROWING_SENTENCES = listOf(
+        listOf("Rano idę do sklepu", "na końcu naszej ulicy", "po świeży chleb,", "masło i ser", "dla całej rodziny,",
+            "która czeka przy stole", "w ciepłej kuchni", "pachnącej kawą."),
+        listOf("Nasz rudy kot śpi", "na starej kanapie", "w dużym pokoju", "tuż obok okna", "z widokiem na ogród",
+            "pełen kolorowych kwiatów", "posadzonych przez babcię", "zeszłej wiosny."),
+        listOf("Wczoraj pojechaliśmy", "starym autobusem", "nad duże jezioro", "daleko za miastem,", "gdzie pływały łabędzie",
+            "białe jak śnieg,", "a dzieci karmiły je", "okruszkami chleba."),
+        listOf("Sąsiad z parteru", "naprawia rower", "przed naszym blokiem", "w każdą sobotę,", "gwiżdżąc wesołą melodię",
+            "i pozdrawiając", "wszystkich przechodzących", "znajomych z osiedla."),
+        listOf("Na rynku w miasteczku", "stoi stara studnia", "z kamienną cembrowiną,", "przy której latem", "siadają turyści",
+            "z lodami w rękach", "i słuchają muzyki", "z pobliskiej kawiarni.")
     )
 
     /** (polecenie, krótka nazwa) – po trzy losowe na jedną rundę. */

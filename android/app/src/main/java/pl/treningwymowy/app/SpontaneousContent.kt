@@ -76,6 +76,12 @@ object SpontaneousContent {
             "Posłuchaj rozmówcy. Oddaj sens jego słów własnymi słowami („Jeśli dobrze rozumiem…”) i zadaj jedno pytanie, które pogłębia temat.", "talk"),
         CALM_REPLY("Spokojnie pod ostrzałem", "🥋",
             "Ktoś jest zdenerwowany. Odpowiedz spokojnie, krok po kroku – przyciskiem przechodzisz do kolejnego kroku.", "talk"),
+        NAME("Zapamiętaj imię", "📛",
+            "Ktoś się przedstawia. Odpowiedz, używając jego imienia, nawiąż do tego, co powiedział, i zadaj pytanie. Imię powtórzone na głos łatwiej zapamiętać.", "talk"),
+        JOIN("Dołącz do rozmowy", "🙋",
+            "Obok rozmawia grupa ludzi. Włącz się: komentarz albo pytanie do tematu, przedstaw się i zapytaj, czy możesz dołączyć. Przyciskiem przechodzisz dalej.", "talk"),
+        GOODBYE("Zakończ z wdziękiem", "👋",
+            "Zakończ rozmowę tak, by zostawić dobre wrażenie: sygnał końca, wspólny temat na później, coś miłego i umówienie się na kontakt. Przyciskiem przechodzisz dalej.", "talk"),
         I_MESSAGE("Powiedz, co Ci przeszkadza", "🕊",
             "Powiedz spokojnie, co Ci przeszkadza: co się stało, jak się z tym czujesz i o co prosisz. Bez oskarżeń. Przyciskiem przechodzisz dalej.", "talk"),
         // --- humor ---
@@ -93,7 +99,53 @@ object SpontaneousContent {
     }
 
     /** Zadania z planem wypowiedzi zaznaczanym przyciskiem (kroki). */
-    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL)
+    val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL,
+        Task.JOIN, Task.GOODBYE)
+
+    // ------------------------------------------------- imię, dołączenie, pożegnanie
+
+    /** (imię, jak się przedstawia) – lektor czyta, użytkownik odpowiada z imieniem. */
+    val NAME_INTROS = listOf(
+        "Halina" to "Dzień dobry, jestem Halina. Prowadzę kwiaciarnię na rogu.",
+        "Marek" to "Cześć, mam na imię Marek. Wprowadziłem się niedawno pod siódemkę.",
+        "Zofia" to "Miło mi, Zofia. Uczę angielskiego w szkole przy parku.",
+        "Tomasz" to "Tomasz jestem. Przyjechałem tu na wakacje z Wrocławia.",
+        "Krystyna" to "Dzień dobry, Krystyna. Chodzę na te zajęcia od roku i bardzo je lubię.",
+        "Paweł" to "Cześć, jestem Paweł, kuzyn Ani. Gram z nią czasem w szachy.",
+        "Barbara" to "Barbara, bardzo mi miło. Ten ogródek obok jest mój.",
+        "Andrzej" to "Andrzej jestem, mieszkam piętro wyżej. Pewnie słyszy pan czasem mojego psa.",
+        "Ewa" to "Dzień dobry, mam na imię Ewa. Pracuję w bibliotece i organizuję tam spotkania.",
+        "Jerzy" to "Jerzy, emerytowany kolejarz. Lubię opowiadać o starych pociągach.",
+        "Magda" to "Hej, jestem Magda. Pierwszy raz przyszłam na ten spacer z przewodnikiem.",
+        "Stanisław" to "Stanisław, miło mi. Od lat zbieram grzyby w tych lasach."
+    )
+    val JOIN_SITUATIONS = listOf(
+        "Na imieninach u sąsiadki kilka osób rozmawia o wakacjach nad morzem.",
+        "W poczekalni dwie panie dyskutują o nowym rozkładzie autobusów.",
+        "Na spotkaniu w klubie seniora grupa rozmawia o ulubionych przepisach na ciasto.",
+        "Na weselu przy stole kilka osób wspomina, jak się poznali młodzi.",
+        "Przed kościołem sąsiedzi rozmawiają o remoncie ulicy.",
+        "Na działkach kilka osób porównuje swoje pomidory.",
+        "Na wycieczce grupa rozmawia o tym, gdzie zjeść obiad.",
+        "W pracy przy kawie koledzy rozmawiają o wczorajszym meczu."
+    )
+    val JOIN_STEPS = listOf("Komentarz albo pytanie do tematu rozmowy", "Przedstaw się", "Zapytaj, czy możesz dołączyć")
+    val JOIN_ASK = listOf("przyłączyć", "przyłączę", "dołączyć", "dołączę", "dosiąść", "dosiądę", "nie przeszkadzam",
+        "nie macie nic przeciwko", "nie mają państwo nic przeciwko", "mogę z wami", "mogę z państwem", "pozwolicie", "pozwolą państwo")
+    val GOODBYE_SITUATIONS = listOf(
+        "Rozmawiasz z sąsiadką na klatce schodowej, a za chwilę musisz wyjść do lekarza.",
+        "Na przyjęciu długo rozmawiasz z nowo poznaną osobą, a chcesz jeszcze przywitać się z gospodarzem.",
+        "Kolega dzwoni i opowiada o wakacjach, a Ty musisz już kończyć – obiad na gazie.",
+        "Po zajęciach rozmawiasz z osobą, która też lubi wędkowanie; zaraz odjeżdża Twój autobus.",
+        "Spotkałeś na targu dawnego znajomego ze szkoły; śpieszysz się na pociąg.",
+        "W poczekalni rozmawiałeś z sympatyczną panią, a właśnie wywołują Twoje nazwisko."
+    )
+    val GOODBYE_STEPS = listOf("Sygnał końca – np. „Bardzo miło mi się rozmawiało…”", "Wspólny temat na później – do czego wrócicie",
+        "Coś miłego na koniec", "Jak się skontaktujecie – „Zadzwonię…”, „Do zobaczenia w…”")
+    val END_SIGNALS = listOf("miło", "fajnie się", "dobrze się rozmawiało", "muszę już", "muszę lecieć", "muszę iść", "uciekam",
+        "na mnie już czas", "będę leciał", "będę leciała", "pora na mnie", "niestety muszę")
+    val CONTACT_WORDS = listOf("do zobaczenia", "do usłyszenia", "zadzwonię", "zadzwoń", "napiszę", "napisz", "spotkamy",
+        "zobaczymy się", "umówmy", "wpadnij", "wpadnę", "numer", "następnym razem", "w przyszłym tygodniu", "jutro")
 
     // ------------------------------------------------------- zadania z inspiracji książkami (materiał własny)
 

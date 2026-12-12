@@ -76,6 +76,11 @@ object ExerciseRegistry {
             Metric("after", "Melodia po śpiewaniu", "półt.", true), Metric("gain", "Zysk melodii", "półt.", true),
             Metric("sing", "Melodia śpiewnie", "półt.", true))),
         Info("MEANING", "Słowo brzmi jak znaczenie", "🔉", listOf(Metric("match", "Trafione", "%", true))),
+        Info("GROWING", "Rosnące zdanie", "🪜", listOf(Metric("parts", "Kawałki na oddechu", "", true), Metric("words", "Słowa", "", true))),
+        Info("LOUD_STEPS", "Schody głośności", "📶", listOf(Metric("range", "Rozpiętość", "dB", true), Metric("steps", "Wyraźne stopnie", "", true))),
+        Info("STACCATO", "Staccato i legato", "🔘", listOf(Metric("ok", "Udane", "%", true), Metric("legato", "Legato", "s", true))),
+        Info("PITCH_STEPS", "Schody tonu", "🪜", listOf(Metric("dir", "Trafione stopnie", "%", true), Metric("spread", "Nierówność stopni", "półt.", false))),
+        Info("TEMPO_CHANGE", "Przyspiesz i zwolnij", "⏩", listOf(Metric("ratio", "Zmiana tempa", "×", true))),
         Info("EMOTION", "Jedno zdanie – różne emocje", "🎭", listOf(
             Metric("pitchSpread", "Różnica tonu", "półt.", true), Metric("loudSpread", "Różnica głośności", "dB", true),
             Metric("range", "Melodia", "półt.", true))),
@@ -111,6 +116,9 @@ object ExerciseRegistry {
         SpontaneousContent.Task.I_MESSAGE -> "Spokojna prośba %"
         SpontaneousContent.Task.BREATH -> "Oddech przed odpowiedzią %"
         SpontaneousContent.Task.WORD_INJECT -> "Wplecione słowa %"
+        SpontaneousContent.Task.NAME -> "Imię i pytanie %"
+        SpontaneousContent.Task.JOIN -> "Dołączenie %"
+        SpontaneousContent.Task.GOODBYE -> "Pożegnanie %"
         SpontaneousContent.Task.STORY_START -> "Długość (słowa)"
         SpontaneousContent.Task.MORAL -> "Kroki planu %"
         SpontaneousContent.Task.SIMILAR -> "Podobieństwa %"

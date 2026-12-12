@@ -60,6 +60,9 @@ object VoiceExerciseAnalyzer {
         var noiseType = ""
         var noiseLevel = 0.0
         var meaning: VoiceContent.MeaningPair = VoiceContent.MEANING_PAIRS.first()
+        var growing: List<String> = VoiceContent.GROWING_SENTENCES.first()
+        var loudWord = ""
+        var tempoUp = true
     }
 
     /** Ocena nagrania. [pcm] – nagranie do rozpoznawania mowy (16 kHz, 16 bit), [raw] – surowy dźwięk do pomiarów. */
@@ -151,6 +154,138 @@ object VoiceExerciseAnalyzer {
                 o.card("Podpowiedź", "", m.tip, Tone.TEXT)
                 o.values = mapOf("match" to if (ok) 100.0 else 0.0)
                 o.detail = "${m.first} / ${m.second}"
+            }
+            Exercise.LOUD_STEPS -> {
+                val p = VoiceAnalysis.parts(raw, 4) ?: return null
+                val db = p.map { it.db }
+                val steps = (1 until 4).map { db[it] - db[it - 1] }
+                val ok = steps.count { it >= 2.5 }
+                val range = db.last() - db.first()
+                o.headline = when {
+                    ok == 3 -> "✅ Cztery wyraźne stopnie – od cichego do mocnego"
+                    ok == 2 -> "Prawie – jeden stopień zlał się z sąsiednim"
+                    else -> "Stopnie głośności były mało różne"
+                }
+                o.headlineTone = if (ok == 3) Tone.GOOD else Tone.WARN
+                o.card("Rozpiętość", "%.0f dB".format(range),
+                    if (range >= 15) "Szeroko – od cichego do mocnego głosu." else "Odważniej: pierwszy raz naprawdę cicho, ostatni pełnym głosem (bez krzyku).",
+                    if (range >= 15) Tone.GOOD else Tone.WARN)
+                VoiceContent.LOUD_STEP_LABELS.forEachIndexed { i, l ->
+                    val d = if (i == 0) null else steps[i - 1]
+                    o.card("${i + 1}. $l", if (d == null) "start" else "%+.0f dB".format(d),
+                        if (d == null) "Punkt wyjścia." else if (d >= 2.5) "Wyraźnie głośniej niż poprzednio." else "Za mała różnica względem poprzedniego stopnia.",
+                        if (d == null || d >= 2.5) Tone.GOOD else Tone.WARN)
+                }
+                o.chart = db; o.chartTitle = "Głośność kolejnych powtórzeń:"
+                o.values = mapOf("steps" to ok.toDouble(), "range" to range)
+                o.detail = "„${c.loudWord}”: %.0f dB".format(range)
+            }
+            Exercise.STACCATO -> {
+                val p = VoiceAnalysis.parts(raw, 0, minGap = 6) ?: return null
+                if (p.size < 2) return null
+                val leg = p.last()
+                val st = p.dropLast(1)
+                val shortOnes = st.count { it.durationSec <= 0.6 }
+                val stOk = st.size in 5..8 && shortOnes >= st.size - 1
+                val legOk = leg.durationSec >= 1.0
+                o.headline = when {
+                    stOk && legOk -> "✅ Kropki i jedna płynna linia"
+                    !stOk -> "Samogłoski osobno: rozdziel je wyraźniej"
+                    else -> "Część płynna była za krótka lub się rwała"
+                }
+                o.headlineTone = if (stOk && legOk) Tone.GOOD else Tone.WARN
+                o.card("Staccato", "${st.size} ${if (st.size in 2..4) "dźwięki" else "dźwięków"}",
+                    if (stOk) "Każda samogłoska osobno, krótko – tak ma być." else "Celem jest 6 krótkich, oddzielnych samogłosek z wyraźną ciszą między nimi.",
+                    if (stOk) Tone.GOOD else Tone.WARN)
+                o.card("Legato", "%.1f s".format(leg.durationSec),
+                    if (legOk) "Płynnie, bez przerw – samogłoski przechodzą jedna w drugą." else "Połącz samogłoski w jeden ciąg i nie przerywaj dźwięku – to jeden wydech.",
+                    if (legOk) Tone.GOOD else Tone.WARN)
+                o.values = mapOf("staccato" to st.size.toDouble(), "legato" to leg.durationSec, "ok" to if (stOk && legOk) 100.0 else 0.0)
+                o.detail = "${st.size} + %.1f s".format(leg.durationSec)
+            }
+            Exercise.PITCH_STEPS -> {
+                val n = VoiceContent.PITCH_STEP_NOTES
+                val p = VoiceAnalysis.parts(raw, n, minGap = 8) ?: return null
+                val hz = p.map { it.medianHz }
+                if (hz.any { it == null }) return null
+                val st = hz.map { 12 * kotlin.math.ln(it!! / hz[0]!!) / kotlin.math.ln(2.0) }
+                val diffs = (1 until n).map { st[it] - st[it - 1] }
+                val up = n / 2 + 1 - 1                          // 3 kroki w górę (1→4)
+                val dirOk = diffs.mapIndexed { i, d -> if (i < up) d >= 0.7 else d <= -0.7 }.count { it }
+                val sizes = diffs.map { kotlin.math.abs(it) }
+                val mean = sizes.average()
+                val spread = kotlin.math.sqrt(sizes.map { (it - mean) * (it - mean) }.average())
+                val steady = p.mapNotNull { it.rangeSt }.let { if (it.isEmpty()) null else it.average() }
+                o.headline = if (dirOk == n - 1) "✅ Wszystkie stopnie we właściwą stronę" else "Stopnie we właściwą stronę: $dirOk z ${n - 1}"
+                o.headlineTone = if (dirOk >= n - 2) Tone.GOOD else Tone.WARN
+                o.card("Wielkość stopnia", "%.1f półtonu".format(mean),
+                    when { mean < 1.0 -> "Bardzo małe stopnie – zrób je trochę wyraźniejsze."; mean > 4.5 -> "Duże skoki – wystarczą mniejsze stopnie, bez wysiłku."; else -> "Wygodna wielkość stopni." },
+                    if (mean in 1.0..4.5) Tone.GOOD else Tone.WARN)
+                o.card("Równość stopni", "±%.1f".format(spread),
+                    if (spread <= 1.0) "Stopnie podobnej wielkości – jak równe schody." else "Stopnie bardzo różnej wielkości – staraj się iść równymi krokami.",
+                    if (spread <= 1.0) Tone.GOOD else Tone.WARN)
+                steady?.let {
+                    o.card("Równy dźwięk", "%.1f półtonu".format(it),
+                        if (it <= 1.5) "Każdy stopień brzmi stabilnie." else "Dźwięk na stopniu „pływa” – trzymaj go równo przez chwilę.",
+                        if (it <= 1.5) Tone.GOOD else Tone.WARN)
+                }
+                o.chart = st; o.chartTitle = "Wysokość kolejnych dźwięków (półtony od pierwszego):"; o.chartUnit = "półt."
+                o.values = mapOf("dir" to 100.0 * dirOk / (n - 1), "step" to mean, "spread" to spread)
+                o.detail = "$dirOk/${n - 1}, stopień %.1f".format(mean)
+            }
+            Exercise.TEMPO_CHANGE -> {
+                val (peaks, _) = VoiceAnalysis.energyPeaks(raw) ?: return null
+                if (peaks.size < 8) return null
+                val iv = (1 until peaks.size).map { (peaks[it] - peaks[it - 1]) * 0.01 }
+                val k = maxOf(3, iv.size / 3)
+                fun med(l: List<Double>) = l.sorted()[l.size / 2]
+                val first = med(iv.take(k)); val last = med(iv.takeLast(k))
+                val ratio = if (c.tempoUp) first / last else last / first
+                val good = ratio >= 1.8
+                val dir = if (c.tempoUp) "przyspieszyłeś" else "zwolniłeś"
+                o.headline = if (good) "✅ Wyraźnie $dir – %.1f raza".format(ratio)
+                    else if (ratio >= 1.2) "Trochę $dir (%.1f raza) – śmiało przesadzaj".format(ratio)
+                    else "Tempo prawie się nie zmieniło"
+                o.headlineTone = if (good) Tone.GOOD else Tone.WARN
+                o.card("Początek", "%.1f syl/s".format(1 / first), if (c.tempoUp) "Na początku ma być bardzo wolno." else "Na początku ma być bardzo szybko.", Tone.TEXT)
+                o.card("Koniec", "%.1f syl/s".format(1 / last), if (c.tempoUp) "Na końcu bardzo szybko – ale wyraźnie." else "Na końcu bardzo wolno – rozciągaj sylaby.", Tone.TEXT)
+                o.card("Zmiana tempa", "%.1f×".format(ratio),
+                    if (good) "Świetna kontrola tempa – to przydaje się, by podkreślać ważne fragmenty wypowiedzi."
+                    else "Cel: co najmniej 2 razy szybciej (albo wolniej) na końcu niż na początku.", if (good) Tone.GOOD else Tone.WARN)
+                o.values = mapOf("ratio" to ratio, if (c.tempoUp) "up" to ratio else "down" to ratio)
+                o.detail = (if (c.tempoUp) "przyspieszanie" else "zwalnianie") + " %.1f×".format(ratio)
+            }
+            Exercise.GROWING -> {
+                val parts = c.growing
+                val text = parts.joinToString(" ")
+                val tokens = SentenceMatcher.tokens(text)
+                val grammar = (tokens + ExerciseLists.DEFAULT_WORDS).map { WordMatcher.normalize(it) }.distinct()
+                val hyp = VoskEngine.recognize(pcm, grammar)
+                val ev = SentenceMatcher.evaluate(text, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
+                val reached = VoiceAnalysis.wordsReached(ev.words)
+                var acc = 0
+                val ends = parts.map { acc += SentenceMatcher.tokens(it).size; acc }
+                val done = ends.count { it <= reached }
+                val prevBest = SpontaneousHistory.load(app).filter { it.task == "GROWING" }.mapNotNull { it.value("parts") }.maxOrNull()
+                o.headline = if (done > 0) "Na jednym oddechu: $done z ${parts.size} kawałków" else "Nie udało się przeczytać pierwszego kawałka"
+                o.headlineTone = if (done > 0) Tone.GOOD else Tone.WARN
+                o.card("Zdanie", if (done > 0) "do „${parts[done - 1].trimEnd(',', '.')}”" else "—",
+                    when {
+                        done == parts.size -> "🎉 Całe zdanie na jednym oddechu!"
+                        prevBest == null -> "Pierwszy wynik. Następnym razem spróbuj o jeden kawałek dalej."
+                        done > prevBest -> "🎉 Nowy rekord! Poprzednio: ${prevBest.toInt()}."
+                        else -> "Rekord: ${prevBest.toInt()} kawałków."
+                    }, Tone.GOOD)
+                val tailBad = ev.words.take(reached).takeLast(3).count {
+                    it.status == SentenceMatcher.WordStatus.UNCLEAR || it.status == SentenceMatcher.WordStatus.WRONG
+                }
+                o.card("Końcówka", if (tailBad == 0) "wyraźnie" else "słabnie",
+                    if (tailBad == 0) "Ostatnie słowa nadal czytelne – dobrze gospodarujesz powietrzem."
+                    else "Ostatnie słowa robiły się niewyraźne – lepiej skończyć kawałek wcześniej, ale czysto.",
+                    if (tailBad == 0) Tone.GOOD else Tone.WARN)
+                o.colored = growingSegs(parts, reached, ev.words)
+                o.values = mapOf("parts" to done.toDouble(), "words" to reached.toDouble())
+                o.detail = "$done/${parts.size}"
             }
             Exercise.INTONATION -> {
                 val i = VoiceAnalysis.intonation(raw) ?: return null
@@ -587,6 +722,27 @@ object VoiceExerciseAnalyzer {
             }
             Seg(if (i < RelaxContent.BREATH_WORDS.size - 1) "$w, " else w, tone, bold = i == reached - 1)
         }
+
+    /** Rosnące zdanie: kawałki rozdzielone „/”; po próbie przeczytane na zielono, reszta szara. */
+    fun growingSegs(parts: List<String>, reached: Int, checks: List<SentenceMatcher.WordCheck>? = null): List<Seg> {
+        val out = ArrayList<Seg>()
+        var i = 0
+        parts.forEachIndexed { pi, part ->
+            for (w in part.split(" ").filter { it.isNotBlank() }) {
+                val st = checks?.getOrNull(i)?.status
+                val tone = when {
+                    reached < 0 -> Tone.TEXT
+                    i >= reached -> Tone.SECONDARY
+                    st == SentenceMatcher.WordStatus.UNCLEAR || st == SentenceMatcher.WordStatus.WRONG -> Tone.WARN
+                    else -> Tone.GOOD
+                }
+                out += Seg("$w ", tone)
+                i++
+            }
+            if (pi < parts.size - 1) out += Seg("/ ", Tone.ACCENT, bold = true)
+        }
+        return out
+    }
 
     fun words(h: VoskEngine.Hypothesis): List<SpeechMetrics.Word> = h.words.indices.mapNotNull { i ->
         val s = h.starts.getOrNull(i) ?: return@mapNotNull null

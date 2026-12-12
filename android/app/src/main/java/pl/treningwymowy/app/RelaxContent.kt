@@ -150,6 +150,93 @@ object RelaxContent {
                 Step("Połóż dłoń na brzuchu. Wyobraź sobie, że jesteś psem, który odpowiada innemu psu.", 6),
                 Step("Poszczekaj krótko i energicznie: „hau! hau-hau!”. Poczuj, jak brzuch podskakuje pod dłonią.", 15),
                 Step("Odpocznij i oddychaj swobodnie.", 8)
+            )),
+        Session("Jeden świadomy oddech", "🫧",
+            "Najkrótsza przerwa w ciągu dnia: jeden uważny oddech i chwila zauważenia siebie. Dobrze robić to 2–3 razy dziennie, gdziekolwiek jesteś.", listOf(
+                Step("Zatrzymaj się na chwilę, tam gdzie jesteś. Nic nie musisz zmieniać.", 5),
+                Step("Weź jeden spokojny, świadomy wdech… i wydech.", 0,
+                    Pacer(4, 1, 6, reps = 1, inhaleLabel = "Świadomy wdech", holdLabel = "Chwila", exhaleLabel = "Powolny wydech")),
+                Step("Zauważ: jak się teraz czujesz? Gdzie w ciele czujesz oddech?", 8),
+                Step("To wszystko. Możesz wrócić do swoich spraw – trochę bardziej obecny.", 4)
+            )),
+        Session("Żuchwa, język, oddech", "🔍",
+            "Minutowy przegląd napięć. Często zaciskamy zęby i spłycamy oddech, sami o tym nie wiedząc – a to męczy głos.", listOf(
+                Step("Zauważ swoją żuchwę. Czy zęby są zaciśnięte? Pozwól im się lekko rozsunąć.", 8),
+                Step("Zauważ język. Czy jest przyklejony do podniebienia? Niech leży miękko na dnie ust.", 8),
+                Step("Zauważ ramiona. Jeśli są uniesione – opuść je.", 6),
+                Step("Zauważ oddech. Czy jest płytki, gdzieś pod szyją? Pozwól mu zejść niżej, do brzucha.", 0,
+                    Pacer(4, 0, 6, reps = 4, inhaleLabel = "Wdech do brzucha", exhaleLabel = "Wydech – puść napięcie")),
+                Step("Zapytaj siebie: czy to napięcie było mi teraz potrzebne? Zapamiętaj to luźne uczucie.", 7)
+            )),
+        Session("Oddech naprzemienny", "🔄",
+            "Spokojny oddech na zmianę przez jedną i drugą dziurkę nosa – wycisza i porządkuje myśli. Pomiń, jeśli masz zatkany nos.", listOf(
+                Step("Usiądź prosto, głowa lekko pochylona. Prawą dłoń unieś do nosa: kciuk przy prawej dziurce, palec środkowy przy lewej.", 8),
+                Step("Zatkaj kciukiem prawą dziurkę i zrób spokojny wydech lewą.", 6),
+                Step("Teraz rytm: wdech tą samą dziurką, potem zmień palec i wydech drugą. Dziurkę zmieniasz zawsze po wdechu.", 0,
+                    Pacer(4, 0, 6, rest = 1, reps = 8, inhaleLabel = "Wdech tą samą dziurką", exhaleLabel = "Zmień palec – wydech drugą")),
+                Step("Opuść dłoń i oddychaj swobodnie obiema dziurkami. Zauważ, czy jest spokojniej.", 8)
+            )),
+        Session("Dwadzieścia oddechów", "⭕",
+            "Oddech połączony: wdech przechodzi w wydech bez przerwy, co piąty oddech głębszy. Uczy uważności – myśli uciekają, a Ty wracasz do oddechu. Jeśli zakręci się w głowie, przerwij i oddychaj zwyczajnie.", listOf(
+                Step("Stań lub usiądź wygodnie. Oddychaj nosem, łącząc wdech z wydechem jak koło.", 5),
+                Step("Cztery spokojne oddechy.", 0, Pacer(3, 0, 3, reps = 4, inhaleLabel = "Wdech", exhaleLabel = "Wydech")),
+                Step("Piąty – głębszy.", 0, Pacer(5, 0, 5, reps = 1, inhaleLabel = "Głęboki wdech", exhaleLabel = "Długi wydech")),
+                Step("Znowu cztery.", 0, Pacer(3, 0, 3, reps = 4, inhaleLabel = "Wdech", exhaleLabel = "Wydech")),
+                Step("Głębiej.", 0, Pacer(5, 0, 5, reps = 1, inhaleLabel = "Głęboki wdech", exhaleLabel = "Długi wydech")),
+                Step("Cztery.", 0, Pacer(3, 0, 3, reps = 4, inhaleLabel = "Wdech", exhaleLabel = "Wydech")),
+                Step("Głębiej.", 0, Pacer(5, 0, 5, reps = 1, inhaleLabel = "Głęboki wdech", exhaleLabel = "Długi wydech")),
+                Step("Ostatnie cztery.", 0, Pacer(3, 0, 3, reps = 4, inhaleLabel = "Wdech", exhaleLabel = "Wydech")),
+                Step("I najgłębszy na koniec.", 0, Pacer(5, 1, 6, reps = 1, inhaleLabel = "Głęboki wdech", exhaleLabel = "Długi wydech")),
+                Step("Oddychaj swobodnie. Ile razy myśli uciekły? To normalne – ważne, że wracałeś.", 8)
+            )),
+        Session("Korzenie", "🌳",
+            "Oddech ugruntowujący: wyobrażenie korzeni pomaga poczuć pewny grunt pod nogami – dobre przed stresującą sytuacją. Na siedząco, na stojąco albo w czasie spaceru.", listOf(
+                Step("Postaw stopy płasko na podłodze. Poczuj, jak ciało się na nich opiera.", 6),
+                Step("Wyobraź sobie, że ze stóp wyrastają długie, mocne korzenie i sięgają głęboko w ziemię.", 8),
+                Step("Z wdechem czerp przez korzenie spokój i siłę aż po czubek głowy. Z wydechem oddawaj ziemi napięcie.", 0,
+                    Pacer(4, 0, 6, rest = 1, reps = 7, inhaleLabel = "Wdech – siła z ziemi", exhaleLabel = "Wydech – oddaj napięcie")),
+                Step("Poczuj ciężar ciała i stabilność. Z tym uczuciem możesz iść dalej.", 6)
+            )),
+        Session("Szybko i wolno", "🐇",
+            "Krótkie doświadczenie: szybki oddech pobudza, wolny uspokaja. Sprawdź na sobie, jak tempo oddechu zmienia samopoczucie. Przy zawrotach głowy od razu zwolnij.", listOf(
+                Step("Zauważ, jak się teraz czujesz.", 5),
+                Step("Przez chwilę oddychaj żwawo, krótko, nosem.", 0,
+                    Pacer(1, 0, 1, reps = 10, inhaleLabel = "Wdech", exhaleLabel = "Wydech")),
+                Step("Zatrzymaj się. Co czujesz? Może więcej energii, może szybsze serce.", 7),
+                Step("Teraz bardzo spokojnie i wolno.", 0,
+                    Pacer(4, 0, 7, rest = 1, reps = 6, inhaleLabel = "Powolny wdech", exhaleLabel = "Bardzo długi wydech")),
+                Step("Porównaj: co się zmieniło? Ten spokojny rytm możesz wywołać zawsze, gdy chcesz się wyciszyć.", 8)
+            )),
+        Session("Oddech w marszu", "🚶",
+            "Na spacerze: dopasuj oddech do kroków, wydech zawsze dłuższy niż wdech. Oddychaj nosem. Jeden krok – mniej więcej jedna sekunda.", listOf(
+                Step("Idź swobodnym, trochę szybszym niż zwykle krokiem.", 6),
+                Step("Wdech na dwa kroki, wydech na cztery.", 0,
+                    Pacer(2, 0, 4, reps = 6, inhaleLabel = "Wdech – 2 kroki", exhaleLabel = "Wydech – 4 kroki")),
+                Step("Teraz wdech na trzy kroki, wydech na sześć.", 0,
+                    Pacer(3, 0, 6, reps = 5, inhaleLabel = "Wdech – 3 kroki", exhaleLabel = "Wydech – 6 kroków")),
+                Step("Trudniej: wdech na trzy, zatrzymanie na jeden krok, wydech na osiem.", 0,
+                    Pacer(3, 1, 8, reps = 4, inhaleLabel = "Wdech – 3 kroki", holdLabel = "Zatrzymaj – 1 krok", exhaleLabel = "Wydech – 8 kroków")),
+                Step("Wróć do swobodnego oddechu i idź dalej swoim tempem.", 6)
+            )),
+        Session("Słomka i świeczki", "🥤",
+            "Trzy zabawy oddechem, które wzmacniają mięśnie oddechowe i uczą panowania nad wydechem.", listOf(
+                Step("Ułóż usta, jakbyś piła przez słomkę resztkę soku. Wciągaj powietrze przez wąską szczelinę warg, wypuszczaj swobodnie.", 0,
+                    Pacer(4, 0, 4, rest = 1, reps = 5, inhaleLabel = "Wdech przez „słomkę”", exhaleLabel = "Swobodny wydech")),
+                Step("Teraz tort urodzinowy: weź wdech i zdmuchuj świeczki krótkimi, mocnymi „fu!” – jedna po drugiej. Kilka razy.", 15),
+                Step("A teraz zdyszany piesek: szybkie, płytkie oddechy z otwartymi ustami, potem coraz wolniej.", 10),
+                Step("Odpocznij. Oddychaj spokojnie przez nos.", 6)
+            )),
+        Session("Dobieranie powietrza", "🪜",
+            "Ćwiczenie kontroli oddechu: wypuszczasz trochę powietrza, dobierasz po troszku i kończysz długim wydechem. Oddychaj nosem, ramiona nieruchome.", listOf(
+                Step("Weź spokojny wdech nosem.", 3),
+                Step("Wypuść nosem trochę powietrza – tylko część.", 3),
+                Step("Dobierz troszkę powietrza nosem.", 3),
+                Step("I jeszcze troszkę.", 3),
+                Step("Teraz długi, równy wydech nosem – licz w myślach do dziesięciu.", 10),
+                Step("Odpocznij chwilę. I jeszcze raz: spokojny wdech.", 4),
+                Step("Wypuść trochę… dobierz… dobierz jeszcze…", 8),
+                Step("Długi wydech, do dziesięciu albo dalej.", 11),
+                Step("Oddychaj swobodnie.", 5)
             ))
     )
 
