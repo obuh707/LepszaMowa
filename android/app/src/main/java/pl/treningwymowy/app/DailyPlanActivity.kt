@@ -35,21 +35,21 @@ class DailyPlanActivity : AppCompatActivity() {
 
     private val items by lazy {
         listOf(
-            Item("RELAX", "Rozgrzewka: rozluźnienie", "🧘", 1) {
+            Item("RELAX", tr("Rozgrzewka: rozluźnienie", "Warm-up: relaxation"), "🧘", 1) {
                 startActivity(Intent(this, RelaxActivity::class.java).putExtra(RelaxActivity.EXTRA_SESSION, 0))
             },
-            Item("VOWEL", "Długie „aaaa”", "🅰", 3) { voice(VoiceContent.Exercise.VOWEL) },
+            Item("VOWEL", tr("Długie „aaaa”", "Long “aaah”"), "🅰", 3) { voice(VoiceContent.Exercise.VOWEL) },
             Item("DDK", "Pa-ta-ka", "🥁", 1) { voice(VoiceContent.Exercise.DDK) },
-            Item("ZONE", "Zielona strefa głośności", "🟩", 1) { voice(VoiceContent.Exercise.ZONE) },
-            Item("SENTENCES", "5 zdań do przeczytania", "📝", 1) {
+            Item("ZONE", tr("Zielona strefa głośności", "Green loudness zone"), "🟩", 1) { voice(VoiceContent.Exercise.ZONE) },
+            Item("SENTENCES", tr("5 zdań do przeczytania", "5 sentences to read"), "📝", 1) {
                 val five = ExerciseLists.load(this, ExerciseLists.MODE_SENTENCES).shuffled().take(5)
                 startActivity(Intent(this, MainActivity::class.java)
                     .putExtra(MainActivity.EXTRA_MODE, ExerciseLists.MODE_SENTENCES)
                     .putStringArrayListExtra(MainActivity.EXTRA_WORDS, ArrayList(five))
-                    .putExtra(MainActivity.EXTRA_LIST_NAME, "Plan dnia")
+                    .putExtra(MainActivity.EXTRA_LIST_NAME, tr("Plan dnia", "Daily plan"))
                     .putExtra(MainActivity.EXTRA_HISTORY_KEY, "SENTENCES"))
             },
-            Item("QUESTION", "Pytanie otwarte", "💬", 1) {
+            Item("QUESTION", tr("Pytanie otwarte", "Open question"), "💬", 1) {
                 startActivity(Intent(this, SpontaneousActivity::class.java)
                     .putExtra(SpontaneousActivity.EXTRA_TASK, SpontaneousContent.Task.QUESTION.name))
             }
@@ -75,7 +75,7 @@ class DailyPlanActivity : AppCompatActivity() {
         daysText = TextView(this).apply { textSize = 18f; setTextColor(color(R.color.text)); setPadding(0, dp(4), 0, dp(8)) }
         root.addView(daysText)
         root.addView(TextView(this).apply {
-            text = "Dzisiejszy zestaw (ok. 10 minut). Dotknij ćwiczenia, aby je zacząć:"
+            text = tr("Dzisiejszy zestaw (ok. 10 minut). Dotknij ćwiczenia, aby je zacząć:", "Today’s set (about 10 minutes). Tap an exercise to start it:")
             textSize = 16f; setTextColor(color(R.color.text_secondary))
         })
         itemsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -95,7 +95,7 @@ class DailyPlanActivity : AppCompatActivity() {
         }
         root.addView(reminderCheck)
         root.addView(Button(this).apply {
-            text = "Zmień godzinę przypomnienia"
+            text = tr("Zmień godzinę przypomnienia", "Change reminder time")
             isAllCaps = false
             setOnClickListener {
                 TimePickerDialog(this@DailyPlanActivity, { _, h, m ->
@@ -124,7 +124,7 @@ class DailyPlanActivity : AppCompatActivity() {
     }
 
     private fun updateReminderText() {
-        reminderCheck.text = "Przypominaj codziennie o %d:%02d".format(Reminder.hour(this), Reminder.minute(this))
+        reminderCheck.text = tr("Przypominaj codziennie o %d:%02d", "Remind me every day at %d:%02d").format(Reminder.hour(this), Reminder.minute(this))
     }
 
     private fun askNotificationPermission() {
@@ -140,13 +140,13 @@ class DailyPlanActivity : AppCompatActivity() {
         val todays = history.filter { SpontaneousHistory.dayStart(it.time) == today }
 
         val streak = SpontaneousHistory.streak(this)
-        streakText.text = if (streak > 0) "🔥 $streak ${if (streak == 1) "dzień" else "dni"} z rzędu" else "Zacznij serię już dziś!"
+        streakText.text = if (streak > 0) tr("🔥 $streak ${if (streak == 1) "dzień" else "dni"} z rzędu", "🔥 $streak ${if (streak == 1) "day" else "days"} in a row") else tr("Zacznij serię już dziś!", "Start a streak today!")
 
         // ostatnie 14 dni
         val active = SpontaneousHistory.activeDays(this)
         val c = Calendar.getInstance()
         c.add(Calendar.DAY_OF_YEAR, -13)
-        val sb = StringBuilder("Ostatnie 2 tygodnie:  ")
+        val sb = StringBuilder(tr("Ostatnie 2 tygodnie:  ", "Last 2 weeks:  "))
         repeat(14) {
             sb.append(if (SpontaneousHistory.dayStart(c.timeInMillis) in active) "🟢" else "⚪")
             c.add(Calendar.DAY_OF_YEAR, 1)
@@ -171,7 +171,7 @@ class DailyPlanActivity : AppCompatActivity() {
             })
         }
         if (doneAll) itemsBox.addView(TextView(this).apply {
-            text = "🎉 Plan na dziś wykonany – brawo!"
+            text = tr("🎉 Plan na dziś wykonany – brawo!", "🎉 Today’s plan done – well done!")
             textSize = 20f; setTypeface(typeface, Typeface.BOLD); setTextColor(color(R.color.good))
             setPadding(0, dp(10), 0, 0)
         })

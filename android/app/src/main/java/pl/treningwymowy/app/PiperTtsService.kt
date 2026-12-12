@@ -45,13 +45,14 @@ class PiperTtsService : TextToSpeechService() {
     }
 
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
-        val pl = lang.equals("pol", true) || lang.equals("pl", true)
-        if (!pl) return TextToSpeech.LANG_NOT_SUPPORTED
+        val ok = if (Lang.EN) lang.equals("eng", true) || lang.equals("en", true)
+                 else lang.equals("pol", true) || lang.equals("pl", true)
+        if (!ok) return TextToSpeech.LANG_NOT_SUPPORTED
         if (PiperVoices.ALL.none { PiperVoices.installed(this, it) }) return TextToSpeech.LANG_MISSING_DATA
         return if (country.isNullOrEmpty()) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_COUNTRY_AVAILABLE
     }
 
-    override fun onGetLanguage(): Array<String> = arrayOf("pol", "POL", "")
+    override fun onGetLanguage(): Array<String> = if (Lang.EN) arrayOf("eng", "USA", "") else arrayOf("pol", "POL", "")
 
     override fun onLoadLanguage(lang: String?, country: String?, variant: String?): Int =
         onIsLanguageAvailable(lang, country, variant)

@@ -19,12 +19,12 @@ import java.net.URL
  */
 object PiperVoices {
 
-    class Voice(val id: String, val name: String, val about: String, val sizeMb: Int) {
-        val folder get() = "vits-piper-pl_PL-$id-int8"
+    class Voice(val id: String, val name: String, val about: String, val sizeMb: Int, val locale: String = "pl_PL") {
+        val folder get() = "vits-piper-$locale-$id-int8"
         val url get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$folder.tar.bz2"
     }
 
-    val ALL = listOf(
+    private val ALL_PL = listOf(
         Voice("gosia-medium", "Gosia", "kobiecy", 20),
         Voice("zenski_wg_glos-medium", "Żeński", "kobiecy", 20),
         Voice("justyna_wg_glos-medium", "Justyna", "kobiecy", 20),
@@ -34,8 +34,25 @@ object PiperVoices {
         Voice("bass-high", "Bass", "męski, wyższa jakość (wolniejszy)", 34)
     )
 
+    /** English voices (sherpa-onnx int8 builds of Piper voices). */
+    private val ALL_EN = listOf(
+        Voice("amy-medium", "Amy", "female, American", 20, "en_US"),
+        Voice("lessac-medium", "Lessac", "female, American", 20, "en_US"),
+        Voice("kristin-medium", "Kristin", "female, American", 20, "en_US"),
+        Voice("hfc_female-medium", "Hannah", "female, American", 20, "en_US"),
+        Voice("cori-medium", "Cori", "female, British", 20, "en_GB"),
+        Voice("ryan-medium", "Ryan", "male, American", 20, "en_US"),
+        Voice("joe-medium", "Joe", "male, American", 20, "en_US"),
+        Voice("hfc_male-medium", "Henry", "male, American", 20, "en_US"),
+        Voice("alan-medium", "Alan", "male, British", 20, "en_GB"),
+        Voice("lessac-high", "Lessac HD", "female, higher quality (slower)", 34, "en_US")
+    )
+
+    val ALL: List<Voice> = byLang(ALL_PL, ALL_EN)
+
     /** Zdanie do próbki głosu. */
-    const val SAMPLE = "Dzień dobry! Tak brzmi mój głos. Przeczytaj ze mną kilka słów."
+    val SAMPLE: String = tr("Dzień dobry! Tak brzmi mój głos. Przeczytaj ze mną kilka słów.",
+        "Hello! This is how my voice sounds. Let's read a few words together.")
 
     private const val PREFS = "piper"
 
@@ -62,7 +79,7 @@ object PiperVoices {
     fun paths(ctx: Context, v: Voice): Paths {
         val d = dir(ctx, v)
         val model = d.listFiles()?.firstOrNull { it.name.endsWith(".onnx") }
-            ?: throw IOException("Brak pliku modelu głosu ${v.name}.")
+            ?: throw IOException(tr("Brak pliku modelu głosu ${v.name}.", "Voice model file for ${v.name} is missing."))
         return Paths(model.absolutePath, File(d, "tokens.txt").absolutePath, File(d, "espeak-ng-data").absolutePath)
     }
 
@@ -90,7 +107,7 @@ object PiperVoices {
                 c.instanceFollowRedirects = false
                 val code = c.responseCode
                 if (code in 300..399 && hops++ < 5) { url = URL(url, c.getHeaderField("Location")); c.disconnect(); continue }
-                if (code !in 200..299) throw IOException("Serwer odpowiedział kodem $code.")
+                if (code !in 200..299) throw IOException(tr("Serwer odpowiedział kodem $code.", "The server responded with code $code."))
                 break
             }
             val total = c.contentLengthLong
@@ -98,7 +115,7 @@ object PiperVoices {
             var lastReport = 0L
             val counting = object : FilterInputStream(c.inputStream) {
                 override fun read(b: ByteArray, off: Int, len: Int): Int {
-                    if (cancelled()) throw IOException("Przerwano pobieranie.")
+                    if (cancelled()) throw IOException(tr("Przerwano pobieranie.", "Download cancelled."))
                     val n = super.read(b, off, len)
                     if (n > 0) { done += n; if (done - lastReport > 256 * 1024) { lastReport = done; progress(done, total) } }
                     return n
@@ -112,7 +129,7 @@ object PiperVoices {
                     val rel = e.name.substringAfter('/', "")
                     if (rel.isEmpty()) continue
                     val out = File(base, rel).canonicalFile
-                    if (!out.path.startsWith(base.path + File.separator)) throw IOException("Nieprawidłowa ścieżka w archiwum.")
+                    if (!out.path.startsWith(base.path + File.separator)) throw IOException(tr("Nieprawidłowa ścieżka w archiwum.", "Invalid path in archive."))
                     if (e.isDirectory) { out.mkdirs(); continue }
                     out.parentFile?.mkdirs()
                     out.outputStream().use { copy(tar, it) }
@@ -120,11 +137,11 @@ object PiperVoices {
             }
             c.disconnect()
             progress(total.coerceAtLeast(done), total)
-            if (tmp.listFiles()?.none { it.name.endsWith(".onnx") } != false) throw IOException("Archiwum nie zawiera modelu głosu.")
+            if (tmp.listFiles()?.none { it.name.endsWith(".onnx") } != false) throw IOException(tr("Archiwum nie zawiera modelu głosu.", "The archive does not contain a voice model."))
             File(tmp, ".ok").writeText(v.id)
             val dest = dir(ctx, v)
             dest.deleteRecursively()
-            if (!tmp.renameTo(dest)) throw IOException("Nie udało się zapisać głosu.")
+            if (!tmp.renameTo(dest)) throw IOException(tr("Nie udało się zapisać głosu.", "Could not save the voice."))
         } catch (e: Exception) {
             tmp.deleteRecursively()
             throw if (e is IOException) e else IOException(e.message ?: e.javaClass.simpleName, e)

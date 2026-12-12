@@ -13,5 +13,5 @@ fun Unsplash.loadBitmap(url: String, maxDim: Int = 1400): Bitmap {
     var sample = 1
     while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) sample *= 2
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        ?: throw IOException("Nie udało się odczytać zdjęcia.")
+        ?: throw IOException(tr("Nie udało się odczytać zdjęcia.", "Could not read the photo."))
 }

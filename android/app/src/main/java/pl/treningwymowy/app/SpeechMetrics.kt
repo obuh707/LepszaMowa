@@ -38,14 +38,17 @@ object SpeechMetrics {
     private const val RATE = 16000
     private const val FRAME_SEC = 0.01
 
-    val FILLERS = setOf("y", "yy", "yyy", "yyyy", "e", "ee", "eee", "eeee", "m", "mm", "mmm",
-        "hmm", "em", "eh", "ehm", "yhm")
+    val FILLERS: Set<String> = byLang(setOf("y", "yy", "yyy", "yyyy", "e", "ee", "eee", "eeee", "m", "mm", "mmm",
+        "hmm", "em", "eh", "ehm", "yhm"),
+        setOf("um", "umm", "uh", "uhh", "uhm", "er", "erm", "eh", "ah", "hmm", "hm", "mm", "mmm", "huh"))
 
     fun isFiller(w: String) = WordMatcher.normalize(w) in FILLERS
 
     /** Słowa i zwroty-wypełniacze („protezy językowe”) – najpierw dłuższe zwroty. */
-    val VERBAL_FILLERS = listOf("tak jakby", "jak gdyby", "że tak powiem", "tak naprawdę", "po prostu",
-        "w sumie", "w ogóle", "no więc", "jakby", "generalnie", "kurczę", "wiesz", "znaczy")
+    val VERBAL_FILLERS: List<String> = byLang(listOf("tak jakby", "jak gdyby", "że tak powiem", "tak naprawdę", "po prostu",
+        "w sumie", "w ogóle", "no więc", "jakby", "generalnie", "kurczę", "wiesz", "znaczy"),
+        listOf("you know what i mean", "you know", "i mean", "sort of", "kind of", "to be honest", "at the end of the day",
+            "basically", "actually", "literally", "honestly", "whatever", "like"))
 
     fun countVerbalFillers(words: List<String>): Map<String, Int> {
         val t = words.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }
@@ -195,7 +198,11 @@ object SpeechMetrics {
     }
 
     /** Krótkie słowa pomijane przy liczeniu słów z kategorii. */
-    val FUNCTION_WORDS = setOf("i", "a", "o", "w", "z", "na", "to", "jest", "są", "jeszcze", "też",
+    val FUNCTION_WORDS: Set<String> = byLang(setOf("i", "a", "o", "w", "z", "na", "to", "jest", "są", "jeszcze", "też",
         "potem", "no", "tak", "nie", "co", "i", "albo", "lub", "ten", "ta", "te", "mam", "się",
-        "już", "może", "chyba", "tam", "że", "jak", "czy", "do", "od", "po", "przez")
+        "już", "może", "chyba", "tam", "że", "jak", "czy", "do", "od", "po", "przez"),
+        setOf("a", "an", "the", "and", "or", "but", "so", "of", "in", "on", "at", "to", "for", "with", "from", "by",
+            "is", "are", "was", "were", "be", "been", "am", "it", "it's", "this", "that", "these", "those", "there",
+            "then", "also", "too", "yes", "no", "not", "what", "i", "i'm", "me", "my", "you", "he", "she", "we",
+            "they", "have", "has", "had", "do", "does", "did", "maybe", "well", "just", "very", "like", "okay", "oh"))
 }

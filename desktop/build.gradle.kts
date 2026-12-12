@@ -38,15 +38,18 @@ dependencies {
 val shared = listOf(
     "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
     "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
-    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm", "PiperVoices"
+    "SpontaneousHistory", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm", "PiperVoices", "Lang",
+    "WordSetsEn", "SpontaneousContentEn", "VoiceContentEn", "RelaxContentEn"
 )
 
 sourceSets {
     main {
         kotlin {
             srcDir("../android/app/src/main/java")
+            srcDir("../android/app/src/pl/java")   // język: wersja na Windows jest polska (AppLanguage.kt)
             include("pl/lepszamowa/**", "android/**")
             shared.forEach { include("pl/treningwymowy/app/$it.kt") }
+            include("pl/treningwymowy/app/AppLanguage.kt")
         }
     }
 }

@@ -10,8 +10,8 @@ object RelaxContent {
     /** Rytm oddechu w sekundach. */
     class Pacer(
         val inhale: Int, val hold: Int, val exhale: Int, val rest: Int = 0, val reps: Int = 5,
-        val inhaleLabel: String = "Wdech nosem", val exhaleLabel: String = "Wydech ustami",
-        val holdLabel: String = "Zatrzymaj"
+        val inhaleLabel: String = tr("Wdech nosem", "In through the nose"), val exhaleLabel: String = tr("Wydech ustami", "Out through the mouth"),
+        val holdLabel: String = tr("Zatrzymaj", "Hold")
     )
 
     class Step(val text: String, val seconds: Int = 0, val pacer: Pacer? = null)
@@ -19,14 +19,14 @@ object RelaxContent {
     class Session(val title: String, val icon: String, val intro: String, val steps: List<Step>)
 
     /** Minuta spokojnego oddechu przed sesją: wydech dłuższy niż wdech. */
-    val WARMUP = Session("Spokojny oddech", "🌬", "Minuta wyciszenia przed ćwiczeniami.", listOf(
+    private val WARMUP_PL = Session("Spokojny oddech", "🌬", "Minuta wyciszenia przed ćwiczeniami.", listOf(
         Step("Usiądź wygodnie, opuść ramiona i rozluźnij twarz.", 4),
         Step("Oddychaj w rytm koła – wydech dłuższy niż wdech.", 0,
             Pacer(4, 0, 6, reps = 6, inhaleLabel = "Spokojny wdech nosem", exhaleLabel = "Długi wydech ustami")),
         Step("Dobrze. Zaczynamy – spokojnie, bez pośpiechu.", 3)
     ))
 
-    val SESSIONS = listOf(
+    private val SESSIONS_PL = listOf(
         Session("Rozluźnienie całego ciała", "🧘",
             "Krótkie wyciszenie na początek treningu – na stojąco lub na siedząco.", listOf(
                 Step("Stań lub usiądź wygodnie. Stopy oprzyj pewnie o podłogę.", 5),
@@ -154,7 +154,7 @@ object RelaxContent {
     )
 
     /** Gimnastyka narządów mowy i rezonans – rozgrzewka artykulacyjna przed czytaniem. */
-    val ARTIC_SESSIONS = listOf(
+    private val ARTIC_SESSIONS_PL = listOf(
         Session("Język", "👅", "Ruchliwy, sprawny język to wyraźne spółgłoski.", listOf(
             Step("Otwórz szeroko usta. Powoli wysuwaj język daleko do przodu i chowaj go głęboko. Kilka razy.", 15),
             Step("Czubkiem języka dotykaj na zmianę górnej i dolnej wargi.", 12),
@@ -207,6 +207,13 @@ object RelaxContent {
      * Ciąg prostych słów do czytania na jednym oddechu (lista własna).
      * Cel: przy każdej próbie przeczytać choć o jedno słowo więcej.
      */
-    val BREATH_WORDS = ("dom, kot, las, sok, ser, rok, nos, pies, most, kosz, mapa, lato, woda, sowa, noga, ręka, góra, pole, kino, ulica, okno, stół, lampa, kubek, talerz, widelec, nożyczki, zegar, poduszka, kołdra, sofa, dywan, półka, szafa, drzwi, schody, balkon, ogród, płot, brama, droga, rower, autobus, pociąg, tramwaj, samolot, statek, port, plaża, piasek, fala, morze, jezioro, rzeka, strumień, łąka, kwiat, róża, tulipan, trawa, drzewo, liść, gałąź, kora, korzeń, grzyb, jagoda, malina, jabłko, gruszka, śliwka, wiśnia, banan, cytryna, pomidor, ogórek, marchew, cebula, ziemniak, kapusta, chleb, bułka, masło, miód, mleko, kawa, herbata, zupa, kasza, ryż, makaron, pierogi, ciasto, cukier, sól, pieprz, garnek, patelnia, czajnik, kuchnia, lodówka, piekarnik, zlew, ręcznik, mydło, lustro, szczotka, grzebień, kapelusz, czapka, szalik, rękawice, kurtka, płaszcz, sweter, koszula, spodnie, spódnica, sukienka, buty, skarpety, guzik, kieszeń, torba, portfel, klucz, telefon, książka, gazeta, list, koperta, znaczek, ołówek, długopis, zeszyt, kartka, obraz, rama, ściana, sufit, podłoga, okap, kran, wanna, prysznic, świeca, zapałki, latarka, bateria, radio, telewizor, pilot, fotel, krzesło, biurko, szuflada, pudełko, worek, koszyk, wiadro, łopata, grabie, konewka, kwiatek, doniczka, nasiona, słońce, chmura, deszcz, wiatr, burza, tęcza, śnieg")
+    private val BREATH_WORDS_PL = ("dom, kot, las, sok, ser, rok, nos, pies, most, kosz, mapa, lato, woda, sowa, noga, ręka, góra, pole, kino, ulica, okno, stół, lampa, kubek, talerz, widelec, nożyczki, zegar, poduszka, kołdra, sofa, dywan, półka, szafa, drzwi, schody, balkon, ogród, płot, brama, droga, rower, autobus, pociąg, tramwaj, samolot, statek, port, plaża, piasek, fala, morze, jezioro, rzeka, strumień, łąka, kwiat, róża, tulipan, trawa, drzewo, liść, gałąź, kora, korzeń, grzyb, jagoda, malina, jabłko, gruszka, śliwka, wiśnia, banan, cytryna, pomidor, ogórek, marchew, cebula, ziemniak, kapusta, chleb, bułka, masło, miód, mleko, kawa, herbata, zupa, kasza, ryż, makaron, pierogi, ciasto, cukier, sól, pieprz, garnek, patelnia, czajnik, kuchnia, lodówka, piekarnik, zlew, ręcznik, mydło, lustro, szczotka, grzebień, kapelusz, czapka, szalik, rękawice, kurtka, płaszcz, sweter, koszula, spodnie, spódnica, sukienka, buty, skarpety, guzik, kieszeń, torba, portfel, klucz, telefon, książka, gazeta, list, koperta, znaczek, ołówek, długopis, zeszyt, kartka, obraz, rama, ściana, sufit, podłoga, okap, kran, wanna, prysznic, świeca, zapałki, latarka, bateria, radio, telewizor, pilot, fotel, krzesło, biurko, szuflada, pudełko, worek, koszyk, wiadro, łopata, grabie, konewka, kwiatek, doniczka, nasiona, słońce, chmura, deszcz, wiatr, burza, tęcza, śnieg")
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    // ------------------------------------------------------- treści w języku aplikacji (wersja angielska: RelaxContentEn)
+
+    val WARMUP: Session get() = byLang(WARMUP_PL, RelaxContentEn.WARMUP)
+    val SESSIONS: List<Session> get() = byLang(SESSIONS_PL, RelaxContentEn.SESSIONS)
+    val ARTIC_SESSIONS: List<Session> get() = byLang(ARTIC_SESSIONS_PL, RelaxContentEn.ARTIC_SESSIONS)
+    val BREATH_WORDS: List<String> get() = byLang(BREATH_WORDS_PL, RelaxContentEn.BREATH_WORDS)
 }

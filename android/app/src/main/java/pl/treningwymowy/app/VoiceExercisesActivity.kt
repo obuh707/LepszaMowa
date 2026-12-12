@@ -98,8 +98,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     // --- sylaby (logotomy) ---
     private var logoPattern = VoiceContent.LogoPattern.CV
-    private var logoText = "pa  po  pe  pu  pi  py"
-    private var logoExpected = 6
+    private var logoText = byLang("pa  po  pe  pu  pi  py", "pa  po  pe  pu  pi")
+    private var logoExpected = byLang(6, 5)
 
     // --- interpretacja: to samo zdanie z trzema emocjami ---
     private var emoSentence = VoiceContent.EMOTION_SENTENCES.first()
@@ -249,7 +249,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             startActivity(Intent(this, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_MODE, ExerciseLists.MODE_SENTENCES)
                 .putStringArrayListExtra(MainActivity.EXTRA_WORDS, ArrayList(VoiceContent.TONGUE_TWISTERS))
-                .putExtra(MainActivity.EXTRA_LIST_NAME, "Łamańce językowe")
+                .putExtra(MainActivity.EXTRA_LIST_NAME, tr("Łamańce językowe", "Tongue twisters"))
                 .putExtra(MainActivity.EXTRA_HISTORY_KEY, "TWISTERS"))
             return
         }
@@ -338,17 +338,17 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 for (g in VoiceContent.GLIDE_SOUNDS) options.addView(chip(g.label, glideMode == g.key) {
                     glideMode = g.key; glideSound = g; prefs.putString("glide", g.key).apply(); showExercise()
                 })
-                options.addView(chip("🎲 losowo", glideMode == VoiceContent.GLIDE_RANDOM) {
+                options.addView(chip(tr("🎲 losowo", "🎲 random"), glideMode == VoiceContent.GLIDE_RANDOM) {
                     glideMode = VoiceContent.GLIDE_RANDOM; glideSound = VoiceContent.GLIDE_SOUNDS.random()
                     prefs.putString("glide", glideMode).apply(); showExercise()
                 })
             }
             Exercise.RHYTHM -> {
-                for ((key, label) in listOf("sound" to "🔔 dźwięk", "vibrate" to "📳 wibracja", "visual" to "👁 tylko światło"))
+                for ((key, label) in listOf("sound" to tr("🔔 dźwięk", "🔔 sound"), "vibrate" to tr("📳 wibracja", "📳 vibration"), "visual" to tr("👁 tylko światło", "👁 light only")))
                     options.addView(chip(label, rhythmCue == key) {
                         rhythmCue = key; prefs.putString("rhythmCue", key).apply(); buildOptions()
                     })
-                options.addView(chip(if (rhythmStress) "❗ z akcentem" else "bez akcentu", rhythmStress) {
+                options.addView(chip(if (rhythmStress) tr("❗ z akcentem", "❗ with stress") else tr("bez akcentu", "no stress"), rhythmStress) {
                     rhythmStress = !rhythmStress; prefs.putBoolean("rhythmStress", rhythmStress).apply()
                     pickRhythmStress(); prompt.text = rhythmPrompt(-1); buildOptions()
                 })
@@ -360,12 +360,12 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 for ((label, lv) in VoiceContent.NOISE_LEVELS) options.addView(chip(label, abs(lv - noiseLevel) < 0.005) {
                     noiseLevel = lv; prefs.putFloat("noiseLevel", lv.toFloat()).apply(); buildOptions()
                 })
-                options.addView(chip("▶ posłuchaj szumu", false) { previewNoise() })
+                options.addView(chip(tr("▶ posłuchaj szumu", "▶ hear the noise"), false) { previewNoise() })
             }
             Exercise.ZONE -> {
-                options.addView(chip("− ciszej", false) { setZone(zoneTarget - 2) })
-                options.addView(chip("Strefa: ${zoneTarget.roundToInt()} dB", true) {})
-                options.addView(chip("+ głośniej", false) { setZone(zoneTarget + 2) })
+                options.addView(chip(tr("− ciszej", "− quieter"), false) { setZone(zoneTarget - 2) })
+                options.addView(chip(tr("Strefa: ${zoneTarget.roundToInt()} dB", "Zone: ${zoneTarget.roundToInt()} dB"), true) {})
+                options.addView(chip(tr("+ głośniej", "+ louder"), false) { setZone(zoneTarget + 2) })
             }
             else -> {}
         }
@@ -387,7 +387,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         }
         val label = TextView(this).apply {
             textSize = 16f; setTextColor(color(R.color.accent_dark))
-            text = "Tempo: %.1f syl/s".format(rhythmRate)
+            text = tr("Tempo: %.1f syl/s", "Pace: %.1f syl/s").format(rhythmRate)
             layoutParams = LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         val bar = android.widget.SeekBar(this).apply {
@@ -397,7 +397,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
                     rhythmRate = 1.5 + p / 10.0
-                    label.text = "Tempo: %.1f syl/s".format(rhythmRate)
+                    label.text = tr("Tempo: %.1f syl/s", "Pace: %.1f syl/s").format(rhythmRate)
                 }
                 override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {
@@ -421,7 +421,13 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         rhythmSyllables.forEachIndexed { i, (_, end) -> if (end) { words.add(start..i); start = i + 1 } }
         val candidates = words.filter { r -> r.count() >= 2 || rhythmSyllables[r.first].first.length >= 4 }
         val w = (candidates.ifEmpty { words }).random()
-        rhythmStressIdx = if (w.count() >= 2) w.last - 1 else w.first
+        // po polsku akcent na przedostatniej sylabie; po angielsku (w przybliżeniu) na pierwszej w słowach
+        // dwusylabowych i na trzeciej od końca w dłuższych
+        rhythmStressIdx = when {
+            !Lang.EN -> if (w.count() >= 2) w.last - 1 else w.first
+            w.count() >= 3 -> w.last - 2
+            else -> w.first
+        }
     }
 
     private val vibrator: android.os.Vibrator? by lazy {
@@ -470,8 +476,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaaaa…"
             Exercise.COUNT -> "1, 2, 3, 4, 5…"
-            Exercise.SINGSONG -> { prompt.textSize = 18f; "1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)" }
-            Exercise.MEANING -> { prompt.textSize = 26f; "„${meaning.first}”  …  „${meaning.second}”\n\npierwsze ${meaning.dim.label}" }
+            Exercise.SINGSONG -> { prompt.textSize = 18f; tr("1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)", "1 · 2 · 3 · 4 · 5   (normally)\n1 · 2 · 3 · 4 · 5   (sing-song, high and low)\n1 · 2 · 3 · 4 · 5   (normally)") }
+            Exercise.MEANING -> { prompt.textSize = 26f; tr("„${meaning.first}”  …  „${meaning.second}”\n\npierwsze ${meaning.dim.label}", "“${meaning.first}”  …  “${meaning.second}”\n\nthe first one ${meaning.dim.label}") }
             Exercise.GLIDE -> { prompt.textSize = if (glideSound.vowels.size > 3) 22f else 28f; glideSound.prompt }
             Exercise.INTONATION -> intonationPrompt()
             Exercise.DDK -> ddkVariant
@@ -498,7 +504,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 readingText.second
             }
             Exercise.WALK -> { prompt.textSize = 22f; walkPrompt() }
-            Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
+            Exercise.TREMOR -> tr("aaaaaa…  (ok. 7 s)", "aaaaaa…  (about 7 s)")
             Exercise.FATIGUE -> "1, 2, 3 … 50"
             Exercise.MELODIC -> melodicPrompt(-1)
             Exercise.PACING -> { prompt.textSize = 24f; pacingSentence }
@@ -506,27 +512,27 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val best = bestText()
         setStatus(when {
             best != null -> best
-            ex == Exercise.RHYTHM -> "Najpierw usłyszysz 3 uderzenia na wejście, potem mów po jednej sylabie na uderzenie."
-            ex == Exercise.MELODIC -> "Posłuchaj wzoru (🔊). Po starcie: 3 wibracje na wejście, potem jedna sylaba na wibrację."
-            ex == Exercise.PACING -> "Naciśnij Start, potem czytaj – przy każdym słowie dotknij kolejnego pola."
-            ex == Exercise.WALK && walkPhase == 1 -> "Teraz wstań i idź spokojnym krokiem. Naciśnij Start i mów dalej na ten sam temat."
-            ex == Exercise.TREMOR -> "Wygodna wysokość, zwykła głośność – bez wysiłku. Ważna jest cisza wokół."
-            else -> "Naciśnij przycisk, gdy będziesz gotowy."
+            ex == Exercise.RHYTHM -> tr("Najpierw usłyszysz 3 uderzenia na wejście, potem mów po jednej sylabie na uderzenie.", "First you will hear 3 count-in beats, then say one syllable per beat.")
+            ex == Exercise.MELODIC -> tr("Posłuchaj wzoru (🔊). Po starcie: 3 wibracje na wejście, potem jedna sylaba na wibrację.", "Listen to the example (🔊). After you start: 3 count-in vibrations, then one syllable per vibration.")
+            ex == Exercise.PACING -> tr("Naciśnij Start, potem czytaj – przy każdym słowie dotknij kolejnego pola.", "Press Start, then read – tap the next box with each word.")
+            ex == Exercise.WALK && walkPhase == 1 -> tr("Teraz wstań i idź spokojnym krokiem. Naciśnij Start i mów dalej na ten sam temat.", "Now stand up and walk at a calm pace. Press Start and keep talking on the same topic.")
+            ex == Exercise.TREMOR -> tr("Wygodna wysokość, zwykła głośność – bez wysiłku. Ważna jest cisza wokół.", "Comfortable pitch, normal loudness – no effort. Quiet surroundings are important.")
+            else -> tr("Naciśnij przycisk, gdy będziesz gotowy.", "Press the button when you are ready.")
         }, R.color.text_secondary)
         state = State.READY
         mainButton.isEnabled = true
         mainButton.text = when (ex) {
-            Exercise.SCENE -> "▶ Zacznij rozmowę"
+            Exercise.SCENE -> tr("▶ Zacznij rozmowę", "▶ Start the conversation")
             Exercise.RHYTHM -> "▶ Start"
-            Exercise.EMOTION -> "🎤 Nagraj: ${emoList[emoIdx].first}"
-            Exercise.WALK -> if (walkPhase == 0) "🎤 Próba 1: na siedząco" else "🚶 Próba 2: w czasie chodzenia"
+            Exercise.EMOTION -> tr("🎤 Nagraj: ${emoList[emoIdx].first}", "🎤 Record: ${emoList[emoIdx].first}")
+            Exercise.WALK -> if (walkPhase == 0) tr("🎤 Próba 1: na siedząco", "🎤 Try 1: sitting") else tr("🚶 Próba 2: w czasie chodzenia", "🚶 Try 2: while walking")
             else -> "🎤 Start"
         }
     }
 
     private fun walkPrompt(): CharSequence {
         val sb = SpannableStringBuilder()
-        sb.append(if (walkPhase == 0) "PRÓBA 1 z 2: SIEDZĄC" else "PRÓBA 2 z 2: IDĄC 🚶")
+        sb.append(if (walkPhase == 0) tr("PRÓBA 1 z 2: SIEDZĄC", "TRY 1 of 2: SITTING") else tr("PRÓBA 2 z 2: IDĄC 🚶", "TRY 2 of 2: WALKING 🚶"))
         sb.setSpan(ForegroundColorSpan(color(R.color.accent)), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(RelativeSizeSpan(0.75f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.append("\n").append(walkTopic)
@@ -574,17 +580,17 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     /** Emocja do zagrania (duża) i zdanie, z numerem wersji. */
     private fun emotionPrompt(): CharSequence {
         val sb = SpannableStringBuilder()
-        val head = "Wersja ${emoIdx + 1} z 3: ${emoList[emoIdx].first.uppercase()}"
+        val head = tr("Wersja ${emoIdx + 1} z 3: ${emoList[emoIdx].first.uppercase()}", "Version ${emoIdx + 1} of 3: ${emoList[emoIdx].first.uppercase()}")
         sb.append(head)
         sb.setSpan(ForegroundColorSpan(color(R.color.accent)), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(RelativeSizeSpan(0.62f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sb.append("\n„").append(emoSentence).append("”")
+        sb.append(tr("\n„", "\n“")).append(emoSentence).append(tr("”", "”"))
         return sb
     }
 
     private fun intonationPrompt(): CharSequence {
         val sb = SpannableStringBuilder()
-        val label = if (intonationItem.question) "PYTANIE ↗" else "STWIERDZENIE ↘"
+        val label = if (intonationItem.question) tr("PYTANIE ↗", "QUESTION ↗") else tr("STWIERDZENIE ↘", "STATEMENT ↘")
         sb.append(label)
         sb.setSpan(ForegroundColorSpan(color(R.color.accent)), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(RelativeSizeSpan(0.6f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -616,13 +622,13 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     private fun bestText(): String? {
         val (key, label, unit, higher) = when (ex) {
-            Exercise.VOWEL -> listOf("duration", "Rekord", "s", true)
-            Exercise.COUNT -> listOf("count", "Rekord: doliczono do", "", true)
-            Exercise.GLIDE -> listOf("range", "Rekord", "półtonów", true)
-            Exercise.DDK -> listOf("rate", "Rekord", "syl/s", true)
-            Exercise.BREATH_WORDS -> listOf("count", "Rekord: słów na jednym oddechu", "", true)
-            Exercise.EXHALE -> listOf("duration", "Rekord wydechu", "s", true)
-            Exercise.PUFFS -> listOf("puffs", "Rekord: wydechów", "", true)
+            Exercise.VOWEL -> listOf("duration", tr("Rekord", "Record"), "s", true)
+            Exercise.COUNT -> listOf("count", tr("Rekord: doliczono do", "Record: counted to"), "", true)
+            Exercise.GLIDE -> listOf("range", tr("Rekord", "Record"), tr("półtonów", "semitones"), true)
+            Exercise.DDK -> listOf("rate", tr("Rekord", "Record"), "syl/s", true)
+            Exercise.BREATH_WORDS -> listOf("count", tr("Rekord: słów na jednym oddechu", "Record: words on one breath"), "", true)
+            Exercise.EXHALE -> listOf("duration", tr("Rekord wydechu", "Exhale record"), "s", true)
+            Exercise.PUFFS -> listOf("puffs", tr("Rekord: wydechów", "Record: puffs"), "", true)
             else -> return null
         }
         val v = SpontaneousHistory.load(this).filter { it.task == ex.name }.mapNotNull { it.value(key as String) }
@@ -640,7 +646,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     override fun onInit(s: Int) {
         if (s != TextToSpeech.SUCCESS) return
-        val r = tts.setLanguage(Locale("pl", "PL"))
+        val r = tts.setLanguage(Lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return
         tts.setSpeechRate(0.9f)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -691,7 +697,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             stopEverything()
             state = State.READY
             mainButton.text = "🎤 Start"
-            setStatus("Błąd: ${t.javaClass.simpleName}: ${t.message}", R.color.bad)
+            setStatus(tr("Błąd: ${t.javaClass.simpleName}: ${t.message}", "Error: ${t.javaClass.simpleName}: ${t.message}"), R.color.bad)
         }
     }
 
@@ -754,7 +760,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             }
         }, endSilenceMs, maxMs, noSpeechMs, frameListener, unprocessed)
         if (!rec.start()) {
-            setStatus("Nie udało się włączyć mikrofonu.", R.color.bad)
+            setStatus(tr("Nie udało się włączyć mikrofonu.", "Could not turn on the microphone."), R.color.bad)
             return false
         }
         recorder = rec
@@ -799,25 +805,25 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         state = State.RECORDING
         mainButton.text = "■ Stop"
         setStatus(when (ex) {
-            Exercise.VOWEL -> "🎤 Weź oddech i mów „aaaa”…"
-            Exercise.COUNT -> "🎤 Weź oddech i licz…"
-            Exercise.SINGSONG -> "🎤 Do 5 zwyczajnie – przerwa – śpiewnie – przerwa – zwyczajnie…"
-            Exercise.MEANING -> "🎤 „${meaning.first}” – krótka przerwa – „${meaning.second}”…"
-            Exercise.DDK -> "🎤 Powtarzaj „$ddkVariant” przez $DDK_SECONDS sekund…"
-            Exercise.GLIDE -> if (glideSound.isGroup) "🎤 W górę: ${glideSound.label}, w dół na odwrót…"
-                else "🎤 „${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…"
-            Exercise.ZONE -> "🎤 Czytaj – trzymaj wskaźnik w zielonej strefie"
-            Exercise.LONG_READ -> "🎤 Czytaj cały tekst – naciśnij Stop na końcu"
-            Exercise.BREATH_WORDS -> "🎤 Weź wdech i czytaj na jednym oddechu…"
-            Exercise.EXHALE -> "🎤 Wdech nosem i długie, równe „ffff”…"
-            Exercise.PUFFS -> "🎤 Krótkie wydechy przez 10 sekund…"
-            Exercise.LOGOTOMY -> "🎤 Czytaj sylaby – każdą osobno, równo…"
-            Exercise.EMOTION -> "🎤 Powiedz zdanie ${emoList[emoIdx].first}…"
-            Exercise.TREMOR -> "🎤 Spokojne, równe „aaaa”…"
-            Exercise.FATIGUE -> "🎤 Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu."
-            Exercise.NOISE -> "🤫 Cisza – mierzę szum tła (2 s)…"
-            Exercise.WALK -> if (walkPhase == 0) "🎤 Mów na siedząco…" else "🚶 Idź i mów…"
-            else -> "🎤 Mów…"
+            Exercise.VOWEL -> tr("🎤 Weź oddech i mów „aaaa”…", "🎤 Take a breath and say “aaah”…")
+            Exercise.COUNT -> tr("🎤 Weź oddech i licz…", "🎤 Take a breath and count…")
+            Exercise.SINGSONG -> tr("🎤 Do 5 zwyczajnie – przerwa – śpiewnie – przerwa – zwyczajnie…", "🎤 To 5 normally – pause – sing-song – pause – normally…")
+            Exercise.MEANING -> tr("🎤 „${meaning.first}” – krótka przerwa – „${meaning.second}”…", "🎤 “${meaning.first}” – short pause – “${meaning.second}”…")
+            Exercise.DDK -> tr("🎤 Powtarzaj „$ddkVariant” przez $DDK_SECONDS sekund…", "🎤 Repeat “$ddkVariant” for $DDK_SECONDS seconds…")
+            Exercise.GLIDE -> if (glideSound.isGroup) tr("🎤 W górę: ${glideSound.label}, w dół na odwrót…", "🎤 Up: ${glideSound.label}, down in reverse…")
+                else tr("🎤 „${glideSound.vowels[0].repeat(3)}” – od najniższego do najwyższego tonu…", "🎤 “${glideSound.vowels[0].repeat(3)}” – from your lowest to your highest pitch…")
+            Exercise.ZONE -> tr("🎤 Czytaj – trzymaj wskaźnik w zielonej strefie", "🎤 Read – keep the meter in the green zone")
+            Exercise.LONG_READ -> tr("🎤 Czytaj cały tekst – naciśnij Stop na końcu", "🎤 Read the whole text – press Stop at the end")
+            Exercise.BREATH_WORDS -> tr("🎤 Weź wdech i czytaj na jednym oddechu…", "🎤 Breathe in and read on one breath…")
+            Exercise.EXHALE -> tr("🎤 Wdech nosem i długie, równe „ffff”…", "🎤 Breathe in through your nose and a long, even “ffff”…")
+            Exercise.PUFFS -> tr("🎤 Krótkie wydechy przez 10 sekund…", "🎤 Short puffs for 10 seconds…")
+            Exercise.LOGOTOMY -> tr("🎤 Czytaj sylaby – każdą osobno, równo…", "🎤 Read the syllables – each one separately, evenly…")
+            Exercise.EMOTION -> tr("🎤 Powiedz zdanie ${emoList[emoIdx].first}…", "🎤 Say the sentence ${emoList[emoIdx].first}…")
+            Exercise.TREMOR -> tr("🎤 Spokojne, równe „aaaa”…", "🎤 A calm, steady “aaah”…")
+            Exercise.FATIGUE -> tr("🎤 Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu.", "🎤 Count from 1 to 50… Press Stop after fifty.")
+            Exercise.NOISE -> tr("🤫 Cisza – mierzę szum tła (2 s)…", "🤫 Quiet – measuring background noise (2 s)…")
+            Exercise.WALK -> if (walkPhase == 0) tr("🎤 Mów na siedząco…", "🎤 Speak while sitting…") else tr("🚶 Idź i mów…", "🚶 Walk and talk…")
+            else -> tr("🎤 Mów…", "🎤 Speak…")
         }, R.color.accent)
         tick()
     }
@@ -858,7 +864,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         state = State.READY
         mainButton.isEnabled = true
         mainButton.text = "🎤 Start"
-        setStatus("Błąd nagrywania: ${e.javaClass.simpleName}: ${e.message}\n(szczegóły pokażą się na ekranie startowym)", R.color.bad)
+        setStatus(tr("Błąd nagrywania: ${e.javaClass.simpleName}: ${e.message}\n(szczegóły pokażą się na ekranie startowym)", "Recording error: ${e.javaClass.simpleName}: ${e.message}\n(details will appear on the start screen)"), R.color.bad)
         return true
     }
 
@@ -875,16 +881,16 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 state = State.READY
                 prompt.text = walkPrompt()
                 meter.reset()
-                mainButton.text = "🚶 Próba 2: w czasie chodzenia"
-                setStatus("Dobrze. Teraz wstań i idź spokojnym krokiem – naciśnij Start i mów dalej na ten sam temat.", R.color.text)
+                mainButton.text = tr("🚶 Próba 2: w czasie chodzenia", "🚶 Try 2: while walking")
+                setStatus(tr("Dobrze. Teraz wstań i idź spokojnym krokiem – naciśnij Start i mów dalej na ten sam temat.", "Good. Now stand up and walk at a calm pace – press Start and keep talking on the same topic."), R.color.text)
                 return
             }
         }
         if (!r.speechDetected) {
             state = State.READY
             mainButton.text = "🎤 Start"
-            setStatus(if (r.peak < 1500) "Nie usłyszałem głosu. Mów głośniej albo bliżej telefonu i spróbuj jeszcze raz."
-                else "Nie wychwyciłem głosu. Spróbuj jeszcze raz.", R.color.warn)
+            setStatus(if (r.peak < 1500) tr("Nie usłyszałem głosu. Mów głośniej albo bliżej telefonu i spróbuj jeszcze raz.", "I did not hear your voice. Speak louder or closer to the phone and try again.")
+                else tr("Nie wychwyciłem głosu. Spróbuj jeszcze raz.", "I didn’t catch your voice. Try again."), R.color.warn)
             return
         }
         if (ex == Exercise.EMOTION) {
@@ -895,15 +901,15 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 state = State.READY
                 prompt.text = emotionPrompt()
                 meter.reset()
-                mainButton.text = "🎤 Nagraj: ${emoList[emoIdx].first}"
-                setStatus("Dobrze. Teraz to samo zdanie ${emoList[emoIdx].first}.", R.color.text)
+                mainButton.text = tr("🎤 Nagraj: ${emoList[emoIdx].first}", "🎤 Record: ${emoList[emoIdx].first}")
+                setStatus(tr("Dobrze. Teraz to samo zdanie ${emoList[emoIdx].first}.", "Good. Now the same sentence ${emoList[emoIdx].first}."), R.color.text)
                 return
             }
         }
         state = State.ANALYZING
         mainButton.isEnabled = false
         mainButton.text = "⏳"
-        setStatus("⏳ Analizuję…", R.color.text_secondary)
+        setStatus(tr("⏳ Analizuję…", "⏳ Analysing…"), R.color.text_secondary)
         val e = ex
         val my = token
         val ctx = VoiceExerciseAnalyzer.Ctx(e, readingText, intonationItem, ddkVariant, zoneTarget)
@@ -936,7 +942,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                     state = State.READY
                     mainButton.isEnabled = true
                     mainButton.text = "🎤 Start"
-                    setStatus("Nie udało się przeanalizować nagrania – spróbuj jeszcze raz (mów dłużej / wyraźniej).", R.color.warn)
+                    setStatus(tr("Nie udało się przeanalizować nagrania – spróbuj jeszcze raz (mów dłużej / wyraźniej).", "Could not analyse the recording – try again (speak longer / more clearly)."), R.color.warn)
                 } else showResult(out)
             }
         }
@@ -952,7 +958,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val cards = ArrayList<Triple<String, String, Pair<String, Int>>>()   // (miara, wartość, (komentarz, kolor))
         var colored: CharSequence? = null
         var chart: List<Double>? = null
-        var chartTitle = "Głośność w kolejnych odcinkach nagrania:"
+        var chartTitle = tr("Głośność w kolejnych odcinkach nagrania:", "Loudness across the recording:")
         var chartUnit = "dB"
         var values: Map<String, Double?> = emptyMap()
         var detail = ""
@@ -985,7 +991,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         liveDb.add(db)
         if (liveDb.size == 100) {
             noiseFloorDb = liveDb.subList(10, 100).sorted()[45]
-            setStatus("🎤 Teraz czytaj – przebij się przez gwar. Stop na końcu.", R.color.accent)
+            setStatus(tr("🎤 Teraz czytaj – przebij się przez gwar. Stop na końcu.", "🎤 Now read – get through the noise. Stop at the end."), R.color.accent)
         }
     }
 
@@ -1040,7 +1046,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         if (!record(60_000, total.toInt() + 2000, 15_000, true) { r -> melodicCurrent = -1; prompt.text = melodicPrompt(-1); onRecorded(r) }) return
         state = State.RECORDING
         mainButton.text = "■ Stop"
-        setStatus("Wejście: 3 wibracje…", R.color.accent)
+        setStatus(tr("Wejście: 3 wibracje…", "Count-in: 3 vibrations…"), R.color.accent)
         val my = token
         for (k in 0 until 3) handler.postDelayed({
             if (my == token) runCatching { vib?.vibrate(android.os.VibrationEffect.createOneShot(30L, 90)) }
@@ -1050,7 +1056,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 if (my != token || state != State.RECORDING) return@postDelayed
                 melodicCurrent = i
                 prompt.text = melodicPrompt(i)
-                setStatus(if (high) "↑ wyżej" else "niżej", R.color.accent)
+                setStatus(if (high) tr("↑ wyżej", "↑ higher") else tr("niżej", "lower"), R.color.accent)
                 runCatching { vib?.vibrate(android.os.VibrationEffect.createOneShot(if (high) 120L else 50L, if (high) 255 else 140)) }
             }, (3 + i) * beat)
         }
@@ -1066,7 +1072,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         if (!record(60_000, 60_000, 15_000, false) { r -> board.enabledTaps = false; board.invalidate(); onRecorded(r) }) return
         state = State.RECORDING
         mainButton.text = "■ Stop"
-        setStatus("🎤 Czytaj – przy każdym słowie dotknij kolejnego pola.", R.color.accent)
+        setStatus(tr("🎤 Czytaj – przy każdym słowie dotknij kolejnego pola.", "🎤 Read – tap the next box with each word."), R.color.accent)
         board.enabledTaps = true
         board.invalidate()
         val my = token
@@ -1165,12 +1171,12 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 if (beat < countIn) {
                     cue(false)
                     bigNumber.text = "${countIn - beat}"
-                    setStatus("Przygotuj się…", R.color.text_secondary)
+                    setStatus(tr("Przygotuj się…", "Get ready…"), R.color.text_secondary)
                 } else {
                     state = State.RECORDING
                     val i = beat - countIn
                     bigNumber.text = ""
-                    setStatus("🎤 Jedna sylaba na uderzenie", R.color.accent)
+                    setStatus(tr("🎤 Jedna sylaba na uderzenie", "🎤 One syllable per beat"), R.color.accent)
                     if (i < total) { cue(i == rhythmStressIdx); prompt.text = rhythmPrompt(i) }
                     else if (i >= total + 1) { prompt.text = rhythmPrompt(total); recorder?.stop(); return }
                 }
@@ -1186,28 +1192,28 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         showExercise()
         rhythmFree = true
         prompt.text = rhythmPrompt(-1)
-        setStatus("Teraz to samo zdanie bez podpowiedzi. Postaraj się mówić w tym samym spokojnym tempie.", R.color.text)
-        mainButton.text = "🎤 Start bez rytmu"
+        setStatus(tr("Teraz to samo zdanie bez podpowiedzi. Postaraj się mówić w tym samym spokojnym tempie.", "Now the same sentence without the cue. Try to speak at the same calm pace."), R.color.text)
+        mainButton.text = tr("🎤 Start bez rytmu", "🎤 Start without the beat")
     }
 
     private fun startRhythmFree() {
         if (!record(1_500, 25_000, 10_000, false) { onRhythmRecorded(it, free = true) }) return
         state = State.RECORDING
         mainButton.text = "■ Stop"
-        setStatus("🎤 Czytaj spokojnie, bez rytmu…", R.color.accent)
+        setStatus(tr("🎤 Czytaj spokojnie, bez rytmu…", "🎤 Read calmly, without the beat…"), R.color.accent)
     }
 
     private fun onRhythmRecorded(r: VoiceRecorder.Result, free: Boolean) {
         bigNumber.text = ""
         if (recordError(r)) return
         if (!r.speechDetected) {
-            state = State.READY; mainButton.text = if (free) "🎤 Start bez rytmu" else "▶ Start"
-            setStatus("Nie usłyszałem głosu – spróbuj jeszcze raz, trochę głośniej.", R.color.warn)
+            state = State.READY; mainButton.text = if (free) tr("🎤 Start bez rytmu", "🎤 Start without the beat") else "▶ Start"
+            setStatus(tr("Nie usłyszałem głosu – spróbuj jeszcze raz, trochę głośniej.", "I did not hear your voice – try again, a bit louder."), R.color.warn)
             return
         }
         state = State.ANALYZING
         mainButton.isEnabled = false
-        setStatus("⏳ Analizuję…", R.color.text_secondary)
+        setStatus(tr("⏳ Analizuję…", "⏳ Analysing…"), R.color.text_secondary)
         val sentence = rhythmSentence
         val target = rhythmRate
         val sylCount = rhythmSyllables.size
@@ -1233,10 +1239,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                     measured = rate
                     if (!free) {
                         val dev = 100 * abs(rate - target) / target
-                        o.headline = if (dev <= 15) "✅ Tempo zgodne z rytmem" else if (rate > target) "Trochę szybciej niż rytm" else "Trochę wolniej niż rytm"
+                        o.headline = if (dev <= 15) tr("✅ Tempo zgodne z rytmem", "✅ Pace matched the beat") else if (rate > target) tr("Trochę szybciej niż rytm", "A bit faster than the beat") else tr("Trochę wolniej niż rytm", "A bit slower than the beat")
                         o.headlineColor = if (dev <= 15) R.color.good else R.color.warn
-                        o.card("Twoje tempo", "%.1f syl/s (rytm: %.1f)".format(rate, target),
-                            "Odchylenie: ${dev.roundToInt()}%. " + if (dev <= 15) "Dobrze trzymasz rytm." else "Spokojnie – wsłuchaj się w uderzenia i dopasuj do nich.",
+                        o.card(tr("Twoje tempo", "Your pace"), tr("%.1f syl/s (rytm: %.1f)", "%.1f syl/s (beat: %.1f)").format(rate, target),
+                            tr("Odchylenie: ${dev.roundToInt()}%. ", "Deviation: ${dev.roundToInt()}%. ") + if (dev <= 15) tr("Dobrze trzymasz rytm.", "You keep the rhythm well.") else tr("Spokojnie – wsłuchaj się w uderzenia i dopasuj do nich.", "Take it easy – listen to the beats and match them."),
                             if (dev <= 15) R.color.good else R.color.warn)
                         o.values = mapOf("deviation" to dev, "accuracy" to acc.toDouble())
                         o.offerFade = true
@@ -1244,27 +1250,27 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                         val base = cued ?: target
                         val change = 100 * (rate - base) / base
                         o.headline = when {
-                            abs(change) <= 15 -> "✅ Tempo utrzymane bez podpowiedzi"
-                            change > 0 -> "Bez rytmu mowa przyspieszyła"
-                            else -> "Bez rytmu mówiłeś wolniej"
+                            abs(change) <= 15 -> tr("✅ Tempo utrzymane bez podpowiedzi", "✅ Pace held without the cue")
+                            change > 0 -> tr("Bez rytmu mowa przyspieszyła", "Without the beat your speech sped up")
+                            else -> tr("Bez rytmu mówiłeś wolniej", "Without the beat you spoke more slowly")
                         }
                         o.headlineColor = if (abs(change) <= 15) R.color.good else R.color.warn
-                        o.card("Z rytmem → bez rytmu", "%.1f → %.1f syl/s".format(base, rate),
+                        o.card(tr("Z rytmem → bez rytmu", "With beat → without beat"), "%.1f → %.1f syl/s".format(base, rate),
                             when {
-                                abs(change) <= 15 -> "Świetnie – rytm został „w głowie”. Możesz spróbować szybszego tempa."
-                                change > 0 -> "Przyspieszenie o ${change.roundToInt()}%. Nic nie szkodzi – poćwicz jeszcze raz z rytmem, potem znów bez."
-                                else -> "Zwolnienie o ${(-change).roundToInt()}%. Spokojne tempo jest w porządku."
+                                abs(change) <= 15 -> tr("Świetnie – rytm został „w głowie”. Możesz spróbować szybszego tempa.", "Great – the rhythm stayed “in your head”. You can try a faster pace.")
+                                change > 0 -> tr("Przyspieszenie o ${change.roundToInt()}%. Nic nie szkodzi – poćwicz jeszcze raz z rytmem, potem znów bez.", "Faster by ${change.roundToInt()}%. No problem – practise again with the beat, then without.")
+                                else -> tr("Zwolnienie o ${(-change).roundToInt()}%. Spokojne tempo jest w porządku.", "Slower by ${(-change).roundToInt()}%. A calm pace is fine.")
                             }, if (abs(change) <= 15) R.color.good else R.color.warn)
                         o.values = mapOf("accuracy" to acc.toDouble(), "freeRate" to rate, "fadeChange" to change)
                     }
                 } else {
-                    o.headline = "Nie udało się zmierzyć tempa – spróbujmy jeszcze raz"
+                    o.headline = tr("Nie udało się zmierzyć tempa – spróbujmy jeszcze raz", "Could not measure the pace – let’s try again")
                     o.headlineColor = R.color.warn
                     o.values = mapOf("accuracy" to acc.toDouble())
                 }
-                o.card("Wyraźne słowa", "$acc%", if (acc >= 85) "Wyraźnie." else "Kilka słów warto powtórzyć – są podkreślone.",
+                o.card(tr("Wyraźne słowa", "Clear words"), "$acc%", if (acc >= 85) tr("Wyraźnie.", "Clear.") else tr("Kilka słów warto powtórzyć – są podkreślone.", "A few words are worth repeating – they are underlined."),
                     if (acc >= 85) R.color.good else R.color.warn)
-                o.detail = (if (free) "bez rytmu: " else "%.1f syl/s: ".format(target)) + sentence
+                o.detail = (if (free) tr("bez rytmu: ", "without beat: ") else "%.1f syl/s: ".format(target)) + sentence
                 o
             } catch (t: Throwable) { null }
             handler.post {
@@ -1272,7 +1278,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 lastWav = wav
                 if (!free) lastCuedRate = measured
                 rhythmFree = false
-                if (out == null) { state = State.READY; mainButton.isEnabled = true; setStatus("Nie udało się przeanalizować – spróbujmy jeszcze raz.", R.color.warn) }
+                if (out == null) { state = State.READY; mainButton.isEnabled = true; setStatus(tr("Nie udało się przeanalizować – spróbujmy jeszcze raz.", "Could not analyse – let’s try again."), R.color.warn) }
                 else showResult(out)
             }
         }
@@ -1291,7 +1297,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         dialog.clear()
         prompt.textSize = 19f
         prompt.gravity = android.view.Gravity.START
-        mainButton.text = "■ Skończyłem"
+        mainButton.text = tr("■ Skończyłem", "■ I’m done")
         mainButton.isEnabled = false
         sceneTurn()
     }
@@ -1313,7 +1319,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         if (turn >= scene.lines.size) { finishScene(); return }
         val (line, hint) = scene.lines[turn]
         appendDialog("🗨", line, R.color.accent)
-        setStatus("🔊 Słuchaj…  (podpowiedź: $hint)", R.color.text_secondary)
+        setStatus(tr("🔊 Słuchaj…  (podpowiedź: $hint)", "🔊 Listen…  (hint: $hint)"), R.color.text_secondary)
         mainButton.isEnabled = false
         if (ttsReady) speak(line, UTT_SCENE) else handler.postDelayed({ startSceneRecording() }, 1500)
     }
@@ -1323,7 +1329,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val hint = scene.lines.getOrNull(turn)?.second ?: ""
         if (!record(2_500, 40_000, 10_000, false) { onSceneRecorded(it) }) return
         mainButton.isEnabled = true
-        setStatus("🎤 Twoja kolej – $hint", R.color.accent)
+        setStatus(tr("🎤 Twoja kolej – $hint", "🎤 Your turn – $hint"), R.color.accent)
         tick()
     }
 
@@ -1334,7 +1340,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         if (!r.speechDetected) {
             if (!turnRetried) {
                 turnRetried = true
-                setStatus("Nie usłyszałem odpowiedzi – powtórzę pytanie.", R.color.warn)
+                setStatus(tr("Nie usłyszałem odpowiedzi – powtórzę pytanie.", "I did not hear an answer – I will repeat the question."), R.color.warn)
                 handler.postDelayed({ if (state == State.SCENE && ttsReady) speak(scene.lines[turn].first, UTT_SCENE) else startSceneRecording() }, 1200)
             } else {
                 turnRetried = false
@@ -1353,7 +1359,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 if (my != token || state != State.SCENE) return@post
                 sceneRaw.add(raw)
                 sceneWords.add(hyp?.let { words(it) } ?: emptyList())
-                appendDialog("🙂", hyp?.text?.replace("[unk]", "…")?.ifEmpty { "(niezrozumiałe)" } ?: "(niezrozumiałe)", R.color.text)
+                appendDialog("🙂", hyp?.text?.replace("[unk]", "…")?.ifEmpty { tr("(niezrozumiałe)", "(unclear)") } ?: tr("(niezrozumiałe)", "(unclear)"), R.color.text)
                 turn++
                 handler.postDelayed({ sceneTurn() }, 600)
             }
@@ -1362,7 +1368,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     private fun finishScene() {
         state = State.ANALYZING
-        setStatus("⏳ Analizuję rozmowę…", R.color.text_secondary)
+        setStatus(tr("⏳ Analizuję rozmowę…", "⏳ Analysing the conversation…"), R.color.text_secondary)
         val raws = ArrayList(sceneRaw)
         val ws = ArrayList(sceneWords)
         val transcript = SpannableStringBuilder(dialog)
@@ -1389,11 +1395,11 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             }
             val o = Out(Exercise.SCENE)
             if (words.isEmpty()) {
-                o.headline = "Nie rozpoznałem odpowiedzi"
+                o.headline = tr("Nie rozpoznałem odpowiedzi", "I did not recognise the answers")
                 o.headlineColor = R.color.bad
             } else {
                 val m = SpeechMetrics.compute(all, words)
-                o.headline = "Scenka „$title” – ${m.wordCount} słów"
+                o.headline = tr("Scenka „$title” – ${m.wordCount} słów", "Role-play “$title” – ${m.wordCount} words")
                 speechCards(o, m)
                 o.values = ExerciseRegistry.speechValues(m)
             }
@@ -1448,25 +1454,25 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             result.addView(ChartView(this).apply {
                 setBackgroundResource(R.drawable.bg_card)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190))
-                setData(seg, listOf("początek", "koniec"), o.chartUnit)
+                setData(seg, listOf(tr("początek", "start"), tr("koniec", "end")), o.chartUnit)
             })
         }
         o.colored?.let {
             text(when (o.ex) {
-                Exercise.SCENE -> "Rozmowa:"
-                Exercise.BREATH_WORDS -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
-                else -> "Tekst (zielone – dobrze, podkreślone – niewyraźne):"
+                Exercise.SCENE -> tr("Rozmowa:", "Conversation:")
+                Exercise.BREATH_WORDS -> tr("Przeczytane słowa (zielone), niewyraźne (pomarańczowe):", "Words read (green), unclear (orange):")
+                else -> tr("Tekst (zielone – dobrze, podkreślone – niewyraźne):", "Text (green – good, underlined – unclear):")
             }, 16f, bold = true, top = 12)
             text(it, 18f)
         }
         if (o.offerFade && lastCuedRate != null) {
             result.addView(Button(this, null, 0, R.style.PrimaryButton).apply {
-                text = "🎯  Teraz to samo zdanie bez rytmu"
+                text = tr("🎯  Teraz to samo zdanie bez rytmu", "🎯  Now the same sentence without the beat")
                 textSize = 17f
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(12) }
                 setOnClickListener { offerFree() }
             })
-            text("Wygaszanie podpowiedzi: sprawdzimy, czy spokojne tempo zostanie bez metronomu.", 14f, R.color.text_secondary)
+            text(tr("Wygaszanie podpowiedzi: sprawdzimy, czy spokojne tempo zostanie bez metronomu.", "Fading the cue: we’ll check whether the calm pace stays without the metronome."), 14f, R.color.text_secondary)
         }
         val best = bestText()
         if (best != null) text(best, 15f, R.color.text_secondary, top = 10)
@@ -1510,7 +1516,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         super.onPause()
         if (state == State.RECORDING || state == State.COUNTIN || state == State.SCENE) {
             showExercise()
-            setStatus("Przerwano – naciśnij Start, aby zacząć od nowa.", R.color.text_secondary)
+            setStatus(tr("Przerwano – naciśnij Start, aby zacząć od nowa.", "Stopped – press Start to begin again."), R.color.text_secondary)
         } else if (ttsReady) tts.stop()
     }
 

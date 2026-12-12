@@ -201,11 +201,15 @@ object VoiceAnalysis {
 
     // ------------------------------------------------ liczenie na jednym oddechu
 
-    private val UNITS = listOf("jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć")
-    private val TEENS = listOf("dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście",
-        "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście")
-    private val TENS = listOf("dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt", "sześćdziesiąt",
-        "siedemdziesiąt", "osiemdziesiąt", "dziewięćdziesiąt")
+    private val UNITS = byLang(listOf("jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć"),
+        listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine"))
+    private val TEENS = byLang(listOf("dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście",
+        "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"),
+        listOf("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"))
+    private val TENS = byLang(listOf("dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt", "sześćdziesiąt",
+        "siedemdziesiąt", "osiemdziesiąt", "dziewięćdziesiąt"),
+        listOf("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"))
+    private val HUNDRED = byLang("sto", "hundred")
 
     /** Zamienia rozpoznane słowa na liczby („dwadzieścia jeden” = 21). */
     fun numbers(words: List<String>): List<Int> {
@@ -224,7 +228,7 @@ object VoiceAnalysis {
                 }
                 t in TEENS -> out.add(TEENS.indexOf(t) + 10)
                 t in UNITS -> out.add(UNITS.indexOf(t) + 1)
-                t == "sto" -> out.add(100)
+                t == HUNDRED -> { if (out.lastOrNull() == 1 && i > 0 && w[i - 1] == UNITS[0]) out.removeAt(out.size - 1); out.add(100) }
             }
             i++
         }
@@ -266,6 +270,7 @@ object VoiceAnalysis {
      * „i” przed samogłoską traktujemy jako zmiękczenie (nie osobną sylabę).
      */
     fun syllabify(word: String): List<String> {
+        if (Lang.EN) return syllabifyEn(word)
         val nuclei = ArrayList<Int>()
         for (k in word.indices) {
             val c = word[k]
@@ -300,6 +305,50 @@ object VoiceAnalysis {
         val out = ArrayList<String>()
         var s = 0
         for (c in cuts) { out.add(word.substring(s, c)); s = c }
+        out.add(word.substring(s))
+        return out.filter { it.isNotEmpty() }
+    }
+
+    private fun enVowel(w: String, k: Int): Boolean {
+        val c = w[k].lowercaseChar()
+        if (c in "aeiou") return true
+        return c == 'y' && k > 0 && w[k - 1].lowercaseChar() !in "aeiou"
+    }
+
+    /**
+     * English (approximate): one syllable per vowel group, silent final “e” and “-ed” after other than t/d
+     * are not syllables; consonants between vowels – one goes to the next syllable, of two or more the first
+     * stays with the previous one; digraphs (ch, sh, th, ph, wh, ck, ng, gh) are not split.
+     */
+    private fun syllabifyEn(word: String): List<String> {
+        val n = word.length
+        val lower = word.lowercase()
+        val groups = ArrayList<IntArray>()
+        var k = 0
+        while (k < n) {
+            if (enVowel(word, k)) { val s = k; while (k < n && enVowel(word, k)) k++; groups.add(intArrayOf(s, k)) } else k++
+        }
+        if (groups.size > 1) {
+            val g = groups.last()
+            val loneE = g[0] == n - 1 && lower[n - 1] == 'e' && g[1] - g[0] == 1
+            val consLe = loneE && n >= 3 && lower[n - 2] == 'l' && lower[n - 3] !in "aeiouy"
+            val silentEd = lower.endsWith("ed") && g[0] == n - 2 && g[1] == n - 1 && n >= 3 && lower[n - 3] !in "td"
+            val silentEs = lower.endsWith("es") && g[0] == n - 2 && g[1] == n - 1 && n >= 3 && lower[n - 3] !in "sxzhc"
+            if ((loneE && !consLe) || silentEd || silentEs) groups.removeAt(groups.size - 1)
+        }
+        if (groups.size <= 1) return listOf(word)
+        val digraphs = setOf("ch", "sh", "th", "ph", "wh", "ck", "ng", "gh")
+        val cuts = ArrayList<Int>()
+        for (j in 0 until groups.size - 1) {
+            val a = groups[j][1]
+            val b = groups[j + 1][0]
+            var cut = if (b - a <= 1) a else a + 1
+            if (cut in 1 until n && lower.substring(cut - 1, cut + 1) in digraphs) cut = if (b - a <= 2) cut - 1 else cut + 1
+            cuts.add(cut.coerceIn(a, b))
+        }
+        val out = ArrayList<String>()
+        var s = 0
+        for (c in cuts) { if (c > s) { out.add(word.substring(s, c)); s = c } }
         out.add(word.substring(s))
         return out.filter { it.isNotEmpty() }
     }

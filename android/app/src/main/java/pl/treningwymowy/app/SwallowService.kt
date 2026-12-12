@@ -71,22 +71,24 @@ class SwallowService : Service() {
                 }
             }
             box.addView(TextView(a).apply {
-                text = "Telefon delikatnie zawibruje co kilka minut – to sygnał, żeby przełknąć ślinę. " +
-                    "Przydaje się przy czytaniu, oglądaniu telewizji czy pracy przy stole."
+                text = tr("Telefon delikatnie zawibruje co kilka minut – to sygnał, żeby przełknąć ślinę. " +
+                    "Przydaje się przy czytaniu, oglądaniu telewizji czy pracy przy stole.",
+                    "The phone will vibrate gently every few minutes – a signal to swallow your saliva. " +
+                    "Useful while reading, watching TV or working at a table.")
                 textSize = 15f
             })
-            box.addView(label("Co ile minut:"))
+            box.addView(label(tr("Co ile minut:", "How often (minutes):")))
             val gInt = group(listOf(1, 2, 3, 5), "min", prefs.getInt("interval", 2))
             box.addView(gInt)
-            box.addView(label("Jak długo:"))
+            box.addView(label(tr("Jak długo:", "For how long:")))
             val gDur = group(listOf(15, 30, 60, 120), "min", prefs.getInt("duration", 30))
             box.addView(gDur)
-            val sound = CheckBox(a).apply { text = "Także cichy dźwięk"; textSize = 16f; isChecked = prefs.getBoolean("sound", false) }
+            val sound = CheckBox(a).apply { text = tr("Także cichy dźwięk", "Also a quiet sound"); textSize = 16f; isChecked = prefs.getBoolean("sound", false) }
             box.addView(sound)
             val b = AlertDialog.Builder(a)
-                .setTitle("💧 Przypomnienie o przełykaniu")
+                .setTitle(tr("💧 Przypomnienie o przełykaniu", "💧 Swallowing reminder"))
                 .setView(box)
-                .setPositiveButton(if (running) "Uruchom od nowa" else "Start") { _, _ ->
+                .setPositiveButton(if (running) tr("Uruchom od nowa", "Restart") else "Start") { _, _ ->
                     val iv = (gInt.checkedRadioButtonId - 1000).takeIf { it > 0 } ?: 2
                     val du = (gDur.checkedRadioButtonId - 1000).takeIf { it > 0 } ?: 30
                     prefs.edit().putInt("interval", iv).putInt("duration", du).putBoolean("sound", sound.isChecked).apply()
@@ -96,8 +98,8 @@ class SwallowService : Service() {
                     }
                     start(a, iv, du, sound.isChecked)
                 }
-                .setNegativeButton("Anuluj", null)
-            if (running) b.setNeutralButton("Zatrzymaj") { _, _ -> stop(a) }
+                .setNegativeButton(tr("Anuluj", "Cancel"), null)
+            if (running) b.setNeutralButton(tr("Zatrzymaj", "Stop")) { _, _ -> stop(a) }
             b.show()
         }
     }
@@ -121,7 +123,7 @@ class SwallowService : Service() {
         endAt = System.currentTimeMillis() + du * 60_000L
         count = 0
         createChannel()
-        val n = notification("Co $iv min przez $du min")
+        val n = notification(tr("Co $iv min przez $du min", "Every $iv min for $du min"))
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(NOTIF_ID, n)
         running = true
@@ -145,14 +147,14 @@ class SwallowService : Service() {
         if (sound) runCatching { tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
         val left = ((endAt - System.currentTimeMillis()) / 60_000).coerceAtLeast(0)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
-            .notify(NOTIF_ID, notification("Przypomnienie nr $count • zostało ok. $left min"))
+            .notify(NOTIF_ID, notification(tr("Przypomnienie nr $count • zostało ok. $left min", "Reminder no. $count • about $left min left")))
         handler.postDelayed(::remind, intervalMs)
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Przypomnienia o przełykaniu", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Przypomnienia o przełykaniu", "Swallowing reminders"), NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun notification(text: String): Notification {
@@ -161,11 +163,11 @@ class SwallowService : Service() {
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return androidx.core.app.NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("💧 Przełykanie – przypomnienia włączone")
+            .setContentTitle(tr("💧 Przełykanie – przypomnienia włączone", "💧 Swallowing – reminders on"))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(0, "Zatrzymaj", stop)
+            .addAction(0, tr("Zatrzymaj", "Stop"), stop)
             .build()
     }
 

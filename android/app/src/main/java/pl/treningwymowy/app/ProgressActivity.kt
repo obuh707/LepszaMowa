@@ -50,10 +50,10 @@ class ProgressActivity : AppCompatActivity() {
         }
         root.addView(streakText)
 
-        root.addView(label("Ćwiczenie"))
+        root.addView(label(tr("Ćwiczenie", "Exercise")))
         exerciseRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         root.addView(HorizontalScrollView(this).apply { addView(exerciseRow) })
-        root.addView(label("Miara"))
+        root.addView(label(tr("Miara", "Measure")))
         metricRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         root.addView(HorizontalScrollView(this).apply { addView(metricRow) })
 
@@ -65,22 +65,22 @@ class ProgressActivity : AppCompatActivity() {
         root.addView(chart)
         summary = TextView(this).apply { textSize = 17f; setTextColor(color(R.color.text)); setPadding(0, dp(8), 0, dp(8)) }
         root.addView(summary)
-        root.addView(label("Ostatnie wyniki"))
+        root.addView(label(tr("Ostatnie wyniki", "Recent results")))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
 
         root.addView(Button(this).apply {
-            text = "Udostępnij historię (CSV)"; isAllCaps = false
+            text = tr("Udostępnij historię (CSV)", "Share history (CSV)"); isAllCaps = false
             setOnClickListener { shareCsv() }
         })
         root.addView(Button(this).apply {
-            text = "Wyczyść historię"; isAllCaps = false
+            text = tr("Wyczyść historię", "Clear history"); isAllCaps = false
             setOnClickListener {
                 AlertDialog.Builder(this@ProgressActivity)
-                    .setTitle("Wyczyścić historię?")
-                    .setMessage("Wszystkie zapisane wyniki zostaną trwale usunięte.")
-                    .setPositiveButton("Usuń") { _, _ -> SpontaneousHistory.clear(this@ProgressActivity); reload() }
-                    .setNegativeButton("Anuluj", null)
+                    .setTitle(tr("Wyczyścić historię?", "Clear history?"))
+                    .setMessage(tr("Wszystkie zapisane wyniki zostaną trwale usunięte.", "All saved results will be permanently deleted."))
+                    .setPositiveButton(tr("Usuń", "Delete")) { _, _ -> SpontaneousHistory.clear(this@ProgressActivity); reload() }
+                    .setNegativeButton(tr("Anuluj", "Cancel"), null)
                     .show()
             }
         })
@@ -117,7 +117,7 @@ class ProgressActivity : AppCompatActivity() {
     private fun reload() {
         all = SpontaneousHistory.load(this)
         val streak = SpontaneousHistory.streak(this)
-        streakText.text = if (streak > 0) "🔥 Ćwiczysz $streak ${dni(streak)} z rzędu" else "Dziś jeszcze nie było ćwiczeń"
+        streakText.text = if (streak > 0) tr("🔥 Ćwiczysz $streak ${dni(streak)} z rzędu", "🔥 You have practised $streak ${dni(streak)} in a row") else tr("Dziś jeszcze nie było ćwiczeń", "No exercises yet today")
         // ćwiczenia, które mają wyniki – na początku listy
         val withData = all.map { it.task }.toSet()
         val ordered = ExerciseRegistry.ALL.sortedBy { if (it.key in withData) 0 else 1 }
@@ -135,24 +135,24 @@ class ProgressActivity : AppCompatActivity() {
         showData()
     }
 
-    private fun dni(n: Int) = if (n == 1) "dzień" else "dni"
+    private fun dni(n: Int) = if (n == 1) tr("dzień", "day") else tr("dni", "days")
 
     private fun showData() {
         val ex = exercise ?: return
         val m = metric ?: return
         val entries = all.filter { it.task == ex.key && it.value(m.key) != null }
         val values = entries.map { it.value(m.key)!! }
-        val df = SimpleDateFormat("d.MM", Locale("pl", "PL"))
+        val df = SimpleDateFormat("d.MM", Lang.locale)
         chart.setData(values, entries.map { df.format(Date(it.time)) }, m.unit)
 
         summary.text = when {
-            entries.isEmpty() -> "Brak wyników – wykonaj to ćwiczenie, a pojawią się tutaj."
-            entries.size < 4 -> "Średnio: ${fmt(values.average())} ${m.unit}. Wykonaj więcej sesji, by zobaczyć trend."
+            entries.isEmpty() -> tr("Brak wyników – wykonaj to ćwiczenie, a pojawią się tutaj.", "No results yet – do this exercise and they will appear here.")
+            entries.size < 4 -> tr("Średnio: ${fmt(values.average())} ${m.unit}. Wykonaj więcej sesji, by zobaczyć trend.", "Average: ${fmt(values.average())} ${m.unit}. Do more sessions to see a trend.")
             else -> trendText(values, m)
         }
 
         list.removeAllViews()
-        val full = SimpleDateFormat("d.MM.yyyy HH:mm", Locale("pl", "PL"))
+        val full = SimpleDateFormat("d.MM.yyyy HH:mm", Lang.locale)
         for (e in entries.takeLast(15).reversed()) {
             val detail = e.json.optString("detail")
             list.addView(TextView(this).apply {
@@ -171,12 +171,12 @@ class ProgressActivity : AppCompatActivity() {
         val before = v.dropLast(n).takeLast(maxOf(n, 5)).average()
         val diff = recent - before
         val direction = when {
-            kotlin.math.abs(diff) < 0.05 * maxOf(kotlin.math.abs(before), 1.0) -> "bez wyraźnej zmiany"
-            m.higherBetter == null -> if (diff > 0) "wzrost" else "spadek"
-            (diff > 0) == m.higherBetter -> "poprawa ✅"
-            else -> "pogorszenie ⚠️"
+            kotlin.math.abs(diff) < 0.05 * maxOf(kotlin.math.abs(before), 1.0) -> tr("bez wyraźnej zmiany", "no clear change")
+            m.higherBetter == null -> if (diff > 0) tr("wzrost", "increase") else tr("spadek", "decrease")
+            (diff > 0) == m.higherBetter -> tr("poprawa ✅", "improvement ✅")
+            else -> tr("pogorszenie ⚠️", "getting worse ⚠️")
         }
-        return "Ostatnie $n: ${fmt(recent)} ${m.unit}, wcześniej: ${fmt(before)} ${m.unit} – $direction."
+        return tr("Ostatnie $n: ${fmt(recent)} ${m.unit}, wcześniej: ${fmt(before)} ${m.unit} – $direction.", "Last $n: ${fmt(recent)} ${m.unit}, before: ${fmt(before)} ${m.unit} – $direction.")
     }
 
     private fun fmt(v: Double) = if (kotlin.math.abs(v) >= 100) "%.0f".format(v) else "%.1f".format(v)
@@ -187,17 +187,17 @@ class ProgressActivity : AppCompatActivity() {
         val keys = entries.flatMap { e -> e.json.keys().asSequence().toList() }
             .filter { it !in setOf("time", "task", "detail") }.distinct()
         val csv = buildString {
-            appendLine((listOf("data", "ćwiczenie") + keys + "szczegóły").joinToString(";"))
+            appendLine((listOf(tr("data", "date"), tr("ćwiczenie", "exercise")) + keys + tr("szczegóły", "details")).joinToString(";"))
             for (e in entries) {
-                val vals = keys.map { k -> e.value(k)?.let { "%.2f".format(Locale("pl", "PL"), it) } ?: "" }
+                val vals = keys.map { k -> e.value(k)?.let { "%.2f".format(Lang.locale, it) } ?: "" }
                 appendLine((listOf(df.format(Date(e.time)), ExerciseRegistry.get(e.task)?.title ?: e.task) + vals +
                     e.json.optString("detail").replace(";", ",")).joinToString(";"))
             }
         }
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Trening wymowy – historia ćwiczeń")
+            putExtra(Intent.EXTRA_SUBJECT, "${Lang.appName} – " + tr("historia ćwiczeń", "exercise history"))
             putExtra(Intent.EXTRA_TEXT, csv)
-        }, "Udostępnij historię"))
+        }, tr("Udostępnij historię", "Share history")))
     }
 }

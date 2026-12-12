@@ -45,6 +45,20 @@ android {
         }
     }
 
+    // dwie wersje językowe z jednego kodu: „pl” (Trening wymowy) i „en” (Better Speech).
+    // Wersja angielska ma osobny identyfikator – instaluje się obok polskiej.
+    flavorDimensions += "lang"
+    productFlavors {
+        create("pl") {
+            dimension = "lang"
+            isDefault = true
+        }
+        create("en") {
+            dimension = "lang"
+            applicationIdSuffix = ".en"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

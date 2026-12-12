@@ -10,7 +10,7 @@ object WordSets {
 
     const val OWN = "own"
 
-    val SETS = listOf(
+    private val SETS_PL = listOf(
         WordSet("r", "Głoska r", "czubek języka drga za górnymi zębami",
             listOf("rower", "rano", "ryba", "rura", "ręka", "rak", "rok", "rosa", "kura", "góra", "torba",
                 "kartka", "park", "ser", "dar", "krowa", "trawa", "droga", "brama", "korona", "marchew",
@@ -320,6 +320,9 @@ object WordSets {
                 "Krótki kret kręcił się w kręgu krzaków.", "Plótł płotek płowy plotkarz z Płocka.",
                 "Bezwzględny wstrząs wstrzymał wszechstronny wzrost.", "Źdźbło zdrowej trawy drżało w przestrzeni."))
     )
+
+    /** Zestawy w języku aplikacji (wersja angielska: WordSetsEn). */
+    val SETS: List<WordSet> = byLang(SETS_PL, WordSetsEn.SETS)
 
     fun get(id: String) = SETS.firstOrNull { it.id == id }
 }

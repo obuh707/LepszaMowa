@@ -78,8 +78,8 @@ class LiveMeterView(context: Context) : View(context) {
             else -> c(R.color.accent)
         }
         canvas.drawRoundRect(l, barTop + 6 * d, xOfDb(smoothDb, l, r), barBottom - 6 * d, 6 * d, 6 * d, fill)
-        canvas.drawText("ciszej", l, barBottom + 14 * d, txt)
-        val louder = "głośniej"
+        canvas.drawText(tr("ciszej", "quieter"), l, barBottom + 14 * d, txt)
+        val louder = tr("głośniej", "louder")
         canvas.drawText(louder, r - txt.measureText(louder), barBottom + 14 * d, txt)
 
         if (!showPitch) return
