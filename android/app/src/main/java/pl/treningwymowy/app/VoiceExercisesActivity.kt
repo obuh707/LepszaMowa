@@ -421,7 +421,13 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         rhythmSyllables.forEachIndexed { i, (_, end) -> if (end) { words.add(start..i); start = i + 1 } }
         val candidates = words.filter { r -> r.count() >= 2 || rhythmSyllables[r.first].first.length >= 4 }
         val w = (candidates.ifEmpty { words }).random()
-        rhythmStressIdx = if (w.count() >= 2) w.last - 1 else w.first
+        // po polsku akcent na przedostatniej sylabie; po angielsku (w przybliżeniu) na pierwszej w słowach
+        // dwusylabowych i na trzeciej od końca w dłuższych
+        rhythmStressIdx = when {
+            !Lang.EN -> if (w.count() >= 2) w.last - 1 else w.first
+            w.count() >= 3 -> w.last - 2
+            else -> w.first
+        }
     }
 
     private val vibrator: android.os.Vibrator? by lazy {
