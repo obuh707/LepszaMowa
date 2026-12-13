@@ -185,6 +185,31 @@ Menu „Mowy spontanicznej” jest teraz podzielone na sekcje: Podstawy, Mów ja
 - **📋 Test tygodniowy** – „aaa”, pa-ta-ka, stały tekst, 30 s mowy; tabela: teraz / poprzednio / pierwszy pomiar ze strzałkami; **raport PDF** (Pobrane/TreningWymowy) z wykresami trendu, do udostępnienia.
 - **💧 Przełykanie** – wibracja co 1–5 min przez 15–120 min, działa w tle (powiadomienie z „Zatrzymaj”); także w „Oddech i luz”.
 
+## Drabinka głoski, rozmowa i porady (2.10; pomysły z ćwiczeń przy dyzartrii i książek o dykcji – treści własne)
+- **🪜 Drabinka głoski** (kafelek na ekranie głównym, `LadderActivity`, treści `LadderContent.kt`): jedna głoska (r, l, syczące,
+  szumiące, ciszące, k/g/ch, wargowe) od najłatwiejszego do najtrudniejszego – sama głoska → sylaby → krótkie słowa → dłuższe
+  słowa → pary podobnych słów → wyrażenia → zdania → krótki tekst → rozmowa. Głoskę, sylaby i rozmowę ocenia się samemu
+  (🔊 wzór, 🎤 nagranie i odsłuch, 🪞 lusterko), pozostałe poziomy to zwykła sesja słów/zdań z oceną rozpoznawaniem.
+  Poziom zaliczony przy ≥ 80% – drabinka podświetla następny. Wyniki: historia `LADDER_<głoska>_<poziom>`.
+- **🪞 Lusterko** (`MirrorView.kt`, CameraX): podgląd z przedniej kamery – w drabince i w sesji słów/zdań (przycisk 🪞).
+  Tylko podgląd, obraz nie jest nagrywany ani zapisywany.
+- **Czytanie dłuższego tekstu**: przełączniki „／ znaczniki oddechu” (tekst dzielony na grupy oddechowe, sprawdzane, czy pauzy
+  wypadły przy „/”) i „💪 dużo · głośno · krótko” (osobna ocena: wyraźność, głośność względem zielonej strefy, słów na oddech).
+- Nowe ćwiczenia głosu: **📅 Szeregi na oddechu** (dni, miesiące, liczby, planety, kolory tęczy), **🫁 Pół wdechu i zdanie**
+  (prowadzony pełny oddech, potem pół wdechu i coraz dłuższe zdania), **🤲 Głos z oparciem – pchanie dłoni** (3 próby: zwyczajnie,
+  z pchaniem, przeniesienie mocy) i **🪶 Miękki początek głosu** (czas narastania głosu na początku słów: < 25 ms = twardy atak,
+  ≥ 50 ms = miękki start). Przed pchaniem / miękkim początkiem aplikacja pyta o typ głosu (`VoiceType.kt`) i ostrzega,
+  gdy ćwiczenie nie pasuje (pchanie – nie przy głosie napiętym ani nadciśnieniu).
+- **🗨 Rozmowa i porady** (`CommunicationActivity`, treści `CommunicationContent.kt`): tablica liter (literowanie / pierwsza litera,
+  tak / nie / nie wiem), „powiedz za mnie” (telefon czyta napisane zdanie, gotowe zwroty), sygnały rozmowy na cały ekran
+  (początek, temat, chwila, koniec) z **licznikiem prób** (po 2–5 nieudanych – podpowiedź: przerwa, litery, pisanie, pytania tak/nie),
+  „zanim zaczniesz mówić”, „mów dużo · głośno · krótko”, **porady dla rodziny** (do udostępnienia) i **lista kontrolna**
+  otoczenia i postawy z pomiarem szumu w pokoju – można ją włączyć przed każdą sesją słów i zdań.
+- Nowe zestawy słów i zdań: dźwięczne i bezdźwięczne, łączenie słów („w oknie”, „z Ewą”), akcent w wyrazie (matematyka,
+  czytaliśmy), samogłoski obok siebie (nauka, poeta), proste zdania na start, zwroty do rozmowy; kilkanaście tradycyjnych łamańców.
+- Na komputerze na razie tylko nowe zestawy słów i łamańce (nowe ćwiczenia głosu, znaczniki oddechu, drabinka
+  i rozmowa – tylko w telefonie).
+
 ## Wymagania na telefonie
 - Android 10 lub nowszy.
 - Polski głos syntezy mowy (Ustawienia → Zamiana tekstu na mowę). Aplikacja podpowie, jeśli go brakuje.

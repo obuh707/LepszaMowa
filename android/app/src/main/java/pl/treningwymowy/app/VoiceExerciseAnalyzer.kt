@@ -63,6 +63,13 @@ object VoiceExerciseAnalyzer {
         var growing: List<String> = VoiceContent.GROWING_SENTENCES.first()
         var loudWord = ""
         var tempoUp = true
+        /** Czytanie dłuższego tekstu: grupy oddechowe („/”) i tryb „mów dużo · głośno · krótko”. */
+        var breathGroups: List<String> = emptyList()
+        var clearSpeech = false
+        var series: VoiceContent.Series = VoiceContent.SERIES_LIST.first()
+        var halfPhrase = VoiceContent.HALF_BREATH_PHRASES.first()
+        var pushTakes: List<ShortArray> = emptyList()
+        var softWords: List<String> = emptyList()
     }
 
     /** Ocena nagrania. [pcm] – nagranie do rozpoznawania mowy (16 kHz, 16 bit), [raw] – surowy dźwięk do pomiarów. */
@@ -362,10 +369,150 @@ object VoiceExerciseAnalyzer {
                 o.headline = "Poprawnie przeczytane słowa: $acc%"
                 o.headlineTone = if (acc >= 85) Tone.GOOD else if (acc >= 65) Tone.WARN else Tone.BAD
                 o.colored = coloredText(ev.words)
+                val extra = HashMap<String, Double?>()
+                if (c.breathGroups.size >= 2) {
+                    val b = breathMarkStats(c.breathGroups, ev.words, hyp)
+                    extra["atMarks"] = b.atMarksPct; extra["groupLen"] = b.wordsPerBreath
+                    if (c.clearSpeech) {
+                        val z = VoiceAnalysis.zone(raw, c.zone)
+                        val big = acc >= 85
+                        val loud = z != null && z.belowPct <= 25
+                        val short = b.pauses >= 1 && b.wordsPerBreath <= 6.5
+                        fun mark(ok: Boolean) = if (ok) "✓" else "✗"
+                        o.headline = "DUŻO ${mark(big)} · GŁOŚNO ${mark(loud)} · KRÓTKO ${mark(short)}"
+                        o.headlineTone = when (listOf(big, loud, short).count { it }) { 3 -> Tone.GOOD; 2 -> Tone.WARN; else -> Tone.BAD }
+                        o.card("DUŻO – wyraźnie", "$acc% słów",
+                            (if (big) "Słowa czytelne – duże ruchy ust działają." else "Część słów niewyraźna – otwieraj usta szerzej, każdą sylabę do końca.") +
+                                " Tempo artykulacji: %.1f syl/s.".format(m.articulationRate),
+                            if (big) Tone.GOOD else Tone.WARN)
+                        o.card("GŁOŚNO", z?.let { "${it.meanDb.roundToInt()} dB · za cicho ${it.belowPct}% czasu" } ?: "—",
+                            if (loud) "Głos niesie – tak trzymaj." else "Często poniżej zielonej strefy (${c.zone.roundToInt()} dB) – więcej głosu, z oddechu.",
+                            if (loud) Tone.GOOD else Tone.WARN)
+                        o.card("KRÓTKO – słów na oddech", "%.1f".format(b.wordsPerBreath),
+                            if (short) "Krótkie kawałki – łatwiej utrzymać głos i wyrazistość." else "Za długie kawałki bez pauzy – zatrzymuj się na każdym „/”.",
+                            if (short) Tone.GOOD else Tone.WARN)
+                        z?.let { extra["inZone"] = it.inZonePct.toDouble() }
+                    }
+                    o.card("Pauzy przy „/”", "${b.atMarks} z ${b.marks}",
+                        if (b.atMarksPct >= 70) "Oddech brany w zaznaczonych miejscach – tekst brzmi spokojnie i logicznie."
+                        else "Spróbuj zatrzymywać się (i brać oddech) dokładnie przy kreskach „/”.",
+                        if (b.atMarksPct >= 70) Tone.GOOD else Tone.WARN)
+                    if (b.elsewhere > 0) o.card("Pauzy w innych miejscach", "${b.elsewhere}",
+                        "Przerwy w środku grupy dzielą myśl – staraj się czytać grupę do „/” jednym ciągiem.", Tone.WARN)
+                }
                 speechCards(o, m)
                 o.chart = VoiceAnalysis.loudnessSegments(raw, 10.0)
-                o.values = mapOf("accuracy" to acc.toDouble()) + speechValues(m)
-                o.detail = c.reading.first
+                o.values = mapOf("accuracy" to acc.toDouble()) + speechValues(m) + extra
+                o.detail = c.reading.first + (if (c.clearSpeech) " (dużo·głośno·krótko)" else if (c.breathGroups.size >= 2) " (z „/”)" else "")
+            }
+            Exercise.SERIES -> {
+                val list = c.series.items
+                val text = list.joinToString(", ")
+                val grammar = (list + ExerciseLists.DEFAULT_WORDS).map { WordMatcher.normalize(it) }.distinct()
+                val hyp = VoskEngine.recognize(pcm, grammar)
+                val ev = SentenceMatcher.evaluate(text, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
+                val reached = VoiceAnalysis.wordsReached(ev.words)
+                val m = SpeechMetrics.compute(raw, words(hyp))
+                val breaths = pausesBetween(ev.words, hyp, 0.4).size
+                o.headline = if (reached >= list.size) "✅ Cały szereg: ${c.series.label.lowercase()}" else "Szereg: $reached z ${list.size}"
+                o.headlineTone = if (reached >= list.size) Tone.GOOD else if (reached >= list.size / 2) Tone.WARN else Tone.BAD
+                o.card("Dobrane oddechy", "$breaths",
+                    when {
+                        breaths == 0 -> "Cały szereg na jednym oddechu."
+                        breaths <= (list.size - 1) / 4 -> "Oddech tylko w zaznaczonych miejscach – dobrze."
+                        else -> "Częste przerwy – spróbuj dłuższych kawałków (do „/”) na jednym wydechu."
+                    }, if (breaths <= (list.size - 1) / 4) Tone.GOOD else Tone.WARN)
+                m.fadeDb?.let {
+                    o.card("Głos do końca", "%.1f dB spadku".format(it),
+                        if (it > 5) "Ostatnie słowa dużo ciszej – lepiej dobrać powietrza wcześniej, ale skończyć głośno." else "Ostatnie słowa tak samo mocne jak pierwsze.",
+                        if (it > 5) Tone.WARN else Tone.GOOD)
+                }
+                val unclear = ev.words.take(reached).count { it.status == WordStatus.UNCLEAR || it.status == WordStatus.WRONG }
+                if (unclear > 0) o.card("Niewyraźne słowa", "$unclear", "Pod koniec oddechu słowa łatwo się „rozmywają” – wtedy weź oddech.", Tone.WARN)
+                o.colored = coloredText(ev.words)
+                o.values = mapOf("count" to reached.toDouble(), "breaths" to breaths.toDouble(), "fade" to m.fadeDb, "loudness" to m.loudnessDb)
+                o.detail = c.series.label
+            }
+            Exercise.HALF_BREATH -> {
+                val phrase = c.halfPhrase
+                val grammar = (SentenceMatcher.tokens(phrase) + ExerciseLists.DEFAULT_WORDS).map { WordMatcher.normalize(it) }.distinct()
+                val hyp = VoskEngine.recognize(pcm, grammar)
+                val ev = SentenceMatcher.evaluate(phrase, hyp.words, hyp.wordConfidences) { VoskEngine.inVocabulary(it) }
+                val m = SpeechMetrics.compute(raw, words(hyp))
+                val acc = (ev.score * 100).roundToInt()
+                val tail = ev.words.takeLast(2).count { it.status == WordStatus.OK || it.status == WordStatus.SKIPPED }
+                val fade = m.fadeDb ?: 0.0
+                val ok = acc >= 80 && tail == minOf(2, ev.words.size) && fade <= 5
+                val level = VoiceContent.HALF_BREATH_PHRASES.indexOf(phrase) + 1
+                o.headline = if (ok) "✅ Zdanie wybrzmiało do końca" else "Końcówka zdania słabła lub była niewyraźna"
+                o.headlineTone = if (ok) Tone.GOOD else Tone.WARN
+                o.card("Wyraźność", "$acc%", if (acc >= 80) "Słowa czytelne." else "Część słów niewyraźna.", if (acc >= 80) Tone.GOOD else Tone.WARN)
+                o.card("Koniec zdania", if (fade > 5) "ciszej o ${fade.roundToInt()} dB" else "równo",
+                    if (fade > 5) "Pod koniec zabrakło głosu – pół wdechu wystarczy, ale mów od razu po wdechu, bez wypuszczania powietrza."
+                    else "Głos utrzymany do ostatniego słowa.", if (fade > 5) Tone.WARN else Tone.GOOD)
+                m.loudnessDb?.let { db ->
+                    o.card("Głośność", "${db.roundToInt()} dB", if (db < -38) "Cicho – więcej głosu." else "Dobra głośność.", if (db < -38) Tone.WARN else Tone.GOOD)
+                }
+                o.card("Poziom", "$level z ${VoiceContent.HALF_BREATH_PHRASES.size}",
+                    if (ok && level < VoiceContent.HALF_BREATH_PHRASES.size) "Gotowe na dłuższe zdanie – naciśnij „Dalej”." else "Powtórz to zdanie jeszcze raz albo dwa.", Tone.SECONDARY)
+                o.colored = coloredText(ev.words)
+                o.values = mapOf("ok" to if (ok) 100.0 else 0.0, "accuracy" to acc.toDouble(), "fade" to m.fadeDb,
+                    "loudness" to m.loudnessDb, "level" to level.toDouble())
+                o.detail = phrase
+            }
+            Exercise.PUSH -> {
+                if (c.pushTakes.size < 3) return null
+                val v = c.pushTakes.map { VoiceAnalysis.sustainedVowel(it) }
+                if (v.any { it == null }) return null
+                val (a, b, d) = v.map { it!! }
+                val gain = b.meanDb - a.meanDb
+                val carry = d.meanDb - a.meanDb
+                o.headline = when {
+                    carry >= 2 -> "✅ Moc z pchania została w głosie (+%.0f dB)".format(carry)
+                    gain >= 2 -> "Z pchaniem głośniej – teraz przenieś to na zwykły głos"
+                    else -> "Pchanie nie zmieniło głośności – spróbuj mocniej oprzeć głos"
+                }
+                o.headlineTone = if (carry >= 2) Tone.GOOD else Tone.WARN
+                VoiceContent.PUSH_TAKES.forEachIndexed { i, (label, _) ->
+                    val x = v[i]!!
+                    o.card("${i + 1}. ${label.replaceFirstChar { it.uppercase() }}", "${x.meanDb.roundToInt()} dB · %.1f s".format(x.durationSec),
+                        when (i) {
+                            0 -> "Punkt wyjścia."
+                            1 -> if (gain >= 2) "Głośniej o %.0f dB – głos lepiej się zamyka.".format(gain) else "Prawie bez zmiany – pchaj mocniej, ale bez wstrzymywania oddechu."
+                            else -> if (carry >= 2) "Bez pchania nadal głośniej o %.0f dB niż na początku.".format(carry) else "Moc wróciła do początkowej – przypomnij sobie czucie z próby 2."
+                        }, if (i == 0 || (i == 1 && gain >= 2) || (i == 2 && carry >= 2)) Tone.GOOD else Tone.WARN)
+                }
+                o.card("Uwaga", "", "Jeśli przy pchaniu głos robi się szorstki, „ściśnięty” albo boli gardło – przerwij i zapytaj logopedę.", Tone.SECONDARY)
+                o.chart = listOf(a.meanDb, b.meanDb, d.meanDb); o.chartTitle = "Głośność trzech prób:"
+                o.values = mapOf("gain" to gain, "carry" to carry, "loudness" to d.meanDb)
+                o.detail = "+%.0f / +%.0f dB".format(gain, carry)
+            }
+            Exercise.SOFT_ONSET -> {
+                val ons = onsets(raw)
+                if (ons.isEmpty()) return null
+                val soft = ons.count { it >= 50 }
+                val hard = ons.count { it < 25 }
+                val pct = 100.0 * soft / ons.size
+                o.headline = when {
+                    hard == 0 && pct >= 70 -> "✅ Głos startuje miękko"
+                    hard <= 1 -> "Prawie – kilka startów było twardszych"
+                    else -> "Głos często „uderza” na początku słów"
+                }
+                o.headlineTone = if (hard == 0 && pct >= 70) Tone.GOOD else if (hard <= 1) Tone.WARN else Tone.BAD
+                o.card("Miękkie początki", "$soft z ${ons.size}",
+                    "Miękki start: głos narasta płynnie (ponad 50 ms) – jak po cichym „h”.", if (pct >= 70) Tone.GOOD else Tone.WARN)
+                o.card("Twarde początki", "$hard",
+                    if (hard == 0) "Brak twardych startów – świetnie." else "Głos zaczął się nagle (poniżej 25 ms). Pomyśl „h” przed słowem i rozluźnij szyję.",
+                    if (hard == 0) Tone.GOOD else Tone.WARN)
+                if (c.softWords.isNotEmpty() && ons.size != c.softWords.size)
+                    o.card("Słowa", "${ons.size} z ${c.softWords.size}", "Rób wyraźne przerwy między słowami – wtedy każdy start da się ocenić.", Tone.SECONDARY)
+                o.colored = ons.mapIndexed { i, ms ->
+                    val w = c.softWords.getOrNull(i) ?: "${i + 1}"
+                    Seg("$w (${ms.roundToInt()} ms)  ", when { ms >= 50 -> Tone.GOOD; ms >= 25 -> Tone.WARN; else -> Tone.BAD })
+                }
+                o.chart = ons; o.chartTitle = "Czas narastania głosu na początku kolejnych słów (więcej = miękciej):"; o.chartUnit = "ms"
+                o.values = mapOf("soft" to pct, "hard" to hard.toDouble())
+                o.detail = c.softWords.joinToString(" ")
             }
             Exercise.LOGOTOMY -> {
                 val d = VoiceAnalysis.ddk(raw) ?: return null
@@ -695,6 +842,74 @@ object VoiceExerciseAnalyzer {
             else -> return null
         }
         return o
+    }
+
+    /** Przerwy (s) między kolejnymi dopasowanymi słowami tekstu: indeks słowa przed przerwą → długość. */
+    fun pausesBetween(checks: List<SentenceMatcher.WordCheck>, hyp: VoskEngine.Hypothesis, minSec: Double): Map<Int, Double> {
+        val out = LinkedHashMap<Int, Double>()
+        for (k in 0 until checks.size - 1) {
+            val h1 = checks[k].hypIndex ?: continue
+            val h2 = checks[k + 1].hypIndex ?: continue
+            if (h2 <= h1) continue
+            val e = hyp.ends.getOrNull(h1) ?: continue
+            val st = hyp.starts.getOrNull(h2) ?: continue
+            if (st - e >= minSec) out[k] = st - e
+        }
+        return out
+    }
+
+    class BreathMarks(val marks: Int, val atMarks: Int, val elsewhere: Int, val pauses: Int, val wordsPerBreath: Double) {
+        val atMarksPct: Double get() = if (marks == 0) 0.0 else 100.0 * atMarks / marks
+    }
+
+    /** Czy pauzy w czytaniu wypadły przy znacznikach „/” (z tolerancją ±1 słowo). */
+    fun breathMarkStats(groups: List<String>, checks: List<SentenceMatcher.WordCheck>, hyp: VoskEngine.Hypothesis): BreathMarks {
+        val bounds = ArrayList<Int>()
+        var acc = 0
+        for (g in groups.dropLast(1)) { acc += SentenceMatcher.tokens(g).size; bounds += acc - 1 }
+        val pauses = pausesBetween(checks, hyp, 0.25).keys
+        fun near(k: Int, set: Collection<Int>) = set.any { abs(it - k) <= 1 }
+        val at = bounds.count { near(it, pauses) }
+        val elsewhere = pauses.count { !near(it, bounds) }
+        val matched = checks.count { it.hypIndex != null }
+        return BreathMarks(bounds.size, at, elsewhere, pauses.size, matched.toDouble() / (pauses.size + 1))
+    }
+
+    /**
+     * Czas narastania głosu (ms) na początku kolejnych słów wypowiadanych z przerwami:
+     * od poziomu −30 dB do −6 dB względem szczytu słowa. Krótko (&lt; 25 ms) = twardy atak, długo (≥ 50 ms) = miękki start.
+     */
+    fun onsets(raw: ShortArray): List<Double> {
+        val frame = 80                                        // 5 ms
+        val n = raw.size / frame
+        if (n < 40) return emptyList()
+        val env = DoubleArray(n) { f ->
+            var sum = 0.0
+            for (i in f * frame until (f + 1) * frame) { val v = raw[i].toDouble(); sum += v * v }
+            10 * kotlin.math.log10(sum / frame / (32768.0 * 32768.0) + 1e-12)
+        }
+        val max = env.maxOrNull() ?: return emptyList()
+        val floor = env.sorted()[n / 10]
+        val thr = maxOf(max - 35, floor + 10)
+        // odcinki głosu: powyżej progu, przerwy krótsze niż 120 ms łączymy, odcinki krótsze niż 100 ms pomijamy
+        val segs = ArrayList<IntRange>()
+        var f = 0
+        while (f < n) {
+            if (env[f] > thr) {
+                val s0 = f
+                var last = f
+                while (f < n && (env[f] > thr || f - last < 24)) { if (env[f] > thr) last = f; f++ }
+                if (last - s0 >= 20) segs += s0..last
+            } else f++
+        }
+        return segs.map { r ->
+            val peakEnd = minOf(r.last, r.first + 60)
+            val peak = (r.first..peakEnd).maxOf { env[it] }
+            val from = maxOf(0, r.first - 20)
+            val t30 = (from..peakEnd).firstOrNull { env[it] >= peak - 30 } ?: r.first
+            val t6 = (t30..peakEnd).firstOrNull { env[it] >= peak - 6 } ?: t30
+            (t6 - t30) * 5.0
+        }
     }
 
     fun tremorLabel(level: Int) = when (level) {

@@ -39,8 +39,13 @@ import kotlin.math.roundToInt
 class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen {
     override val component: Component get() = this
 
-    /** Na komputerze bez: scenek (na razie tylko telefon) i mówienia w ruchu (czujnik ruchu w telefonie). */
-    private val available = Exercise.values().filter { it != Exercise.SCENE && it != Exercise.WALK }
+    /**
+     * Na komputerze bez: scenek (na razie tylko telefon), mówienia w ruchu (czujnik ruchu w telefonie)
+     * oraz nowych ćwiczeń, które na razie są tylko w telefonie (szeregi, pół wdechu, pchanie, miękki początek).
+     */
+    private val available = Exercise.values().filter {
+        it !in setOf(Exercise.SCENE, Exercise.WALK, Exercise.SERIES, Exercise.HALF_BREATH, Exercise.PUSH, Exercise.SOFT_ONSET)
+    }
 
     private val prefs = App.getSharedPreferences("voice", 0)
     private val body = JPanel(BorderLayout()).apply { background = Palette.bg }
