@@ -24,6 +24,10 @@ object VoiceContent {
             "Zdanie rośnie o kolejne kawałki. Weź wdech i czytaj na jednym oddechu jak najdalej – nie dobieraj powietrza w środku. Gdy zabraknie tchu, po prostu przestań. Liczy się, ile kawałków zmieścisz i czy ostatnie słowa są nadal wyraźne.", "breath"),
         COUNT("Liczenie na jednym oddechu", "🔢",
             "Weź oddech i licz na głos „jeden, dwa, trzy…” na jednym wydechu – głośno do samego końca.", "breath"),
+        SERIES("Szeregi na oddechu", "📅",
+            "Wyrecytuj cały szereg (np. dni tygodnia) spokojnie i głośno do samego końca. Wdech bierz przed startem; jeśli zabraknie powietrza – dobierz go w miejscu „/”. Ostatnie słowo ma być tak samo mocne jak pierwsze.", "breath"),
+        HALF_BREATH("Pół wdechu i zdanie", "🫁",
+            "Najpierw pełny wdech, chwila zatrzymania i spokojny wydech – aplikacja poprowadzi. Potem weź tylko PÓŁ wdechu (jak do zwykłej rozmowy) i powiedz zdanie. Do mówienia nie trzeba nabierać dużo powietrza – ważne, by zdanie wybrzmiało do końca.", "breath"),
         VOWEL("Długie „aaaa”", "🅰",
             "Weź głęboki oddech i wydłużaj „aaaa” tak długo, jak możesz – równo i mocno, do końca oddechu.", "voice"),
         ZONE("Zielona strefa głośności", "🟩",
@@ -32,6 +36,10 @@ object VoiceContent {
             "Powiedz to samo słowo cztery razy, z krótką przerwą: bardzo cicho (prawie szeptem) – półgłosem – zwyczajnie – mocno, jak do kogoś w drugim pokoju. Nie krzycz – głos niesie oddech, a gardło zostaje luźne.", "voice"),
         STACCATO("Staccato i legato", "🔘",
             "Najpierw samogłoski osobno, krótko i wyraźnie: „a, o, e, u, i, y” – każda jak kropka. Krótka przerwa. Potem te same samogłoski płynnie, jednym ciągiem bez przerw: „aoeuiy”.", "voice"),
+        PUSH("Głos z oparciem – pchanie dłoni", "🤲",
+            "Dla głosu słabego, cichego, z przydechem. Trzy nagrania „aaa” po ok. 3 s: 1) zwyczajnie, 2) mocno pchając złączone dłonie (albo naciskając dłońmi na siedzisko krzesła), 3) znów bez pchania – zatrzymaj tę samą moc. Nie przy nadciśnieniu ani przy głosie napiętym, „ściśniętym” – w razie wątpliwości zapytaj logopedę.", "voice"),
+        SOFT_ONSET("Miękki początek głosu", "🪶",
+            "Dla głosu napiętego, twardego. Mów kolejne słowa z krótką przerwą, zaczynając głos miękko – jakby z lekkim westchnieniem „h”. Wargi i język tylko lekko się dotykają, bez zaciskania. Aplikacja sprawdzi, czy głos startuje łagodnie, czy „uderza”.", "voice"),
         EMOTION("Jedno zdanie – różne emocje", "🎭",
             "Przeczytaj to samo zdanie trzy razy, za każdym razem z inną emocją. Przesadzaj śmiało – to ćwiczenie melodii i głośności.", "melody"),
         GLIDE("Zjeżdżalnia tonu", "🎢",
@@ -151,8 +159,113 @@ object VoiceContent {
         "Gęś gęga, gąsior gęga, gąsięta też gęgają.",
         "Krzysiek krzyczał, że krzesło skrzypi w przedpokoju.",
         "Strzyżyk strzepnął strzępek z pstrokatego płaszcza.",
-        "Pstrokaty pstrąg prześlizgnął się pod przęsłem."
+        "Pstrokaty pstrąg prześlizgnął się pod przęsłem.",
+        // tradycyjne, krążące od pokoleń łamańce ludowe
+        "Czy tata czyta cytaty Tacyta?",
+        "W czasie suszy szosa sucha.",
+        "Idzie wąż wąską dróżką, nie porusza żadną nóżką.",
+        "Trzmiel na trzosie w trzcinie siedzi, z trzmiela śmieją się sąsiedzi.",
+        "Warszawa w żwawej wrzawie, w Wawrze wrze o Warszawie.",
+        "Tracz tarł tarcicę takt w takt, jak takt w takt tarcicę tartak tarł.",
+        "Przeleciały trzy pstre przepiórki przez trzy pstre kamienice.",
+        "Wlej olej w lej.",
+        "Płynie buk przez Bug.",
+        "Nie pieprz, Pietrze, wieprza pieprzem.",
+        "Rzęsa w rzece to rzadka rzecz.",
+        "Kupcie babci kapcie w ciapki.",
+        "Cesarz czesze cesarzową, a cesarzowa czesze cesarza.",
+        "Kup psu dropsa, bo psy lubią dropsy."
     )
+
+    // ---------------------------------------------------------------- szeregi na oddechu
+
+    /** Szeregi automatyczne (dni, miesiące, liczby…) – recytowane na oddechu. */
+    class Series(val key: String, val label: String, val items: List<String>)
+
+    val SERIES_LIST = listOf(
+        Series("days", "Dni tygodnia", listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")),
+        Series("months", "Miesiące", listOf("styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień",
+            "wrzesień", "październik", "listopad", "grudzień")),
+        Series("numbers", "Liczby 1–20", listOf("jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć",
+            "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście", "siedemnaście",
+            "osiemnaście", "dziewiętnaście", "dwadzieścia")),
+        Series("planets", "Planety", listOf("Merkury", "Wenus", "Ziemia", "Mars", "Jowisz", "Saturn", "Uran", "Neptun")),
+        Series("rainbow", "Kolory tęczy", listOf("czerwony", "pomarańczowy", "żółty", "zielony", "niebieski", "granatowy", "fioletowy")),
+        Series("seasons", "Pory roku i dni", listOf("wiosna", "lato", "jesień", "zima", "poniedziałek", "wtorek", "środa",
+            "czwartek", "piątek", "sobota", "niedziela"))
+    )
+
+    fun series(key: String) = SERIES_LIST.firstOrNull { it.key == key } ?: SERIES_LIST.first()
+
+    /** Szereg w grupach do jednego oddechu (po 4 pozycje). */
+    fun seriesGroups(s: Series): List<String> = s.items.chunked(4).map { it.joinToString(", ") }
+
+    // ---------------------------------------------------------------- pół wdechu
+
+    /** Zdania od najkrótszego – po udanej próbie proponujemy dłuższe. */
+    val HALF_BREATH_PHRASES = listOf(
+        "Dzień dobry.", "Poproszę wodę.", "Nazywam się Nowak.", "Mieszkam niedaleko stąd.", "Jutro rano idę do lekarza.",
+        "Poproszę bilet do centrum i z powrotem.", "Wczoraj wieczorem oglądaliśmy ciekawy film.",
+        "W sobotę jedziemy z wnukami nad jezioro, jeśli będzie ładna pogoda.",
+        "Po obiedzie lubię wyjść na krótki spacer do parku, a potem wypić herbatę z cytryną."
+    )
+
+    /** Kroki pełnego oddechu przed zdaniem: (komunikat, sekundy). */
+    val FULL_BREATH_STEPS = listOf("Pełny wdech nosem…" to 3, "Zatrzymaj powietrze…" to 2, "Spokojny wydech ustami…" to 4,
+        "Teraz tylko PÓŁ wdechu – i mów!" to 1)
+
+    // ---------------------------------------------------------------- pchanie i miękki początek
+
+    val PUSH_TAKES = listOf("zwyczajnie" to "bez pchania, zwykłym głosem",
+        "z pchaniem" to "pchając mocno złączone dłonie",
+        "bez pchania – ta sama moc" to "dłonie luźno, ale zatrzymaj moc i czucie z poprzedniej próby")
+
+    /** Słowa do miękkiego początku: najpierw z „h” (łatwiej), potem od samogłoski. */
+    val SOFT_ONSET_SETS = listOf(
+        listOf("ha", "ho", "hu", "he", "hej", "halo"),
+        listOf("Hania", "herbata", "humor", "hotel", "Hela", "harfa"),
+        listOf("Ala", "Ewa", "okno", "ucho", "igła", "osa"),
+        listOf("ile", "obiad", "aleja", "Ula", "echo", "Olek")
+    )
+
+    /** Zasada „mów DUŻO · GŁOŚNO · KRÓTKO” – wspólne teksty. */
+    val CLEAR_SPEECH_RULES = listOf(
+        "DUŻO" to "duże ruchy ust – przesadnie wyraźnie, każda sylaba do końca",
+        "GŁOŚNO" to "więcej głosu – jak do kogoś w drugim końcu pokoju, z oddechu, bez krzyku",
+        "KRÓTKO" to "krótkie kawałki, 3–6 słów na jeden oddech, pauza na „/”")
+
+    /**
+     * Dzieli tekst na grupy oddechowe (do zaznaczenia „/”): po znakach interpunkcyjnych,
+     * a w długich fragmentach przed spójnikiem albo co ok. 6 słów.
+     */
+    fun breathGroups(text: String, maxWords: Int = 6): List<String> {
+        val conj = setOf("i", "a", "ale", "że", "bo", "który", "która", "które", "którzy", "gdy", "kiedy", "żeby", "oraz", "lub",
+            "czy", "więc", "aby", "jeśli", "gdzie", "dlatego")
+        // słowa, na których nie kończymy grupy (przyimki, „się”, „nie”…)
+        val glue = setOf("w", "we", "z", "ze", "na", "do", "po", "od", "o", "u", "przy", "za", "przed", "nad", "pod", "dla", "bez",
+            "niż", "jak", "przez", "ku", "to", "się", "nie", "jest")
+        fun bare(w: String) = w.lowercase().trim { !it.isLetterOrDigit() }
+        fun ends(w: String) = w.isNotEmpty() && w.last() in ",.;:?!…"
+        val words = text.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val groups = ArrayList<String>()
+        var cur = ArrayList<String>()
+        for ((i, w) in words.withIndex()) {
+            val b = bare(w)
+            if (cur.size >= 4 && b in conj) { groups += cur.joinToString(" "); cur = ArrayList() }
+            cur += w
+            val next = words.getOrNull(i + 1)?.let { bare(it) } ?: ""
+            val punctSoon = words.drop(i + 1).take(2).any { ends(it) }
+            val split = (ends(w) && cur.size >= 3) ||
+                (cur.size >= maxWords && next !in conj && b !in glue && !punctSoon) ||
+                cur.size >= maxWords + 3
+            if (split) { groups += cur.joinToString(" "); cur = ArrayList() }
+        }
+        if (cur.isNotEmpty()) {
+            if (cur.size <= 2 && groups.isNotEmpty()) groups[groups.size - 1] = groups.last() + " " + cur.joinToString(" ")
+            else groups += cur.joinToString(" ")
+        }
+        return groups
+    }
 
     class IntonationItem(val text: String, val question: Boolean)
 

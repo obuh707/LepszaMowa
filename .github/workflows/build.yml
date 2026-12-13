@@ -3,6 +3,7 @@ name: Budowanie
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -68,10 +69,11 @@ jobs:
           path: out/*
 
   release:
-    name: Wydanie „najnowsza”
+    name: Wydanie („najnowsza” albo wersja z tagu v…)
     needs: [android, windows]
-    # wydanie tylko z gałęzi main – pull requesty są tylko budowane (pliki w zakładce Actions → Artifacts)
-    if: github.ref == 'refs/heads/main'
+    # wydanie z gałęzi main („najnowsza”) albo z tagu v… (np. v2.0 → „Lepsza Mowa 2.0”);
+    # pull requesty są tylko budowane (pliki w zakładce Actions → Artifacts)
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -82,6 +84,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" out/*/* --repo "$REPO" --verify-tag \
+              --title "Lepsza Mowa ${GITHUB_REF_NAME#v}" \
+              --notes "Wersja ${GITHUB_REF_NAME#v} – telefon i Windows.
+
+          - **LepszaMowa-android.apk** – aplikacja na telefon (Android 10+)
+          - **LepszaMowa-windows.msi** – instalator dla Windows 10/11 (instaluje się bez uprawnień administratora)
+          - **LepszaMowa-windows.zip** – wersja bez instalacji: rozpakuj i uruchom LepszaMowa.exe"
+            exit 0
+          fi
           gh release delete najnowsza --repo "$REPO" --cleanup-tag -y || true
           gh release create najnowsza out/*/* --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Najnowsza wersja" \

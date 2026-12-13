@@ -171,6 +171,33 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <LinearLayout
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/tileLadder"
+                    style="@style/Tile"
+                    android:layout_marginEnd="12dp">
+
+                    <TextView style="@style/TileIcon" android:text="🪜" />
+                    <TextView style="@style/TileTitle" android:text="Drabinka głoski" />
+                    <TextView style="@style/TileSub" android:text="od głoski do rozmowy" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileTalk"
+                    style="@style/Tile">
+
+                    <TextView style="@style/TileIcon" android:text="🗨" />
+                    <TextView style="@style/TileTitle" android:text="Rozmowa i porady" />
+                    <TextView style="@style/TileSub" android:text="tablica liter, rodzina" />
+                </LinearLayout>
+            </LinearLayout>
+
             <Button
                 android:id="@+id/homePlanButton"
                 style="@style/PrimaryButton"
@@ -335,6 +362,13 @@
                 android:textSize="19sp" />
 
             <CheckBox
+                android:id="@+id/checklistCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Najpierw lista kontrolna: cisza, światło, postawa"
+                android:textSize="19sp" />
+
+            <CheckBox
                 android:id="@+id/manualCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -482,6 +516,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp" />
 
+        <!-- „lusterko” – podgląd z przedniej kamery (dodawany w kodzie) -->
+        <FrameLayout
+            android:id="@+id/mirrorBox"
+            android:layout_width="match_parent"
+            android:layout_height="170dp"
+            android:layout_marginTop="6dp"
+            android:visibility="gone" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -585,6 +627,16 @@
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="11sp"
             android:autoSizeMaxTextSize="18sp" />
+
+            <Button
+                android:id="@+id/mirrorButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="0.55"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Lusterko"
+                android:text="🪞"
+                android:textSize="20sp" />
 
             <Button
                 android:id="@+id/finishButton"

@@ -36,7 +36,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Ćwiczenia i pomiary głosu – ocena wspólna z telefonem (VoiceExerciseAnalyzer). */
-class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen {
+/** [start] – od razu otwórz to ćwiczenie (np. czytanie z ekranu „Rozmowa i porady”). */
+class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel(BorderLayout()), Screen {
     override val component: Component get() = this
 
     /** Na komputerze bez: scenek (na razie tylko telefon) i mówienia w ruchu (czujnik ruchu w telefonie). */
@@ -82,6 +83,15 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     private var rhythmRate = prefs.getFloat("rhythm", 2.5f).toDouble()
     private var rhythmFree = false
     private var lastCuedRate: Double? = null
+    // czytanie z „/” i „dużo · głośno · krótko”, szeregi, pół wdechu, pchanie, miękki start
+    private var breathMarksOn = prefs.getBoolean("breathMarks", false)
+    private var clearSpeechOn = prefs.getBoolean("clearSpeech", false)
+    private var readingGroups: List<String> = emptyList()
+    private var series = VoiceContent.series(prefs.getString("series", "days") ?: "days")
+    private var halfIdx = prefs.getInt("halfIdx", 0).coerceIn(0, VoiceContent.HALF_BREATH_PHRASES.size - 1)
+    private var softIdx = 0
+    private val pushTakes = ArrayList<ShortArray>()
+    private var guiding = false
 
     private val prompt = WrapLabel(" ").apply { font = Fonts.bold(32); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
     private val bigNumber = JLabel(" ").apply { font = Fonts.bold(30); foreground = Palette.accent; alignmentX = Component.LEFT_ALIGNMENT }
@@ -107,6 +117,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "tap")
         actionMap.put("tap", object : AbstractAction() { override fun actionPerformed(e: java.awt.event.ActionEvent?) { if (ex == Exercise.PACING) board.tap() } })
         showMenu()
+        if (start != null) open(start)
     }
 
     // ------------------------------------------------------------ menu
@@ -135,7 +146,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     }
 
     private val needsModel = setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.LONG_READ, Exercise.BREATH_WORDS, Exercise.GROWING,
-        Exercise.PACING, Exercise.FATIGUE, Exercise.TWISTERS)
+        Exercise.PACING, Exercise.FATIGUE, Exercise.TWISTERS, Exercise.SERIES, Exercise.HALF_BREATH)
 
     private fun open(e: Exercise) {
         if (e in needsModel && !ModelState.ready) {
@@ -144,6 +155,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         if (e == Exercise.TWISTERS) {
             win.open(WordsScreen(win, preset = "Łamańce językowe" to VoiceContent.TONGUE_TWISTERS, historyKey = "TWISTERS")); return
         }
+        if ((e == Exercise.PUSH || e == Exercise.SOFT_ONSET) && !VoiceTypeDesktop.check(this, e)) return
         ex = e
         inExercise = true
         newContent()
@@ -159,6 +171,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.LOUD_STEPS -> loudWord = VoiceContent.LOUD_STEP_WORDS.filter { it != loudWord }.random()
             Exercise.PITCH_STEPS -> pitchVowel = VoiceContent.PITCH_STEP_VOWELS.filter { it != pitchVowel }.random()
             Exercise.TEMPO_CHANGE -> tempoUp = !tempoUp
+            Exercise.PUSH -> pushTakes.clear()
             Exercise.LOGOTOMY -> logo = VoiceContent.logotomy(logoPattern)
             Exercise.EMOTION -> {
                 emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
@@ -187,6 +200,9 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     private fun showExercise() {
         stopAll()
         if (ex == Exercise.EMOTION) emoTakes.clear()
+        if (ex == Exercise.PUSH) pushTakes.clear()
+        readingGroups = if (ex == Exercise.LONG_READ && (breathMarksOn || clearSpeechOn))
+            VoiceContent.breathGroups(reading.second, if (clearSpeechOn) 5 else 6) else emptyList()
         body.removeAll()
         val col = column()
         col.add(wrapLabel(plain(ex.title), 24, Palette.accent, bold = true))
@@ -221,7 +237,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         mainBtn.isEnabled = true
         mainBtn.text = startLabel()
         val btns = arrayListOf<Component>(mainBtn)
-        if (ex in setOf(Exercise.INTONATION, Exercise.RHYTHM, Exercise.LOGOTOMY, Exercise.EMOTION, Exercise.MELODIC, Exercise.PACING)) btns += sampleBtn
+        if (ex in setOf(Exercise.INTONATION, Exercise.RHYTHM, Exercise.LOGOTOMY, Exercise.EMOTION, Exercise.MELODIC, Exercise.PACING,
+                Exercise.SERIES, Exercise.HALF_BREATH, Exercise.SOFT_ONSET)) btns += sampleBtn
         btns += playBtn
         btns += RoundButton("Inne").apply { addActionListener { if (!recording) { newContent(); showExercise() } } }
         btns += RoundButton("‹  Lista ćwiczeń").apply { addActionListener { showMenu() } }
@@ -234,6 +251,14 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.MELODIC -> "Posłuchaj wzoru. Po starcie: 3 sygnały na wejście, potem jedna sylaba na podświetlenie."
             Exercise.PACING -> "Naciśnij Start, potem czytaj – przy każdym słowie kliknij kolejne pole (albo naciśnij spację)."
             Exercise.NOISE -> "Zacznij od cichego szumu i podnoś poziom, gdy będzie łatwo."
+            Exercise.LONG_READ -> when {
+                clearSpeechOn -> VoiceContent.CLEAR_SPEECH_RULES.joinToString("\n") { "${it.first} – ${it.second}" }
+                breathMarksOn -> "Czytaj grupę do „/” jednym ciągiem, przy „/” krótka pauza i oddech."
+                else -> "Naciśnij Start, gdy będziesz gotowy."
+            }
+            Exercise.HALF_BREATH -> "Po naciśnięciu Start poprowadzę pełny oddech, potem pół wdechu i zdanie."
+            Exercise.SOFT_ONSET -> "Słowo – przerwa – słowo… Pomyśl ciche „h” przed każdym słowem."
+            Exercise.PUSH -> "Trzy nagrania „aaa” po ok. 3 s – nagrywanie zatrzyma się samo."
             else -> "Naciśnij Start, gdy będziesz gotowy."
         })
         body.add(scroll(col), BorderLayout.CENTER)
@@ -242,6 +267,8 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
 
     private fun startLabel() = when {
         ex == Exercise.EMOTION -> "●  Nagraj: ${emoList[emoTakes.size.coerceAtMost(2)].first}"
+        ex == Exercise.PUSH -> "●  Próba ${pushTakes.size.coerceAtMost(2) + 1}: ${VoiceContent.PUSH_TAKES[pushTakes.size.coerceAtMost(2)].first}"
+        ex == Exercise.HALF_BREATH -> "●  Start: oddech i zdanie"
         ex == Exercise.RHYTHM && rhythmFree -> "●  Start bez rytmu"
         else -> "●  Start"
     }
@@ -277,6 +304,29 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
                     if (!recording) { Synth.playNoise(noiseType, noiseLevel); later(3000) { if (!recording) Synth.stop() } }
                 })
             }
+            Exercise.LONG_READ -> {
+                options.add(chip(if (breathMarksOn) "/ znaczniki oddechu ✓" else "/ znaczniki oddechu", breathMarksOn) {
+                    breathMarksOn = !breathMarksOn
+                    if (!breathMarksOn) clearSpeechOn = false
+                    prefs.edit().putBoolean("breathMarks", breathMarksOn).putBoolean("clearSpeech", clearSpeechOn).apply(); showExercise()
+                })
+                options.add(chip(if (clearSpeechOn) "dużo · głośno · krótko ✓" else "dużo · głośno · krótko", clearSpeechOn) {
+                    clearSpeechOn = !clearSpeechOn
+                    if (clearSpeechOn) breathMarksOn = true
+                    prefs.edit().putBoolean("breathMarks", breathMarksOn).putBoolean("clearSpeech", clearSpeechOn).apply(); showExercise()
+                })
+            }
+            Exercise.SERIES -> VoiceContent.SERIES_LIST.forEach { sr -> options.add(chip(sr.label, sr.key == series.key) {
+                series = sr; prefs.edit().putString("series", sr.key).apply(); showExercise() }) }
+            Exercise.HALF_BREATH -> {
+                options.add(chip("‹ krótsze", false) { setHalf(halfIdx - 1); showExercise() })
+                options.add(JLabel("Zdanie ${halfIdx + 1} z ${VoiceContent.HALF_BREATH_PHRASES.size}").apply { font = Fonts.bold(16); foreground = Palette.accentDark })
+                options.add(chip("dłuższe ›", false) { setHalf(halfIdx + 1); showExercise() })
+            }
+            Exercise.SOFT_ONSET -> VoiceContent.SOFT_ONSET_SETS.forEachIndexed { i, set ->
+                options.add(chip(set.take(2).joinToString(", ") + "…", i == softIdx) { softIdx = i; showExercise() })
+            }
+            Exercise.PUSH -> options.add(chip("Typ głosu: ${VoiceTypeDesktop.label()}", false) { VoiceTypeDesktop.choose(this) { buildOptions() } })
             Exercise.RHYTHM -> {
                 val label = JLabel("Tempo: %.1f syl/s".format(rhythmRate)).apply { font = Fonts.plain(16) }
                 val slider = JSlider(15, 40, (rhythmRate * 10).roundToInt().coerceIn(15, 40)).apply {
@@ -299,6 +349,16 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         meter.zoneDb = zone
         buildOptions()
     }
+
+    private fun setHalf(i: Int) {
+        val n = VoiceContent.HALF_BREATH_PHRASES.size
+        halfIdx = ((i % n) + n) % n
+        prefs.edit().putInt("halfIdx", halfIdx).apply()
+    }
+
+    /** Tekst z zaznaczonymi miejscami na oddech „/”. */
+    private fun markedHtml(groups: List<String>) = "<html><div>" + groups.joinToString(
+        "&nbsp;&nbsp;<b><span style='color:${Palette.hex(Palette.accent)}'>/</span></b>&nbsp;&nbsp; ") { escape(it) } + "</div></html>"
 
     private fun html(t: String, w: Int = 760) = "<html><div>${escape(t).replace("\n", "<br>")}</div></html>"
 
@@ -324,7 +384,17 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
                 "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>Wersja ${k + 1} z 3: " +
                     "${escape(emoList[k].first.uppercase())}</span><br>„${escape(emoSentence)}”</html>"
             }
-            Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> { prompt.font = Fonts.plain(20); html(reading.second) }
+            Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE -> { prompt.font = Fonts.plain(20)
+                if (readingGroups.isNotEmpty()) markedHtml(readingGroups) else html(reading.second) }
+            Exercise.SERIES -> { prompt.font = Fonts.plain(24); markedHtml(VoiceContent.seriesGroups(series)) }
+            Exercise.HALF_BREATH -> { prompt.font = Fonts.bold(28); html(VoiceContent.HALF_BREATH_PHRASES[halfIdx]) }
+            Exercise.PUSH -> {
+                val k = pushTakes.size.coerceAtMost(2)
+                val (label, how) = VoiceContent.PUSH_TAKES[k]
+                "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>Próba ${k + 1} z 3: ${escape(label.uppercase())}</span>" +
+                    "<br>aaaaa…<br><span style='font-size:14pt'>${escape(how)}</span></html>"
+            }
+            Exercise.SOFT_ONSET -> "(h) " + VoiceContent.SOFT_ONSET_SETS[softIdx].joinToString("   ·   ")
             Exercise.BREATH_WORDS -> { prompt.font = Fonts.plain(19); "<html><div>${segsHtml(VoiceExerciseAnalyzer.breathWordsSegs(-1))}</div></html>" }
             Exercise.GROWING -> { prompt.font = Fonts.plain(22); "<html><div>${segsHtml(VoiceExerciseAnalyzer.growingSegs(growing, -1))}</div></html>" }
             Exercise.LOUD_STEPS -> "<html><div style='text-align:center'>„${escape(loudWord)}” × 4<br><span style='font-size:14pt'>${escape(VoiceContent.LOUD_STEP_LABELS.joinToString(" → "))}</span></div></html>"
@@ -373,6 +443,9 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.LOGOTOMY -> Tts.speak(logo.first.replace("  ", ", "), -4)
             Exercise.EMOTION -> Tts.speak(emoSentence)
             Exercise.PACING -> Tts.speak(pacingSentence, -4)
+            Exercise.SERIES -> Tts.speak(series.items.joinToString(", "), -2)
+            Exercise.HALF_BREATH -> Tts.speak(VoiceContent.HALF_BREATH_PHRASES[halfIdx], -1)
+            Exercise.SOFT_ONSET -> Tts.speak(VoiceContent.SOFT_ONSET_SETS[softIdx].joinToString(". "), -4)
             Exercise.MELODIC -> {
                 val base = melodicBaseHz(); val high = base * Math.pow(2.0, 4 / 12.0)
                 Synth.playTones(melodic.map { (if (it.second) high else base) to 480 })
@@ -387,8 +460,10 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
     // ------------------------------------------------------------ nagrywanie
 
     private fun onMain() {
+        if (guiding) { stopAll(); mainBtn.text = startLabel(); setStatus("Przerwano."); return }
         if (recording) { recorder?.stop(); return }
         when (ex) {
+            Exercise.HALF_BREATH -> startHalfBreath()
             Exercise.MELODIC -> startMelodic()
             Exercise.PACING -> startPacing()
             Exercise.RHYTHM -> if (rhythmFree) startRhythmFree() else startRhythm()
@@ -437,6 +512,10 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.TREMOR -> Triple(1_000, 15_000, true)
             Exercise.FATIGUE -> Triple(4_000, 120_000, false)
             Exercise.NOISE -> Triple(600_000, 180_000, false)
+            Exercise.SERIES -> Triple(1_500, 60_000, false)
+            Exercise.HALF_BREATH -> Triple(1_200, 20_000, false)
+            Exercise.PUSH -> Triple(700, 15_000, false)
+            Exercise.SOFT_ONSET -> Triple(2_500, 40_000, false)
             else -> Triple(1_500, 30_000, false)
         }
         liveDb.clear(); noiseFloor = null
@@ -466,6 +545,10 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             Exercise.TREMOR -> "Spokojne, równe „aaaa”…"
             Exercise.FATIGUE -> "Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu."
             Exercise.NOISE -> "Cisza – mierzę szum tła (2 s)…"
+            Exercise.SERIES -> "${series.label}: spokojnie i głośno do końca…"
+            Exercise.HALF_BREATH -> "Pół wdechu – i mów zdanie…"
+            Exercise.PUSH -> "„aaa” ok. 3 s – ${VoiceContent.PUSH_TAKES[pushTakes.size.coerceAtMost(2)].second}…"
+            Exercise.SOFT_ONSET -> "Słowo – przerwa – słowo… miękko, jak z cichym „h”"
             else -> "Mów…"
         }, Palette.accent)
         val my = token
@@ -473,7 +556,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         Timer(100) { t ->
             if (my != token || !recording) { (t.source as Timer).stop(); return@Timer }
             val since = if (speechStart > 0) (System.currentTimeMillis() - speechStart) / 1000.0 else 0.0
-            val limit = when (ex) { Exercise.PUFFS -> 10.0; Exercise.DDK -> 8.0; Exercise.TREMOR -> 7.5; else -> 0.0 }
+            val limit = when (ex) { Exercise.PUFFS -> 10.0; Exercise.DDK -> 8.0; Exercise.TREMOR -> 7.5; Exercise.PUSH -> 3.5; else -> 0.0 }
             bigNumber.text = when {
                 limit > 0 -> if (speechStart > 0) "${(limit - since).coerceAtLeast(0.0).roundToInt()} s" else " "
                 ex == Exercise.VOWEL || ex == Exercise.EXHALE -> if (speechStart > 0) "%.1f s".format(since) else " "
@@ -500,6 +583,16 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         if (!r.speechDetected) { setStatus("Nie usłyszałem głosu. Mów głośniej albo bliżej mikrofonu i spróbuj jeszcze raz.", Palette.warn); return }
         lastRaw = r.raw
         playBtn.isEnabled = true
+        if (ex == Exercise.PUSH) {
+            pushTakes.add(r.raw)
+            if (pushTakes.size < VoiceContent.PUSH_TAKES.size) {
+                updatePrompt(-1)
+                mainBtn.text = startLabel()
+                setStatus(if (pushTakes.size == 1) "Teraz złącz dłonie przed klatką piersiową, pchaj je mocno do siebie i jednocześnie „aaa”."
+                    else "Rozluźnij dłonie. „aaa” bez pchania, ale z tą samą mocą co przed chwilą.", Palette.text)
+                return
+            }
+        }
         if (ex == Exercise.EMOTION) {
             emoTakes.add(r.raw)
             if (emoTakes.size < emoList.size) {
@@ -531,6 +624,12 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
         ctx.pacingTaps = ArrayList(pacingTaps)
         ctx.noiseType = noiseType
         ctx.noiseLevel = noiseLevel
+        ctx.breathGroups = readingGroups
+        ctx.clearSpeech = clearSpeechOn && readingGroups.isNotEmpty()
+        ctx.series = series
+        ctx.halfPhrase = VoiceContent.HALF_BREATH_PHRASES[halfIdx]
+        ctx.pushTakes = ArrayList(pushTakes)
+        ctx.softWords = VoiceContent.SOFT_ONSET_SETS[softIdx]
         val my = token
         val e = ex
         App.worker.execute {
@@ -540,6 +639,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
                 if (my != token) return@ui
                 mainBtn.isEnabled = true
                 if (e == Exercise.EMOTION) { emoTakes.clear(); mainBtn.text = startLabel(); updatePrompt(-1) }
+                if (e == Exercise.PUSH) { pushTakes.clear(); mainBtn.text = startLabel(); updatePrompt(-1) }
                 if (out == null) setStatus("Nie udało się przeanalizować – spróbuj jeszcze raz (dłużej / wyraźniej).", Palette.warn)
                 else showResult(out)
             }
@@ -559,6 +659,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             results.add(wrapLabel(when (ex) {
                 Exercise.BREATH_WORDS, Exercise.GROWING -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
                 Exercise.MELODIC -> "Sylaby (zielone – właściwa wysokość):"
+                Exercise.SOFT_ONSET -> "Start głosu w kolejnych słowach (zielone – miękko, czerwone – twardo):"
                 else -> "Tekst (zielone – dobrze, podkreślone – niewyraźne):"
             }, 16, bold = true))
             results.add(htmlLabel(segsHtml(it), 18, width = 760))
@@ -570,8 +671,44 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
             results.add(LineChart(it, o.chartUnit, listOf("początek", "koniec")))
         }
         extra?.invoke()
+        if (ex == Exercise.HALF_BREATH && o.values["ok"] == 100.0 && halfIdx < VoiceContent.HALF_BREATH_PHRASES.size - 1) {
+            results.add(gap(8))
+            results.add(row(RoundButton("Dłuższe zdanie  ›", primary = true).apply {
+                addActionListener { setHalf(halfIdx + 1); showExercise() }
+            }))
+        }
         bestText()?.let { results.add(gap(8)); results.add(wrapLabel(it, 15, Palette.textSecondary)) }
         results.revalidate(); results.repaint()
+    }
+
+    // ------------------------------------------------------------ pół wdechu
+
+    /** Prowadzony pełny oddech (wdech – zatrzymanie – wydech), potem pół wdechu i nagranie zdania. */
+    private fun startHalfBreath() {
+        Tts.stop(); Sound.stop()
+        guiding = true
+        mainBtn.text = "■  Stop"
+        val my = ++token
+        val steps = VoiceContent.FULL_BREATH_STEPS
+        var step = 0
+        var left = 0
+        Timer(1000) { t ->
+            if (my != token || !guiding) { (t.source as Timer).stop(); return@Timer }
+            if (left <= 0) {
+                if (step >= steps.size) {
+                    (t.source as Timer).stop()
+                    guiding = false
+                    bigNumber.text = " "
+                    startSimple()
+                    return@Timer
+                }
+                val (msg, sec) = steps[step++]
+                setStatus(msg, Palette.accent)
+                left = sec
+            }
+            bigNumber.text = "$left s"
+            left--
+        }.apply { initialDelay = 0 }.start()
     }
 
     // ------------------------------------------------------------ mowa śpiewana
@@ -731,6 +868,7 @@ class VoiceScreen(private val win: MainWindow) : JPanel(BorderLayout()), Screen 
 
     private fun stopAll() {
         token++
+        guiding = false
         recorder?.cancel(); recorder = null
         recording = false
         board.enabledTaps = false

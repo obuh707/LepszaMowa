@@ -28,12 +28,17 @@ import kotlin.math.roundToInt
 
 /** Czytanie słów i zdań na głos z oceną wymowy (jak na telefonie). */
 /**
- * [preset] – gotowa lista (np. łamańce językowe) czytana jak zdania; [historyKey] – pod jakim kluczem zapisać wynik.
+ * [preset] – gotowa lista (np. łamańce językowe, poziom drabinki głoski); [historyKey] – pod jakim kluczem zapisać wynik;
+ * [presetSentences] – czytać jak zdania (inaczej jak słowa); [presetShuffle] – 10 losowych pozycji (inaczej wszystkie po kolei);
+ * [onExit] – dokąd wrócić (domyślnie ekran główny).
  */
 class WordsScreen(
     private val win: MainWindow,
     private val preset: Pair<String, List<String>>? = null,
-    private val historyKey: String? = null
+    private val historyKey: String? = null,
+    private val presetSentences: Boolean = true,
+    private val presetShuffle: Boolean = true,
+    private val onExit: (() -> Unit)? = null
 ) : JPanel(BorderLayout()), Screen {
     override val component: Component get() = this
 
@@ -52,6 +57,7 @@ class WordsScreen(
     private val shuffle = JCheckBox("Losowa kolejność").apply { font = Fonts.plain(16); isOpaque = false }
     private val stressBox = JCheckBox("Ćwiczenie akcentu w zdaniu").apply { font = Fonts.plain(16); isOpaque = false }
     private val stressInfo = wrapLabel("", 14, Palette.textSecondary, width = 700)
+    private val checklistBox = JCheckBox("Najpierw lista kontrolna: cisza, światło, postawa").apply { font = Fonts.plain(16); isOpaque = false }
 
     // sesja
     private var items = listOf<Item>()
@@ -81,7 +87,7 @@ class WordsScreen(
 
     init {
         background = Palette.bg
-        add(header(preset?.first ?: "Słowa i zdania") { win.showHome() }, BorderLayout.NORTH)
+        add(header(preset?.first ?: "Słowa i zdania") { exit() }, BorderLayout.NORTH)
         add(body, BorderLayout.CENTER)
         ButtonGroup().apply { add(modeWords); add(modeSentences) }
         (if (prefs.getString("mode", "words") == "sentences") modeSentences else modeWords).isSelected = true
@@ -90,6 +96,7 @@ class WordsScreen(
         lector.isSelected = prefs.getBoolean("lector", true)
         shuffle.isSelected = prefs.getBoolean("shuffle", false)
         stressBox.isSelected = prefs.getBoolean("stress", false)
+        checklistBox.isSelected = prefs.getBoolean("checklist", false)
         modeWords.addActionListener { updateStressBox() }
         modeSentences.addActionListener { updateStressBox() }
         updateStressBox()
@@ -133,6 +140,8 @@ class WordsScreen(
         card.add(gap(6))
         card.add(row(stressBox))
         card.add(stressInfo)
+        card.add(gap(6))
+        card.add(row(checklistBox))
         col.add(card)
         col.add(gap(16))
         col.add(row(RoundButton("▶  Start", primary = true, size = 19).apply { addActionListener { start(null) } },
@@ -164,6 +173,8 @@ class WordsScreen(
             JOptionPane.showMessageDialog(this, ModelState.message.ifEmpty { "Rozpoznawanie mowy jeszcze się przygotowuje – chwilę." })
             return
         }
+        prefs.edit().putBoolean("checklist", checklistBox.isSelected).apply()
+        if (retry == null && checklistBox.isSelected && !Checklist.showDialog(this)) return
         val m = mode()
         sentences = m == ExerciseLists.MODE_SENTENCES
         val setId = setIds[setBox.selectedIndex]
@@ -199,10 +210,11 @@ class WordsScreen(
     /** Gotowa lista (łamańce): 10 losowych pozycji czytanych jak zdania. */
     private fun startPreset() {
         val list = preset!!.second
-        sentences = true
+        sentences = presetSentences
         stressMode = false
-        grammar = list.flatMap { SentenceMatcher.tokens(it) }.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }.distinct()
-        items = list.shuffled().take(10).map { Item(it) }
+        grammar = (list.flatMap { SentenceMatcher.tokens(it) } + ExerciseLists.DEFAULT_WORDS)
+            .map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() }.distinct()
+        items = (if (presetShuffle) list.shuffled().take(10) else list).map { Item(it) }
         idx = 0
         showExerciseView()
         showItem()
@@ -233,7 +245,8 @@ class WordsScreen(
         meter.preferredSize = Dimension(600, 50)
         col.add(meter)
         col.add(gap(18))
-        col.add(row(listenBtn, recBtn, mineBtn, skipBtn, RoundButton("Zakończ").apply { addActionListener { stopAll(); finish() } }))
+        col.add(row(listenBtn, recBtn, mineBtn, skipBtn, RoundButton("Zakończ").apply { addActionListener { stopAll(); finish() } },
+            RoundButton("Lusterko").apply { toolTipText = "Otwiera aplikację Kamera – widzisz pracę ust"; addActionListener { Mirror.open(this) } }))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
     }
@@ -469,11 +482,13 @@ class WordsScreen(
         val btns = ArrayList<Component>()
         if (failed.isNotEmpty()) btns += RoundButton("Poćwicz te do powtórki", primary = true).apply { addActionListener { startRetry(failed) } }
         btns += RoundButton("Nowa sesja").apply { addActionListener { if (preset != null) startPreset() else showSettings() } }
-        btns += RoundButton("Menu").apply { addActionListener { win.showHome() } }
+        btns += RoundButton(if (onExit != null) "Wróć" else "Menu").apply { addActionListener { exit() } }
         col.add(row(*btns.toTypedArray()))
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
     }
+
+    private fun exit() { stopAll(); onExit?.invoke() ?: win.showHome() }
 
     override fun close() { stopAll() }
 }

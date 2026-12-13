@@ -85,8 +85,26 @@ object ExerciseRegistry {
             Metric("pitchSpread", "Różnica tonu", "półt.", true), Metric("loudSpread", "Różnica głośności", "dB", true),
             Metric("range", "Melodia", "półt.", true))),
         Info("LONG_READ", "Dłuższy tekst", "📄", listOf(
-            Metric("accuracy", "Poprawne słowa", "%", true)) + SPEECH)
-    )
+            Metric("accuracy", "Poprawne słowa", "%", true), Metric("atMarks", "Pauzy przy „/”", "%", true),
+            Metric("groupLen", "Słów na oddech", "", null), Metric("inZone", "W zielonej strefie", "%", true)) + SPEECH),
+        Info("SERIES", "Szeregi na oddechu", "📅", listOf(
+            Metric("count", "Słów szeregu", "", true), Metric("breaths", "Dobrane oddechy", "", false),
+            Metric("fade", "Słabnięcie głosu", "dB", false), Metric("loudness", "Głośność", "dB", true))),
+        Info("HALF_BREATH", "Pół wdechu i zdanie", "🫁", listOf(
+            Metric("ok", "Udane", "%", true), Metric("length", "Długość zdania (poziom)", "", true),
+            Metric("fade", "Słabnięcie głosu", "dB", false), Metric("accuracy", "Wyraźność", "%", true))),
+        Info("PUSH", "Głos z oparciem (pchanie)", "🤲", listOf(
+            Metric("carry", "Zysk bez pchania", "dB", true), Metric("gain", "Zysk z pchaniem", "dB", true),
+            Metric("loudness", "Głośność", "dB", true))),
+        Info("SOFT_ONSET", "Miękki początek głosu", "🪶", listOf(
+            Metric("soft", "Miękkie starty", "%", true), Metric("hard", "Twarde starty", "", false)))
+    ) + LadderContent.SOUNDS.flatMap { snd ->
+        // drabinka głoski: osobny wpis dla każdej głoski i poziomu (na liście tylko te z wynikami)
+        LadderContent.Level.values().map { lv ->
+            Info(LadderContent.historyKey(snd, lv), "Drabinka ${snd.sounds} – ${lv.title.lowercase()}", "🪜",
+                listOf(Metric("passed", "Zaliczone", "%", true)))
+        }
+    }
 
     fun get(key: String) = ALL.firstOrNull { it.key == key }
 

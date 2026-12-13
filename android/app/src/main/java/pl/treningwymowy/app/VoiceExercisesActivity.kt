@@ -137,6 +137,16 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     private var pacingBoard: PacingBoardView? = null
     private val pacingTaps = ArrayList<Long>()
 
+    // --- czytanie z „/” i „mów dużo · głośno · krótko”, szeregi, pół wdechu, pchanie, miękki start ---
+    private var breathMarksOn = false
+    private var clearSpeechOn = false
+    private var readingGroups: List<String> = emptyList()
+    private var series = VoiceContent.SERIES_LIST.first()
+    private var halfIdx = 0
+    private var softIdx = 0
+    private var pushIdx = 0
+    private val pushTakes = ArrayList<ShortArray>()
+
     // --- scenki ---
     private var scene = VoiceContent.SCENES.first()
     private var turn = 0
@@ -181,6 +191,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         // poziom zapisany w starszej wersji (głośniejsze poziomy) – zaczynamy od cichego
         noiseLevel = prefs.getFloat("noiseLevel", VoiceContent.NOISE_DEFAULT.toFloat()).toDouble()
             .takeIf { lv -> VoiceContent.NOISE_LEVELS.any { abs(it.second - lv) < 0.005 } } ?: VoiceContent.NOISE_DEFAULT
+        breathMarksOn = prefs.getBoolean("breathMarks", false)
+        clearSpeechOn = prefs.getBoolean("clearSpeech", false)
+        series = VoiceContent.series(prefs.getString("series", "days") ?: "days")
+        halfIdx = prefs.getInt("halfIdx", 0).coerceIn(0, VoiceContent.HALF_BREATH_PHRASES.size - 1)
 
         buildMenu()
         mainButton.setOnClickListener { onMain() }
@@ -246,7 +260,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     private fun needsModel(e: Exercise) =
         e in setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.SCENE, Exercise.LONG_READ, Exercise.BREATH_WORDS, Exercise.GROWING,
-            Exercise.WALK, Exercise.PACING, Exercise.FATIGUE)
+            Exercise.WALK, Exercise.PACING, Exercise.FATIGUE, Exercise.SERIES, Exercise.HALF_BREATH)
 
     private fun open(e: Exercise) {
         if (e == Exercise.TWISTERS) {
@@ -258,6 +272,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             return
         }
         val go = { ex = e; newContent(); showExercise() }
+        if (e == Exercise.PUSH || e == Exercise.SOFT_ONSET) { VoiceType.check(this, e, go); return }
         if (needsModel(e)) ModelGate.ensure(this, { s -> menuInfo.text = s.ifEmpty { getString(R.string.voice_info) } }, go)
         else go()
     }
@@ -304,6 +319,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 rhythmFree = false
             }
             Exercise.SCENE -> scene = VoiceContent.SCENES.filter { it != scene }.random()
+            Exercise.HALF_BREATH -> if (state == State.RESULT) setHalf(halfIdx + 1)
+            Exercise.SOFT_ONSET -> if (state == State.RESULT) softIdx = (softIdx + 1) % VoiceContent.SOFT_ONSET_SETS.size
+            Exercise.PUSH -> { pushIdx = 0; pushTakes.clear() }
             Exercise.MEANING -> meaning = VoiceContent.MEANING_PAIRS.filter { it != meaning }.random()
             Exercise.GROWING -> growing = VoiceContent.GROWING_SENTENCES.filter { it != growing }.random()
             Exercise.LOUD_STEPS -> loudWord = VoiceContent.LOUD_STEP_WORDS.filter { it != loudWord }.random()
@@ -369,6 +387,29 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                     noiseLevel = lv; prefs.putFloat("noiseLevel", lv.toFloat()).apply(); buildOptions()
                 })
                 options.addView(chip("▶ posłuchaj szumu", false) { previewNoise() })
+            }
+            Exercise.LONG_READ -> {
+                options.addView(chip(if (breathMarksOn) "／ znaczniki oddechu ✓" else "／ znaczniki oddechu", breathMarksOn) {
+                    breathMarksOn = !breathMarksOn
+                    if (!breathMarksOn) clearSpeechOn = false
+                    prefs.putBoolean("breathMarks", breathMarksOn).putBoolean("clearSpeech", clearSpeechOn).apply(); showExercise()
+                })
+                options.addView(chip(if (clearSpeechOn) "💪 dużo · głośno · krótko ✓" else "💪 dużo · głośno · krótko", clearSpeechOn) {
+                    clearSpeechOn = !clearSpeechOn
+                    if (clearSpeechOn) breathMarksOn = true
+                    prefs.putBoolean("breathMarks", breathMarksOn).putBoolean("clearSpeech", clearSpeechOn).apply(); showExercise()
+                })
+            }
+            Exercise.SERIES -> for (sr in VoiceContent.SERIES_LIST) options.addView(chip(sr.label, sr.key == series.key) {
+                series = sr; prefs.putString("series", sr.key).apply(); showExercise()
+            })
+            Exercise.HALF_BREATH -> {
+                options.addView(chip("◀ krótsze", false) { setHalf(halfIdx - 1); showExercise() })
+                options.addView(chip("Zdanie ${halfIdx + 1} z ${VoiceContent.HALF_BREATH_PHRASES.size}", true) {})
+                options.addView(chip("dłuższe ▶", false) { setHalf(halfIdx + 1); showExercise() })
+            }
+            Exercise.SOFT_ONSET -> VoiceContent.SOFT_ONSET_SETS.forEachIndexed { i, set ->
+                options.addView(chip(set.take(2).joinToString(", ") + "…", i == softIdx) { softIdx = i; showExercise() })
             }
             Exercise.ZONE -> {
                 options.addView(chip("− ciszej", false) { setZone(zoneTarget - 2) })
@@ -455,6 +496,39 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         buildOptions()
     }
 
+    private fun setHalf(i: Int) {
+        halfIdx = ((i % VoiceContent.HALF_BREATH_PHRASES.size) + VoiceContent.HALF_BREATH_PHRASES.size) % VoiceContent.HALF_BREATH_PHRASES.size
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("halfIdx", halfIdx).apply()
+    }
+
+    /** Tekst z zaznaczonymi miejscami na oddech „/”. */
+    private fun markedText(groups: List<String>): CharSequence {
+        val sb = SpannableStringBuilder()
+        groups.forEachIndexed { i, g ->
+            sb.append(g)
+            if (i < groups.size - 1) {
+                val st = sb.length
+                sb.append("  /  ")
+                sb.setSpan(ForegroundColorSpan(color(R.color.accent)), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(StyleSpan(Typeface.BOLD), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        return sb
+    }
+
+    private fun pushPrompt(): CharSequence {
+        val sb = SpannableStringBuilder()
+        val (label, how) = VoiceContent.PUSH_TAKES[pushIdx.coerceAtMost(2)]
+        sb.append("PRÓBA ${pushIdx + 1} z 3: ${label.uppercase()}")
+        sb.setSpan(ForegroundColorSpan(color(R.color.accent)), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(RelativeSizeSpan(0.62f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.append("\naaaaa…\n")
+        val st = sb.length
+        sb.append(how)
+        sb.setSpan(RelativeSizeSpan(0.6f), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sb
+    }
+
     private fun showExercise() {
         stopEverything()
         menuPanel.visibility = View.GONE
@@ -467,6 +541,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         updatePacingBoard()
         meter.reset()
         if (ex == Exercise.EMOTION) { emoIdx = 0; emoTakes.clear() }
+        if (ex == Exercise.PUSH) { pushIdx = 0; pushTakes.clear() }
+        readingGroups = if (ex == Exercise.LONG_READ && (breathMarksOn || clearSpeechOn))
+            VoiceContent.breathGroups(readingText.second, if (clearSpeechOn) 5 else 6) else emptyList()
         meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION,
             Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS)
         meter.setZone(if (ex == Exercise.ZONE || ex == Exercise.NOISE) zoneTarget else null)
@@ -488,8 +565,12 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.ZONE, Exercise.LONG_READ -> {
                 prompt.textSize = 20f
                 prompt.gravity = android.view.Gravity.START
-                readingText.second
+                if (readingGroups.isNotEmpty()) markedText(readingGroups) else readingText.second
             }
+            Exercise.SERIES -> { prompt.textSize = 22f; markedText(VoiceContent.seriesGroups(series)) }
+            Exercise.HALF_BREATH -> { prompt.textSize = 26f; VoiceContent.HALF_BREATH_PHRASES[halfIdx] }
+            Exercise.PUSH -> { prompt.textSize = 28f; pushPrompt() }
+            Exercise.SOFT_ONSET -> { prompt.textSize = 28f; "(h) " + VoiceContent.SOFT_ONSET_SETS[softIdx].joinToString("   ·   ") }
             Exercise.TWISTERS -> ""
             Exercise.BREATH_WORDS -> {
                 prompt.textSize = 20f
@@ -529,6 +610,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             ex == Exercise.PACING -> "Naciśnij Start, potem czytaj – przy każdym słowie dotknij kolejnego pola."
             ex == Exercise.WALK && walkPhase == 1 -> "Teraz wstań i idź spokojnym krokiem. Naciśnij Start i mów dalej na ten sam temat."
             ex == Exercise.TREMOR -> "Wygodna wysokość, zwykła głośność – bez wysiłku. Ważna jest cisza wokół."
+            ex == Exercise.LONG_READ && clearSpeechOn -> VoiceContent.CLEAR_SPEECH_RULES.joinToString("\n") { "${it.first} – ${it.second}" }
+            ex == Exercise.LONG_READ && breathMarksOn -> "Czytaj grupę do „/” jednym ciągiem, przy „/” krótka pauza i oddech."
+            ex == Exercise.HALF_BREATH -> "Po naciśnięciu Start poprowadzę pełny oddech, potem pół wdechu i zdanie."
+            ex == Exercise.SOFT_ONSET -> "Słowo – przerwa – słowo… Pomyśl ciche „h” przed każdym słowem."
             else -> "Naciśnij przycisk, gdy będziesz gotowy."
         }, R.color.text_secondary)
         state = State.READY
@@ -537,6 +622,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.SCENE -> "▶ Zacznij rozmowę"
             Exercise.RHYTHM -> "▶ Start"
             Exercise.EMOTION -> "🎤 Nagraj: ${emoList[emoIdx].first}"
+            Exercise.PUSH -> "🎤 Próba ${pushIdx + 1}: ${VoiceContent.PUSH_TAKES[pushIdx].first}"
+            Exercise.HALF_BREATH -> "▶ Start: oddech i zdanie"
             Exercise.WALK -> if (walkPhase == 0) "🎤 Próba 1: na siedząco" else "🚶 Próba 2: w czasie chodzenia"
             else -> "🎤 Start"
         }
@@ -692,6 +779,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.EMOTION -> speak(emoSentence, UTT_SAMPLE)
             Exercise.MELODIC -> playMelodicModel()
             Exercise.PACING -> speak(pacingSentence, UTT_SAMPLE, 0.6f)
+            Exercise.SERIES -> speak(series.items.joinToString(", "), UTT_SAMPLE, 0.8f)
+            Exercise.HALF_BREATH -> speak(VoiceContent.HALF_BREATH_PHRASES[halfIdx], UTT_SAMPLE, 0.85f)
+            Exercise.SOFT_ONSET -> speak(VoiceContent.SOFT_ONSET_SETS[softIdx].joinToString(". "), UTT_SAMPLE, 0.6f)
             Exercise.WALK -> speak(walkTopic, UTT_SAMPLE)
             Exercise.SCENE -> if (state == State.SCENE && turn < scene.lines.size) speak(scene.lines[turn].first, UTT_SAMPLE)
                 else speak(ex.instruction, UTT_SAMPLE)
@@ -721,9 +811,12 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 Exercise.RHYTHM -> if (rhythmFree) startRhythmFree() else startRhythm()
                 Exercise.MELODIC -> startMelodic()
                 Exercise.PACING -> startPacing()
+                Exercise.HALF_BREATH -> startHalfBreath()
                 else -> startSimple()
             }
-            State.RECORDING, State.SCENE, State.COUNTIN -> recorder?.stop()
+            State.RECORDING, State.SCENE, State.COUNTIN ->
+                if (recorder == null && state == State.COUNTIN && ex == Exercise.HALF_BREATH) { token++; showExercise() }
+                else recorder?.stop()
             else -> {}
         }
     }
@@ -782,6 +875,27 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         return true
     }
 
+    /** Pół wdechu: najpierw prowadzony pełny oddech (wdech – zatrzymanie – wydech), potem nagranie zdania. */
+    private fun startHalfBreath() {
+        if (!hasMic()) return
+        state = State.COUNTIN
+        mainButton.text = "■ Stop"
+        val my = ++token
+        var delay = 0L
+        for ((msg, sec) in VoiceContent.FULL_BREATH_STEPS) {
+            handler.postDelayed({
+                if (my != token || state != State.COUNTIN) return@postDelayed
+                setStatus(msg, R.color.accent)
+                bigNumber.text = if (sec > 1) "$sec s" else ""
+                for (k in 1 until sec) handler.postDelayed({
+                    if (my == token && state == State.COUNTIN) bigNumber.text = "${sec - k} s"
+                }, k * 1000L)
+            }, delay)
+            delay += sec * 1000L
+        }
+        handler.postDelayed({ if (my == token && state == State.COUNTIN) { bigNumber.text = ""; startSimple() } }, delay)
+    }
+
     private fun startSimple() {
         val (endSilence, maxMs, pitch) = when (ex) {
             Exercise.VOWEL -> Triple(700, 60_000, true)
@@ -807,10 +921,15 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.FATIGUE -> Triple(4_000, 120_000, false)
             Exercise.NOISE -> Triple(600_000, 180_000, false)
             Exercise.WALK -> Triple(VoiceContent.WALK_MS + 5_000, VoiceContent.WALK_MS, false)
+            Exercise.SERIES -> Triple(1_500, 60_000, false)
+            Exercise.HALF_BREATH -> Triple(1_200, 20_000, false)
+            Exercise.PUSH -> Triple(700, 15_000, false)
+            Exercise.SOFT_ONSET -> Triple(2_500, 40_000, false)
             else -> Triple(1_500, 30_000, false)
         }
         // ćwiczenia z długim, równym dźwiękiem lub szumem oddechu – bez tłumienia szumów telefonu
-        val raw = ex in setOf(Exercise.EXHALE, Exercise.PUFFS, Exercise.VOWEL, Exercise.GLIDE, Exercise.TREMOR, Exercise.NOISE)
+        val raw = ex in setOf(Exercise.EXHALE, Exercise.PUFFS, Exercise.VOWEL, Exercise.GLIDE, Exercise.TREMOR, Exercise.NOISE,
+            Exercise.PUSH, Exercise.SOFT_ONSET)
         liveDb.clear()
         noiseFloorDb = null
         val frameHook: ((Double) -> Unit)? = if (ex == Exercise.NOISE) { db -> onNoiseFrame(db) } else null
@@ -846,6 +965,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.FATIGUE -> "🎤 Licz od 1 do 50… Naciśnij Stop po pięćdziesięciu."
             Exercise.NOISE -> "🤫 Cisza – mierzę szum tła (2 s)…"
             Exercise.WALK -> if (walkPhase == 0) "🎤 Mów na siedząco…" else "🚶 Idź i mów…"
+            Exercise.SERIES -> "🎤 ${series.label}: spokojnie i głośno do końca…"
+            Exercise.HALF_BREATH -> "🎤 Pół wdechu – i mów zdanie…"
+            Exercise.PUSH -> "🎤 „aaa” ok. 3 s – ${VoiceContent.PUSH_TAKES[pushIdx].second}…"
+            Exercise.SOFT_ONSET -> "🎤 Słowo – przerwa – słowo… miękko, jak z cichym „h”"
             else -> "🎤 Mów…"
         }, R.color.accent)
         tick()
@@ -867,6 +990,10 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.TREMOR -> {
                 bigNumber.text = if (speechStart > 0) "%.1f s".format(sinceSpeech) else ""
                 if (speechStart > 0 && sinceSpeech >= 7.5) recorder?.stop()
+            }
+            Exercise.PUSH -> {
+                bigNumber.text = if (speechStart > 0) "%.1f s".format(sinceSpeech) else ""
+                if (speechStart > 0 && sinceSpeech >= 3.5) recorder?.stop()
             }
             Exercise.WALK -> {
                 val s = ((System.currentTimeMillis() - recordStart) / 1000).toInt()
@@ -916,6 +1043,20 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 else "Nie wychwyciłem głosu. Spróbuj jeszcze raz.", R.color.warn)
             return
         }
+        if (ex == Exercise.PUSH) {
+            pushTakes.add(SpeechMetrics.rawFromNormalized(r.pcm, r.gain))
+            runCatching { File(cacheDir, "cwiczenie.wav").writeBytes(RecordingStore.wav(r.pcm)); lastWav = File(cacheDir, "cwiczenie.wav") }
+            if (pushTakes.size < VoiceContent.PUSH_TAKES.size) {
+                pushIdx = pushTakes.size
+                state = State.READY
+                prompt.text = pushPrompt()
+                meter.reset()
+                mainButton.text = "🎤 Próba ${pushIdx + 1}: ${VoiceContent.PUSH_TAKES[pushIdx].first}"
+                setStatus(if (pushIdx == 1) "Teraz złącz dłonie przed klatką piersiową i pchaj je mocno do siebie – i jednocześnie „aaa”."
+                    else "Rozluźnij dłonie. Powiedz „aaa” bez pchania, ale z tą samą mocą co przed chwilą.", R.color.text)
+                return
+            }
+        }
         if (ex == Exercise.EMOTION) {
             emoTakes.add(SpeechMetrics.rawFromNormalized(r.pcm, r.gain))
             runCatching { File(cacheDir, "cwiczenie.wav").writeBytes(RecordingStore.wav(r.pcm)); lastWav = File(cacheDir, "cwiczenie.wav") }
@@ -953,6 +1094,13 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         ctx.liveDb = ArrayList(liveDb)
         ctx.walkTakes = walkTakes.map { it.pcm to SpeechMetrics.rawFromNormalized(it.pcm, it.gain) }
         ctx.walkMotion = ArrayList(walkMotion)
+        ctx.breathGroups = readingGroups
+        ctx.clearSpeech = clearSpeechOn && readingGroups.isNotEmpty()
+        ctx.series = series
+        ctx.halfPhrase = VoiceContent.HALF_BREATH_PHRASES[halfIdx]
+        ctx.pushTakes = ArrayList(pushTakes)
+        ctx.softWords = VoiceContent.SOFT_ONSET_SETS[softIdx]
+        if (e == Exercise.PUSH) { pushIdx = 0; pushTakes.clear() }
         if (e == Exercise.WALK) { walkPhase = 0; walkTakes.clear(); walkMotion.clear() }
         worker.execute {
             val wav = File(cacheDir, "cwiczenie.wav")
@@ -1487,6 +1635,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             text(when (o.ex) {
                 Exercise.SCENE -> "Rozmowa:"
                 Exercise.BREATH_WORDS, Exercise.GROWING -> "Przeczytane słowa (zielone), niewyraźne (pomarańczowe):"
+                Exercise.SOFT_ONSET -> "Start głosu w kolejnych słowach (zielone – miękko, czerwone – twardo):"
                 else -> "Tekst (zielone – dobrze, podkreślone – niewyraźne):"
             }, 16f, bold = true, top = 12)
             text(it, 18f)

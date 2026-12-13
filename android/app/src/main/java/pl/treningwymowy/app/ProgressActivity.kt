@@ -120,7 +120,8 @@ class ProgressActivity : AppCompatActivity() {
         streakText.text = if (streak > 0) "🔥 Ćwiczysz $streak ${dni(streak)} z rzędu" else "Dziś jeszcze nie było ćwiczeń"
         // ćwiczenia, które mają wyniki – na początku listy
         val withData = all.map { it.task }.toSet()
-        val ordered = ExerciseRegistry.ALL.sortedBy { if (it.key in withData) 0 else 1 }
+        val ordered = ExerciseRegistry.ALL.filter { !it.key.startsWith("LADDER_") || it.key in withData }
+            .sortedBy { if (it.key in withData) 0 else 1 }
         exerciseRow.removeAllViews()
         for (e in ordered) {
             val count = all.count { it.task == e.key }

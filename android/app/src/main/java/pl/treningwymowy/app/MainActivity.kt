@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val PREF_MODE = "mode"
         private const val PREF_STRESS = "stress"
         private const val PREF_WARMUP = "warmup"
+        private const val PREF_CHECKLIST = "checklist"
         private const val PREF_MANUAL = "manualStart"
         private const val PREF_LENGTH = "sessionLength"
         /** Poniżej tego szczytu (0..32767) mówimy użytkownikowi, że było naprawdę cicho. */
@@ -86,6 +87,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var openedDirectly = false
     private var manualStart = true
     private var warmedUp = false
+    private var checklistDone = false
+    private lateinit var mirror: MirrorView
+    private val checklistLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) prepareAndStart() else checklistDone = false
+    }
     private val warmupLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { prepareAndStart() }
     private lateinit var exercisePanel: View
@@ -198,6 +205,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         lectorCheck.isChecked = prefs.getBoolean(PREF_LECTOR, true)
         stressCheck.isChecked = prefs.getBoolean(PREF_STRESS, false)
         findViewById<CheckBox>(R.id.warmupCheck).isChecked = prefs.getBoolean(PREF_WARMUP, true)
+        findViewById<CheckBox>(R.id.checklistCheck).isChecked = prefs.getBoolean(PREF_CHECKLIST, false)
+        mirror = MirrorView(this)
+        findViewById<android.widget.FrameLayout>(R.id.mirrorBox).addView(mirror, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        findViewById<Button>(R.id.mirrorButton).setOnClickListener {
+            mirror.toggle()
+            findViewById<View>(R.id.mirrorBox).visibility = if (mirror.isOn) View.VISIBLE else View.GONE
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("mirror", mirror.isOn).apply()
+        }
         findViewById<CheckBox>(R.id.manualCheck).isChecked = prefs.getBoolean(PREF_MANUAL, true)
         findViewById<RadioButton>(when (prefs.getInt(PREF_LENGTH, 10)) {
             20 -> R.id.len20; 0 -> R.id.lenAll; else -> R.id.len10
@@ -237,6 +253,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<View>(R.id.tileProgress).setOnClickListener { open(ProgressActivity::class.java) }
         findViewById<View>(R.id.tileCheckup).setOnClickListener { open(CheckupActivity::class.java) }
         findViewById<View>(R.id.tileSwallow).setOnClickListener { SwallowService.showDialog(this) }
+        findViewById<View>(R.id.tileLadder).setOnClickListener { open(LadderActivity::class.java) }
+        findViewById<View>(R.id.tileTalk).setOnClickListener { open(CommunicationActivity::class.java) }
         findViewById<Button>(R.id.homePlanButton).setOnClickListener { open(DailyPlanActivity::class.java) }
         findViewById<Button>(R.id.lectorVoiceButton).setOnClickListener { LectorVoiceDialog.show(this) { restartTts(sample = true) } }
         updateLectorButton()
@@ -525,6 +543,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == MirrorView.REQ_CAMERA) {
+            mirror.onPermissionResult(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (requestCode == REQ_AUDIO && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
             showInfoDialog("Potrzebny mikrofon",
                 "Bez dostępu do mikrofonu aplikacja nie może nagrać i ocenić wymowy.")
@@ -539,6 +561,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun prepareAndStart() {
         if (!ensureAudioPermission()) return
+        if (findViewById<CheckBox>(R.id.checklistCheck).isChecked && !checklistDone) {
+            checklistDone = true
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_CHECKLIST, true).apply()
+            checklistLauncher.launch(Intent(this, CommunicationActivity::class.java).putExtra(CommunicationActivity.EXTRA_CHECKLIST, true))
+            return
+        }
         if (findViewById<CheckBox>(R.id.warmupCheck).isChecked && !warmedUp) {
             warmedUp = true
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -553,6 +581,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .putBoolean(PREF_LECTOR, lectorCheck.isChecked)
             .putBoolean(PREF_STRESS, stressCheck.isChecked)
             .putBoolean(PREF_WARMUP, findViewById<CheckBox>(R.id.warmupCheck).isChecked)
+            .putBoolean(PREF_CHECKLIST, findViewById<CheckBox>(R.id.checklistCheck).isChecked)
             .putBoolean(PREF_MANUAL, findViewById<CheckBox>(R.id.manualCheck).isChecked)
             .putInt(PREF_LENGTH, sessionLength())
             .putString(PREF_MODE, selectedMode())
@@ -975,6 +1004,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         sessionActive = true
         startPanel.visibility = View.GONE
         exercisePanel.visibility = View.VISIBLE
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("mirror", false) && !mirror.isOn) {
+            mirror.start()
+            findViewById<View>(R.id.mirrorBox).visibility = View.VISIBLE
+        }
         progressBar.max = items.size
         presentItem()
     }
@@ -1244,7 +1277,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
      */
     private fun equalizeTiles() {
         val tiles = listOf(R.id.tileWords, R.id.tileSpontaneous, R.id.tileVoice,
-            R.id.tileRelax, R.id.tilePlan, R.id.tileProgress, R.id.tileCheckup, R.id.tileSwallow).map { findViewById<View>(it) }
+            R.id.tileRelax, R.id.tilePlan, R.id.tileProgress, R.id.tileCheckup, R.id.tileSwallow,
+            R.id.tileLadder, R.id.tileTalk).map { findViewById<View>(it) }
         if (tiles.any { it.width == 0 }) { homePanel.post { equalizeTiles() }; return }
         var max = 0
         for (t in tiles) {
@@ -1265,6 +1299,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun showStartPanel() {
+        if (::mirror.isInitialized && mirror.isOn) {
+            mirror.stop()
+            findViewById<View>(R.id.mirrorBox).visibility = View.GONE
+        }
         homePanel.visibility = View.GONE
         exercisePanel.visibility = View.GONE
         startPanel.visibility = View.VISIBLE
