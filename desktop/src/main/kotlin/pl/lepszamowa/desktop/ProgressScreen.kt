@@ -1,5 +1,6 @@
 package pl.lepszamowa.desktop
 
+import pl.treningwymowy.app.LadderContent
 import pl.treningwymowy.app.SpontaneousContent
 import pl.treningwymowy.app.SpontaneousHistory
 import pl.treningwymowy.app.VoiceContent
@@ -22,7 +23,9 @@ class ProgressScreen(private val win: MainWindow, private val initial: String? =
             mapOf("WORDS" to "Słowa", "SENTENCES" to "Zdania", "TWISTERS" to "Łamańce językowe", "STRESS" to "Akcent w zdaniu",
                 CheckupScreen.KEY to "Test tygodniowy", "RELAX" to "Oddech i luz") +
                 SpontaneousContent.Task.values().associate { it.name to plain(it.title) } +
-                VoiceContent.Exercise.values().associate { it.name to plain(it.title) }
+                VoiceContent.Exercise.values().associate { it.name to plain(it.title) } +
+                LadderContent.SOUNDS.flatMap { snd -> LadderContent.Level.values().map { lv ->
+                    LadderContent.historyKey(snd, lv) to "Drabinka ${snd.sounds} – ${lv.title.lowercase()}" } }
         }
 
         /** Czytelne nazwy miar (klucz → nazwa, jednostka). */
@@ -44,7 +47,11 @@ class ProgressScreen(private val win: MainWindow, private val initial: String? =
             "pitchRange" to ("Melodia" to "półt."), "clarity" to ("Zrozumiałość" to "%"), "fillers" to ("Wtrącenia yyy/eee" to ""),
             "level" to ("Poziom drżenia (0–2)" to ""),
             "syntax" to ("Składnia (AI)" to "/5"), "sense" to ("Sens i spójność (AI)" to "/5"),
-            "onTopic" to ("Zgodność z zadaniem (AI)" to "/5")
+            "onTopic" to ("Zgodność z zadaniem (AI)" to "/5"),
+            "atMarks" to ("Pauzy przy „/”" to "%"), "groupLen" to ("Słów na oddech" to ""), "breaths" to ("Dobrane oddechy" to ""),
+            "ok" to ("Udane" to "%"), "length" to ("Długość zdania (poziom)" to ""), "gain" to ("Zysk z pchaniem" to "dB"),
+            "carry" to ("Zysk bez pchania" to "dB"), "soft" to ("Miękkie starty" to "%"), "hard" to ("Twarde starty" to ""),
+            "items" to ("Pozycji" to "")
         ) + CheckupScreen.METRICS.associate { it.key to (it.label to it.unit) }
     }
 

@@ -98,6 +98,8 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
             add(Tile("≈", "Oddech i luz", "Rozluźnienie, oddech, gimnastyka buzi, przełykanie", Hues.GREEN) { win.open(RelaxScreen(win)) })
             add(Tile("✓", "Test tygodniowy", "Cztery krótkie próby i raport dla logopedy", Hues.AMBER) { win.open(CheckupScreen(win)) })
             add(Tile("↗", "Postępy", "Wykresy wyników wszystkich ćwiczeń", Hues.ROSE) { win.open(ProgressScreen(win)) })
+            add(Tile("🪜", "Drabinka głoski", "Jedna głoska od sylab po rozmowę – z lusterkiem i odsłuchem", Hues.TEAL) { win.open(LadderScreen(win)) })
+            add(Tile("🗨", "Rozmowa i porady", "Tablica liter, powiedz za mnie, sygnały, porady dla rodziny", Hues.BLUE) { win.open(CommunicationScreen(win)) })
         }
         col.add(grid)
         col.add(gap(14))

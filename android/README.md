@@ -185,7 +185,7 @@ Menu „Mowy spontanicznej” jest teraz podzielone na sekcje: Podstawy, Mów ja
 - **📋 Test tygodniowy** – „aaa”, pa-ta-ka, stały tekst, 30 s mowy; tabela: teraz / poprzednio / pierwszy pomiar ze strzałkami; **raport PDF** (Pobrane/TreningWymowy) z wykresami trendu, do udostępnienia.
 - **💧 Przełykanie** – wibracja co 1–5 min przez 15–120 min, działa w tle (powiadomienie z „Zatrzymaj”); także w „Oddech i luz”.
 
-## Drabinka głoski, rozmowa i porady (2.10; pomysły z ćwiczeń przy dyzartrii i książek o dykcji – treści własne)
+## Wersja 2.0: drabinka głoski, rozmowa i porady (telefon i Windows; pomysły z ćwiczeń przy dyzartrii i książek o dykcji – treści własne)
 - **🪜 Drabinka głoski** (kafelek na ekranie głównym, `LadderActivity`, treści `LadderContent.kt`): jedna głoska (r, l, syczące,
   szumiące, ciszące, k/g/ch, wargowe) od najłatwiejszego do najtrudniejszego – sama głoska → sylaby → krótkie słowa → dłuższe
   słowa → pary podobnych słów → wyrażenia → zdania → krótki tekst → rozmowa. Głoskę, sylaby i rozmowę ocenia się samemu
@@ -207,8 +207,9 @@ Menu „Mowy spontanicznej” jest teraz podzielone na sekcje: Podstawy, Mów ja
   otoczenia i postawy z pomiarem szumu w pokoju – można ją włączyć przed każdą sesją słów i zdań.
 - Nowe zestawy słów i zdań: dźwięczne i bezdźwięczne, łączenie słów („w oknie”, „z Ewą”), akcent w wyrazie (matematyka,
   czytaliśmy), samogłoski obok siebie (nauka, poeta), proste zdania na start, zwroty do rozmowy; kilkanaście tradycyjnych łamańców.
-- Na komputerze na razie tylko nowe zestawy słów i łamańce (nowe ćwiczenia głosu, znaczniki oddechu, drabinka
-  i rozmowa – tylko w telefonie).
+- Na Windows (`desktop/`): to samo – drabinka (`LadderScreen`), rozmowa i porady (`CommunicationScreen`, duże napisy na cały
+  ekran, porady do schowka lub pliku), nowe ćwiczenia głosu i znaczniki oddechu, lista kontrolna przed sesją słów i zdań
+  (`Checklist.kt`). Lusterko na komputerze otwiera aplikację Kamera Windows (okno obok programu).
 
 ## Wymagania na telefonie
 - Android 10 lub nowszy.

@@ -24,6 +24,12 @@ Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba k
 - **Test tygodniowy** – te same 4 próby co w telefonie; raport otwierany w przeglądarce
   („Drukuj / zapisz jako PDF”), zapisywany w `Dokumenty\LepszaMowa`.
 - **Postępy** – wykresy wszystkich ćwiczeń z historii.
+- **Drabinka głoski** (od 2.0) – jedna głoska od sylab po rozmowę; głoskę, sylaby i rozmowę oceniasz sam
+  (wzór, nagranie, odsłuch), resztę ocenia rozpoznawanie mowy. „Lusterko” otwiera aplikację Kamera Windows.
+- **Rozmowa i porady** (od 2.0) – tablica liter (też z klawiatury), „powiedz za mnie”, sygnały na cały ekran
+  z licznikiem prób, zasady wyraźnej mowy, porady dla rodziny (do schowka lub pliku), lista kontrolna z pomiarem szumu.
+- Nowe ćwiczenia głosu (od 2.0): szeregi na oddechu, pół wdechu i zdanie, pchanie dłoni, miękki początek;
+  w „Dłuższym tekście” znaczniki oddechu „/” i tryb „dużo · głośno · krótko”.
 
 Ocena ćwiczeń (`VoiceExerciseAnalyzer`, `SpontaneousAnalyzer`) i treści są wspólne z telefonem.
 

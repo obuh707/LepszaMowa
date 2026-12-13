@@ -91,14 +91,20 @@ object ExerciseRegistry {
             Metric("count", "Słów szeregu", "", true), Metric("breaths", "Dobrane oddechy", "", false),
             Metric("fade", "Słabnięcie głosu", "dB", false), Metric("loudness", "Głośność", "dB", true))),
         Info("HALF_BREATH", "Pół wdechu i zdanie", "🫁", listOf(
-            Metric("ok", "Udane", "%", true), Metric("level", "Długość zdania (poziom)", "", true),
+            Metric("ok", "Udane", "%", true), Metric("length", "Długość zdania (poziom)", "", true),
             Metric("fade", "Słabnięcie głosu", "dB", false), Metric("accuracy", "Wyraźność", "%", true))),
         Info("PUSH", "Głos z oparciem (pchanie)", "🤲", listOf(
             Metric("carry", "Zysk bez pchania", "dB", true), Metric("gain", "Zysk z pchaniem", "dB", true),
             Metric("loudness", "Głośność", "dB", true))),
         Info("SOFT_ONSET", "Miękki początek głosu", "🪶", listOf(
             Metric("soft", "Miękkie starty", "%", true), Metric("hard", "Twarde starty", "", false)))
-    )
+    ) + LadderContent.SOUNDS.flatMap { snd ->
+        // drabinka głoski: osobny wpis dla każdej głoski i poziomu (na liście tylko te z wynikami)
+        LadderContent.Level.values().map { lv ->
+            Info(LadderContent.historyKey(snd, lv), "Drabinka ${snd.sounds} – ${lv.title.lowercase()}", "🪜",
+                listOf(Metric("passed", "Zaliczone", "%", true)))
+        }
+    }
 
     fun get(key: String) = ALL.firstOrNull { it.key == key }
 
