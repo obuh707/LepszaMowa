@@ -167,6 +167,7 @@ class CommunicationScreen(private val win: MainWindow) : JPanel(BorderLayout()),
         val im = getInputMap(WHEN_IN_FOCUSED_WINDOW)
         for (l in CommunicationContent.ALPHABET.filter { it.length == 1 && it[0] in 'A'..'Z' }) {
             im.put(KeyStroke.getKeyStroke(l[0]), "letter_$l")
+            im.put(KeyStroke.getKeyStroke(l[0].lowercaseChar()), "letter_$l")
             actionMap.put("letter_$l", object : AbstractAction() { override fun actionPerformed(e: java.awt.event.ActionEvent?) { tapLetter(l) } })
         }
     }
