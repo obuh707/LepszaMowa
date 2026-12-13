@@ -454,7 +454,7 @@ object VoiceExerciseAnalyzer {
                     o.card("Głośność", "${db.roundToInt()} dB", if (db < -38) "Cicho – więcej głosu." else "Dobra głośność.", if (db < -38) Tone.WARN else Tone.GOOD)
                 }
                 o.card("Poziom", "$level z ${VoiceContent.HALF_BREATH_PHRASES.size}",
-                    if (ok && level < VoiceContent.HALF_BREATH_PHRASES.size) "Gotowe na dłuższe zdanie – naciśnij „Dalej”." else "Powtórz to zdanie jeszcze raz albo dwa.", Tone.SECONDARY)
+                    if (ok && level < VoiceContent.HALF_BREATH_PHRASES.size) "Gotowe na dłuższe zdanie – naciśnij „Następne ›”." else "Powtórz to zdanie jeszcze raz albo dwa.", Tone.SECONDARY)
                 o.colored = coloredText(ev.words)
                 o.values = mapOf("ok" to if (ok) 100.0 else 0.0, "accuracy" to acc.toDouble(), "fade" to m.fadeDb,
                     "loudness" to m.loudnessDb, "level" to level.toDouble())
