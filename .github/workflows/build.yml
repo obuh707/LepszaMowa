@@ -71,11 +71,12 @@ jobs:
   release:
     name: Wydanie („najnowsza” albo wersja z tagu v…)
     needs: [android, windows]
-    # wydanie z gałęzi main („najnowsza”) albo z tagu v… (np. v2.0 → „Lepsza Mowa 2.0”);
+    # wydanie z gałęzi main („najnowsza” + przy nowej wersji stałe „Lepsza Mowa X”) albo z tagu v…;
     # pull requesty są tylko budowane (pliki w zakładce Actions → Artifacts)
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -93,6 +94,17 @@ jobs:
           - **LepszaMowa-windows.msi** – instalator dla Windows 10/11 (instaluje się bez uprawnień administratora)
           - **LepszaMowa-windows.zip** – wersja bez instalacji: rozpakuj i uruchom LepszaMowa.exe"
             exit 0
+          fi
+          # nowa wersja (versionName z Androida) → osobne, stałe wydanie „Lepsza Mowa X” z tagiem vX
+          VER=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          if [ -n "$VER" ] && ! gh release view "v$VER" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "v$VER" out/*/* --repo "$REPO" --target "$GITHUB_SHA" \
+              --title "Lepsza Mowa $VER" \
+              --notes "Wersja $VER – telefon i Windows.
+
+          - **LepszaMowa-android.apk** – aplikacja na telefon (Android 10+)
+          - **LepszaMowa-windows.msi** – instalator dla Windows 10/11 (instaluje się bez uprawnień administratora)
+          - **LepszaMowa-windows.zip** – wersja bez instalacji: rozpakuj i uruchom LepszaMowa.exe"
           fi
           gh release delete najnowsza --repo "$REPO" --cleanup-tag -y || true
           gh release create najnowsza out/*/* --repo "$REPO" --target "$GITHUB_SHA" \
