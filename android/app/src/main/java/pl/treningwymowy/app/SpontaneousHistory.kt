@@ -32,6 +32,9 @@ object SpontaneousHistory {
         Metric("onTopic", "Zgodność z zadaniem (AI)", "/5", true)
     )
 
+    /** Wywoływane po każdym nowym wpisie (klucz ćwiczenia) – np. plan dnia „po kolei” na Androidzie. */
+    @Volatile var onSaved: ((String) -> Unit)? = null
+
     /** Zapis wypowiedzi; zwraca czas wpisu (do późniejszego dopisania ocen AI – [amend]). */
     fun append(ctx: Context, task: SpontaneousContent.Task, m: SpeechMetrics.Result, score: Double?, detail: String): Long {
         val time = System.currentTimeMillis()
@@ -54,6 +57,7 @@ object SpontaneousHistory {
             put("detail", detail)
         }
         File(ctx.filesDir, FILE).appendText(o.toString() + "\n")
+        runCatching { onSaved?.invoke(task.name) }
         return time
     }
 
@@ -82,6 +86,7 @@ object SpontaneousHistory {
             put("detail", detail)
         }
         File(ctx.filesDir, FILE).appendText(o.toString() + "\n")
+        runCatching { onSaved?.invoke(key) }
     }
 
     /** Dni (początek doby, ms) z co najmniej jednym ćwiczeniem. */

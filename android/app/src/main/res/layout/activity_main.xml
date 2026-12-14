@@ -560,6 +560,10 @@
                 android:textStyle="bold"
                 android:textColor="@color/text"
                 android:lineSpacingExtra="6dp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="14sp"
+                android:autoSizeMaxTextSize="32sp"
+                android:autoSizeStepGranularity="1sp"
                 android:visibility="gone" />
         </FrameLayout>
 

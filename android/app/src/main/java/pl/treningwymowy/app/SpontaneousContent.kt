@@ -15,6 +15,8 @@ object SpontaneousContent {
     )
 
     enum class Task(val title: String, val icon: String, val instruction: String, val section: String = "basic") {
+        FREE("Wolny temat (free style)", "🎙",
+            "Wymyśl własny temat i opowiedz o nim – tyle, ile chcesz (do 5 minut). Potem dostaniesz analizę wypowiedzi."),
         QUESTION("Pytania otwarte", "💬",
             "Odpowiedz na pytanie pełnymi zdaniami. Mów spokojnie, około minuty."),
         STORY3("Historyjka z trzech słów", "🧩",

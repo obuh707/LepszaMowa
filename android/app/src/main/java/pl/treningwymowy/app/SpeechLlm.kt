@@ -32,7 +32,7 @@ object SpeechLlm {
 
     /** Zadania, w których mówi się swobodnie (pełnymi zdaniami) – tylko tu analiza składni i sensu ma sens. */
     val TASKS = setOf(
-        Task.QUESTION, Task.STORY3, Task.PICTURE, Task.RETELL,
+        Task.FREE, Task.QUESTION, Task.STORY3, Task.PICTURE, Task.RETELL,
         Task.STRUCTURE, Task.SELL, Task.BREVITY, Task.SUMMARY,
         Task.SPINE, Task.OPENING, Task.SENSES,
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
@@ -173,6 +173,10 @@ object SpeechLlm {
             Task.STORY_START -> append("Pierwsze zdanie historii (podane przez aplikację): „${a.header}” – osoba opowiada dalej.\n")
             Task.MORAL -> append("Temat: ${a.header}. Plan: co się wydarzyło → co się zmieniło → wniosek dla słuchacza.\n")
             Task.SIMILAR -> append("Para: ${a.header}. Osoba szuka podobieństw między tymi rzeczami – oceń pomysłowość i sens podobieństw.\n")
+            Task.FREE -> append((if (a.header.isBlank()) "Temat dowolny – osoba sama wybrała, o czym mówi.\n"
+                else "Temat wybrany przez osobę: „${a.header}”.\n") +
+                "To swobodna, dłuższa wypowiedź (free style). Oceń: czy trzyma się tematu, czy ma początek, rozwinięcie i zakończenie, " +
+                "logikę i spójność, poprawność zdań, powtórzenia i dobór słów. Podaj konkretne przykłady z transkrypcji i jak je poprawić.\n")
             Task.FLOW -> append("Osoba mówi swobodnie o tym, co widzi i myśli tu i teraz – ćwiczy płynność, nie treść. Oceń głównie spójność zdań.\n")
             Task.EXPLAIN -> append("Polecenie: ${a.header} Osoba ma wyjaśnić to prosto, krok po kroku, komuś, kto robi to pierwszy raz. Oceń jasność i kolejność kroków.\n")
             Task.COMPLIMENT -> append("Ktoś powiedział komplement: „${a.header}”. Osoba ma podziękować, nie zbywać i pociągnąć rozmowę.\n")
@@ -204,21 +208,38 @@ object SpeechLlm {
     /** Krótka próba połączenia (przycisk „Sprawdź” w ustawieniach). Zwraca odpowiedź modelu. */
     @Throws(IOException::class)
     fun test(cfg: Config): String =
-        complete(cfg, "Odpowiadasz bardzo krótko po polsku.", "Napisz jedno słowo: działa", json = false, maxTokens = 20).trim()
+        complete(cfg, "Odpowiadasz bardzo krótko po polsku.", "Napisz jedno słowo: działa", json = false, maxTokens = 200).trim()
 
     private fun complete(cfg: Config, system: String, user: String, json: Boolean, maxTokens: Int): String =
         when (cfg.provider) {
             Provider.ANTHROPIC -> {
-                val body = JSONObject()
+                // Nowsze modele (np. Haiku 5.5) domyślnie „myślą” – myślenie wlicza się do max_tokens.
+                // Dlatego: duży limit, niski wysiłek i wymuszony schemat JSON; starsze modele bez tych opcji – zwykłe zapytanie.
+                fun body(modern: Boolean) = JSONObject()
                     .put("model", cfg.model)
-                    .put("max_tokens", maxTokens)
+                    .put("max_tokens", if (modern) maxOf(maxTokens * 4, 8000) else maxOf(maxTokens, if (json) 3000 else 200))
                     .put("system", system)
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", user)))
-                val r = JSONObject(post("https://api.anthropic.com/v1/messages", body.toString(),
-                    mapOf("x-api-key" to cfg.key, "anthropic-version" to "2023-06-01")))
+                    .apply {
+                        if (modern) put("output_config", JSONObject().put("effort", "low").apply {
+                            if (json) put("format", JSONObject().put("type", "json_schema").put("schema", SCHEMA))
+                        })
+                    }
+                val headers = mapOf("x-api-key" to cfg.key, "anthropic-version" to "2023-06-01")
+                val r = JSONObject(try {
+                    post("https://api.anthropic.com/v1/messages", body(true).toString(), headers)
+                } catch (e: BadRequest) {
+                    post("https://api.anthropic.com/v1/messages", body(false).toString(), headers)
+                })
                 val parts = r.optJSONArray("content") ?: throw IOException("Pusta odpowiedź modelu.")
-                (0 until parts.length()).map { parts.getJSONObject(it) }
+                val text = (0 until parts.length()).map { parts.getJSONObject(it) }
                     .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") }
+                when (r.optString("stop_reason")) {
+                    "refusal" -> throw IOException("Model odmówił oceny tej wypowiedzi.")
+                    "max_tokens" -> if (json && text.lastIndexOf('}') < 0)
+                        throw IOException("Odpowiedź modelu została ucięta (za mały limit) – spróbuj jeszcze raz.")
+                }
+                text
             }
             Provider.GEMINI -> {
                 val gen = JSONObject().put("temperature", 0.3).put("maxOutputTokens", maxOf(maxTokens * 4, 4096))
@@ -249,6 +270,25 @@ object SpeechLlm {
             }
         }
 
+    /** Kod 400 – np. model nie obsługuje output_config; wtedy ponawiamy zwykłym zapytaniem. */
+    private class BadRequest(msg: String) : IOException(msg)
+
+    /** Schemat odpowiedzi (wymuszany przez API Anthropic – zawsze poprawny JSON). */
+    private val SCHEMA: JSONObject by lazy {
+        fun str() = JSONObject().put("type", "string")
+        fun obj(props: Map<String, JSONObject>) = JSONObject().put("type", "object")
+            .put("properties", JSONObject().apply { props.forEach { (k, v) -> put(k, v) } })
+            .put("required", JSONArray(props.keys.toList()))
+            .put("additionalProperties", false)
+        val score = obj(mapOf("score" to JSONObject().put("type", "integer"), "comment" to str()))
+        obj(linkedMapOf(
+            "syntax" to score, "sense" to score, "task" to score,
+            "sentences" to JSONObject().put("type", "array")
+                .put("items", obj(linkedMapOf("original" to str(), "better" to str(), "why" to str()))),
+            "strengths" to JSONObject().put("type", "array").put("items", str()),
+            "tip" to str(), "example" to str()))
+    }
+
     private fun post(url: String, body: String, headers: Map<String, String>): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
@@ -266,7 +306,7 @@ object SpeechLlm {
                     val o = JSONObject(err)
                     o.optJSONObject("error")?.optString("message") ?: o.optString("message")
                 }.getOrNull().orEmpty().take(200)
-                throw IOException(when (code) {
+                val msg = (when (code) {
                     400 -> "Błędne zapytanie (sprawdź nazwę modelu)."
                     401, 403 -> "Nieprawidłowy klucz API albo brak dostępu do modelu."
                     404 -> "Nie znaleziono modelu lub adresu – sprawdź nazwę modelu i adres serwera."
@@ -274,6 +314,7 @@ object SpeechLlm {
                     in 500..599 -> "Serwer modelu ma chwilowe problemy (kod $code)."
                     else -> "Serwer odpowiedział kodem $code."
                 } + if (apiMsg.isNotEmpty()) " ($apiMsg)" else "")
+                throw if (code == 400) BadRequest(msg) else IOException(msg)
             }
             return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (e: java.net.UnknownHostException) {
@@ -297,10 +338,10 @@ object SpeechLlm {
     fun parse(text: String, model: String): Feedback {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) throw IOException("Model nie zwrócił oceny w oczekiwanym formacie.")
-        val o = try { JSONObject(text.substring(start, end + 1)) } catch (e: Exception) {
-            throw IOException("Model nie zwrócił oceny w oczekiwanym formacie.")
-        }
+        fun bad() = IOException("Model nie zwrócił oceny w oczekiwanym formacie" +
+            (text.trim().take(120).let { if (it.isEmpty()) " (pusta odpowiedź)." else ": „$it…”" }))
+        if (start < 0 || end <= start) throw bad()
+        val o = try { JSONObject(text.substring(start, end + 1)) } catch (e: Exception) { throw bad() }
         fun score(key: String): Score {
             val s = o.optJSONObject(key) ?: return Score(null, "")
             val v = s.optDouble("score", Double.NaN)

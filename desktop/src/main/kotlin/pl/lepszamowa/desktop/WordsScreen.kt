@@ -50,8 +50,8 @@ class WordsScreen(
     // ustawienia
     private val modeWords = JRadioButton("Słowa").apply { font = Fonts.plain(17); isOpaque = false }
     private val modeSentences = JRadioButton("Zdania").apply { font = Fonts.plain(17); isOpaque = false }
-    private val setIds = listOf(WordSets.OWN) + WordSets.SETS.map { it.id }
-    private val setBox = JComboBox((listOf("Moja lista") + WordSets.SETS.map { "${it.title} – ${it.hint}" }).toTypedArray()).apply { font = Fonts.plain(16) }
+    private val setIds = listOf(WordSets.ALL, WordSets.OWN) + WordSets.SETS.map { it.id }
+    private val setBox = JComboBox((listOf(WordSets.ALL_LABEL, "Moja lista") + WordSets.SETS.map { "${it.title} – ${it.hint}" }).toTypedArray()).apply { font = Fonts.plain(16) }
     private val lenBox = JComboBox(arrayOf("10 pozycji", "20 pozycji", "wszystkie")).apply { font = Fonts.plain(16) }
     private val lector = JCheckBox("Lektor czyta przed nagraniem").apply { font = Fonts.plain(16); isOpaque = false }
     private val shuffle = JCheckBox("Losowa kolejność").apply { font = Fonts.plain(16); isOpaque = false }

@@ -529,6 +529,26 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         return sb
     }
 
+    /** Dłuższy tekst do przeczytania: zmniejsza czcionkę, aż cały tekst zmieści się na ekranie (min. 14 sp). */
+    private fun fitPrompt() {
+        val box = findViewById<View>(R.id.vPromptScroll)
+        box.post {
+            if (box.height <= 0 || prompt.width <= 0) return@post
+            val sd = resources.displayMetrics.scaledDensity
+            var sp = prompt.textSize / sd
+            val wSpec = View.MeasureSpec.makeMeasureSpec(prompt.width, View.MeasureSpec.EXACTLY)
+            val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            prompt.measure(wSpec, hSpec)
+            while (prompt.measuredHeight > box.height && sp > 14f) {
+                sp -= 1f
+                prompt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+                prompt.measure(wSpec, hSpec)
+            }
+            prompt.requestLayout()
+            box.scrollTo(0, 0)
+        }
+    }
+
     private fun showExercise() {
         stopEverything()
         menuPanel.visibility = View.GONE
@@ -602,6 +622,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.MELODIC -> melodicPrompt(-1)
             Exercise.PACING -> { prompt.textSize = 24f; pacingSentence }
         }
+        if (ex in setOf(Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE, Exercise.SERIES)) fitPrompt()
         val best = bestText()
         setStatus(when {
             best != null -> best

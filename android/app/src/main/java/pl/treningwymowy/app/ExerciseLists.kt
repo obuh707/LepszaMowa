@@ -99,6 +99,9 @@ object ExerciseLists {
 
     /** Lista z zestawu: „own” = własna (edytowalna), inaczej wbudowany zestaw z WordSets. */
     fun loadSet(ctx: Context, mode: String, setId: String): List<String> {
+        if (setId == WordSets.ALL) return (load(ctx, mode) + WordSets.SETS.flatMap {
+            if (mode == MODE_SENTENCES) it.sentences else it.words
+        }).distinct().shuffled()
         val set = WordSets.get(setId) ?: return load(ctx, mode)
         return if (mode == MODE_SENTENCES) set.sentences else set.words
     }
@@ -110,7 +113,7 @@ object ExerciseLists {
         ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("wordSet", id).apply()
     }
 
-    fun setTitle(id: String) = WordSets.get(id)?.title ?: "Moja lista"
+    fun setTitle(id: String) = if (id == WordSets.ALL) "losowo ze wszystkich" else WordSets.get(id)?.title ?: "Moja lista"
 
     fun save(ctx: Context, mode: String, items: List<String>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

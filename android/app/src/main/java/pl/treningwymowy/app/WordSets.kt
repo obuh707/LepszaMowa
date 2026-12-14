@@ -10,6 +10,10 @@ object WordSets {
 
     const val OWN = "own"
 
+    /** Pseudo-zestaw: losowe pozycje ze wszystkich zestawów (wbudowanych, zaimportowanych i własnej listy). */
+    const val ALL = "all"
+    const val ALL_LABEL = "🎲 Losowo ze wszystkich zestawów"
+
     /** Zestawy wbudowane + zestawy z zaimportowanych pakietów materiałów ([Materials]). */
     val SETS: List<WordSet> get() = BASE + Materials.wordSets()
 
