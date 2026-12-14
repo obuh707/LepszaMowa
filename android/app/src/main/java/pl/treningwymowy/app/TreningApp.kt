@@ -28,6 +28,8 @@ class TreningApp : Application() {
             previous?.uncaughtException(thread, error)
         }
         registerActivityLifecycleCallbacks(KeepScreenOn)
+        registerActivityLifecycleCallbacks(PlanFlow)
+        SpontaneousHistory.onSaved = { PlanFlow.onSaved(it) }
         // zaimportowane pakiety materiałów (np. z książek użytkownika) – tylko w prywatnym katalogu aplikacji
         runCatching { Materials.init(File(filesDir, "materials")) }
     }

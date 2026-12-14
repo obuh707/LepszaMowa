@@ -116,6 +116,7 @@ object ExerciseRegistry {
         SpontaneousContent.Task.CATEGORY -> "Liczba słów"
         SpontaneousContent.Task.PICTURE -> "Różne słowa"
         SpontaneousContent.Task.QUESTION -> "Długość (słowa)"
+        SpontaneousContent.Task.FREE -> "Płynność %"
         SpontaneousContent.Task.STRUCTURE, SpontaneousContent.Task.SELL, SpontaneousContent.Task.SPINE -> "Kroki planu %"
         SpontaneousContent.Task.BREVITY -> "Trafność długości %"
         SpontaneousContent.Task.YES_AND -> "„Tak, i…” %"

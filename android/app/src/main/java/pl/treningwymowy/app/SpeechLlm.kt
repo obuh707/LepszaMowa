@@ -32,7 +32,7 @@ object SpeechLlm {
 
     /** Zadania, w których mówi się swobodnie (pełnymi zdaniami) – tylko tu analiza składni i sensu ma sens. */
     val TASKS = setOf(
-        Task.QUESTION, Task.STORY3, Task.PICTURE, Task.RETELL,
+        Task.FREE, Task.QUESTION, Task.STORY3, Task.PICTURE, Task.RETELL,
         Task.STRUCTURE, Task.SELL, Task.BREVITY, Task.SUMMARY,
         Task.SPINE, Task.OPENING, Task.SENSES,
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
@@ -173,6 +173,10 @@ object SpeechLlm {
             Task.STORY_START -> append("Pierwsze zdanie historii (podane przez aplikację): „${a.header}” – osoba opowiada dalej.\n")
             Task.MORAL -> append("Temat: ${a.header}. Plan: co się wydarzyło → co się zmieniło → wniosek dla słuchacza.\n")
             Task.SIMILAR -> append("Para: ${a.header}. Osoba szuka podobieństw między tymi rzeczami – oceń pomysłowość i sens podobieństw.\n")
+            Task.FREE -> append((if (a.header.isBlank()) "Temat dowolny – osoba sama wybrała, o czym mówi.\n"
+                else "Temat wybrany przez osobę: „${a.header}”.\n") +
+                "To swobodna, dłuższa wypowiedź (free style). Oceń: czy trzyma się tematu, czy ma początek, rozwinięcie i zakończenie, " +
+                "logikę i spójność, poprawność zdań, powtórzenia i dobór słów. Podaj konkretne przykłady z transkrypcji i jak je poprawić.\n")
             Task.FLOW -> append("Osoba mówi swobodnie o tym, co widzi i myśli tu i teraz – ćwiczy płynność, nie treść. Oceń głównie spójność zdań.\n")
             Task.EXPLAIN -> append("Polecenie: ${a.header} Osoba ma wyjaśnić to prosto, krok po kroku, komuś, kto robi to pierwszy raz. Oceń jasność i kolejność kroków.\n")
             Task.COMPLIMENT -> append("Ktoś powiedział komplement: „${a.header}”. Osoba ma podziękować, nie zbywać i pociągnąć rozmowę.\n")

@@ -81,6 +81,8 @@ object SpontaneousAnalyzer {
         var checks: List<SentenceMatcher.WordCheck> = emptyList()
         /** Miejsce na ocenę składni i sensu przez AI (wypełniane, gdy przyjdzie odpowiedź). */
         var llmSlot = false
+        /** Wolny temat: często powtarzane słowa (słowo, ile razy). */
+        var repeats: List<Pair<String, Int>> = emptyList()
         /** Czas zapisu w historii – żeby dopisać do tego wpisu wyniki AI. */
         var historyTime: Long? = null
     }
@@ -134,6 +136,20 @@ object SpontaneousAnalyzer {
                     Regex("(?<= )" + Regex.escape(WordMatcher.normalize(mk)) + "(?= )").findAll(joined).count() }
                 a.score = minOf(100.0, a.similarHits * 20.0)
                 a.detail = a.header + " | podobieństwa: ${a.similarHits}"
+            }
+            Task.FREE -> {
+                val m = a.metrics
+                val topic = WordMatcher.normalize(a.header).split(" ")
+                    .filter { it.length >= 4 && it !in SpeechMetrics.FUNCTION_WORDS }.distinct()
+                a.specific = topic.filter { SpeechMetrics.keywordFound(it, spoken) != null }
+                a.repeats = content.filter { it.length >= 4 && it !in SpeechMetrics.FUNCTION_WORDS }
+                    .groupingBy { it }.eachCount().filter { it.value >= 3 }
+                    .toList().sortedByDescending { it.second }.take(6)
+                val perMin = if (m.durationSec > 0) 60.0 / m.durationSec else 1.0
+                a.score = (100.0 - 12 * m.longPauseCount * perMin.coerceAtMost(1.0) - 3 * m.fillerCount * perMin.coerceAtMost(1.0))
+                    .coerceIn(0.0, 100.0)
+                a.detail = (a.header.ifBlank { "temat dowolny" }) +
+                    " | %.0f s, %d słów".format(m.durationSec, m.wordCount)
             }
             Task.FLOW -> {
                 val m = a.metrics
@@ -523,6 +539,33 @@ object SpontaneousAnalyzer {
                 text(if (a.similarHits >= 3) "Świetnie – skojarzenia płyną. Takie „mosty” między tematami przydają się, gdy w rozmowie trzeba szybko coś dopowiedzieć."
                     else "Spróbuj zaczynać zdania od „Oba…”, „Tak samo jak…”, „Też…” – łatwiej wtedy znaleźć kolejne podobieństwa.", 17f)
                 text("Aplikacja liczy zwroty podobieństwa (oba, też, tak samo, podobnie…), a nie sprawdza ich sensu.", 14f, Tone.SECONDARY, top = 4)
+            }
+            Task.FREE -> {
+                text(if (a.header.isBlank()) "Temat dowolny" else "Temat: ${a.header}", 17f, Tone.SECONDARY)
+                val secs = m.durationSec.roundToInt()
+                text("Mówiłeś %d:%02d min · %d słów".format(secs / 60, secs % 60, m.wordCount), 24f, Tone.ACCENT, bold = true, top = 12)
+                if (a.header.isNotBlank()) {
+                    val topicOk = a.specific.isNotEmpty()
+                    text(if (topicOk) "✅ Trzymałeś się tematu – padły słowa z tematu: ${a.specific.joinToString(", ")}."
+                        else "➖ Nie usłyszałem słów z tematu. Nazwij temat wprost na początku – słuchacz od razu wie, o czym mówisz.",
+                        18f, if (topicOk) Tone.GOOD else Tone.WARN)
+                }
+                if (m.wordCount >= 20) {
+                    val rich = 100.0 * m.uniqueWords / m.wordCount
+                    text("Różnorodność słów: %.0f%% (%d różnych). ".format(rich, m.uniqueWords) +
+                        if (rich >= 55) "Bogate słownictwo." else "Sporo powtórzeń – szukaj innych określeń.",
+                        18f, if (rich >= 55) Tone.GOOD else Tone.WARN)
+                }
+                if (a.repeats.isNotEmpty())
+                    text("Często powtarzane: " + a.repeats.joinToString(", ") { "„${it.first}” ×${it.second}" } +
+                        ". Spróbuj zamienników albo skróć zdania.", 17f, Tone.WARN)
+                text(if (m.longPauseCount == 0) "✅ Bez długich przerw – wypowiedź płynęła."
+                    else "➖ Długie przerwy (≥ 2 s): ${m.longPauseCount}. Gdy szukasz myśli, zrób krótką pauzę i podsumuj to, co już powiedziałeś.",
+                    18f, if (m.longPauseCount == 0) Tone.GOOD else Tone.WARN)
+                text(if (m.fillerCount <= 2) "✅ Mało „yyy” i wtrąceń." else "➖ Wtrąceń: ${m.fillerCount}. Zamiast „yyy” zrób krótką cichą pauzę.",
+                    18f, if (m.fillerCount <= 2) Tone.GOOD else Tone.WARN)
+                if (!a.llmSlot) text("Ocenę sensu, składni i trzymania się tematu może dodać AI – włącz ją przyciskiem „Analiza AI” w menu mowy spontanicznej.",
+                    14f, Tone.SECONDARY, top = 4)
             }
             Task.FLOW -> {
                 text("Mówiłeś %d s".format(m.durationSec.roundToInt()), 24f,

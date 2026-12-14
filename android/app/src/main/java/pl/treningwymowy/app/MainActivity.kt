@@ -349,8 +349,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     /** Wybór zestawu: własna lista albo wbudowane zestawy wg głosek. */
     private fun chooseSet() {
-        val ids = listOf(WordSets.OWN) + WordSets.SETS.map { it.id }
-        val labels = listOf("Moja lista (edytowalna)") + WordSets.SETS.map { "${it.title} – ${it.hint}" }
+        val ids = listOf(WordSets.ALL, WordSets.OWN) + WordSets.SETS.map { it.id }
+        val labels = listOf(WordSets.ALL_LABEL, "Moja lista (edytowalna)") + WordSets.SETS.map { "${it.title} – ${it.hint}" }
         val current = ids.indexOf(ExerciseLists.selectedSet(this)).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle("Wybierz zestaw")
@@ -975,6 +975,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val offset = if (source.isEmpty()) 0 else rot.getInt(rotKey, 0) % source.size
         val ordered = when {
             retryItems != null -> source
+            ExerciseLists.selectedSet(this) == WordSets.ALL -> source
             shuffleCheck.isChecked -> {
                 val last = rot.getStringSet(rotKey + "_last", emptySet()) ?: emptySet()
                 source.shuffled().sortedBy { it in last }
@@ -983,7 +984,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         // powtórka nieudanych / lista z planu – zawsze w całości
         items = if (len > 0 && retryItems == null) ordered.take(len) else ordered
-        if (retryItems == null && len > 0 && source.size > len) {
+        if (retryItems == null && len > 0 && source.size > len && ExerciseLists.selectedSet(this) != WordSets.ALL) {
             rot.edit().putInt(rotKey, (offset + len) % source.size)
                 .putStringSet(rotKey + "_last", items.toSet()).apply()
         }

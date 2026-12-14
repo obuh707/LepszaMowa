@@ -21,9 +21,6 @@ import java.util.Calendar
 /** Plan dnia: krótki zestaw ćwiczeń (ok. 10 minut), seria dni z rzędu i przypomnienie. */
 class DailyPlanActivity : AppCompatActivity() {
 
-    /** Pozycja planu: klucz w historii, ile razy dziennie, jak uruchomić. */
-    private class Item(val key: String, val title: String, val icon: String, val times: Int, val launch: () -> Unit)
-
     private lateinit var root: LinearLayout
     private lateinit var itemsBox: LinearLayout
     private lateinit var streakText: TextView
@@ -32,32 +29,6 @@ class DailyPlanActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun color(r: Int) = ContextCompat.getColor(this, r)
-
-    private val items by lazy {
-        listOf(
-            Item("RELAX", "Rozgrzewka: rozluźnienie", "🧘", 1) {
-                startActivity(Intent(this, RelaxActivity::class.java).putExtra(RelaxActivity.EXTRA_SESSION, 0))
-            },
-            Item("VOWEL", "Długie „aaaa”", "🅰", 3) { voice(VoiceContent.Exercise.VOWEL) },
-            Item("DDK", "Pa-ta-ka", "🥁", 1) { voice(VoiceContent.Exercise.DDK) },
-            Item("ZONE", "Zielona strefa głośności", "🟩", 1) { voice(VoiceContent.Exercise.ZONE) },
-            Item("SENTENCES", "5 zdań do przeczytania", "📝", 1) {
-                val five = ExerciseLists.load(this, ExerciseLists.MODE_SENTENCES).shuffled().take(5)
-                startActivity(Intent(this, MainActivity::class.java)
-                    .putExtra(MainActivity.EXTRA_MODE, ExerciseLists.MODE_SENTENCES)
-                    .putStringArrayListExtra(MainActivity.EXTRA_WORDS, ArrayList(five))
-                    .putExtra(MainActivity.EXTRA_LIST_NAME, "Plan dnia")
-                    .putExtra(MainActivity.EXTRA_HISTORY_KEY, "SENTENCES"))
-            },
-            Item("QUESTION", "Pytanie otwarte", "💬", 1) {
-                startActivity(Intent(this, SpontaneousActivity::class.java)
-                    .putExtra(SpontaneousActivity.EXTRA_TASK, SpontaneousContent.Task.QUESTION.name))
-            }
-        )
-    }
-
-    private fun voice(e: VoiceContent.Exercise) =
-        startActivity(Intent(this, VoiceExercisesActivity::class.java).putExtra(VoiceExercisesActivity.EXTRA_EXERCISE, e.name))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +48,14 @@ class DailyPlanActivity : AppCompatActivity() {
         root.addView(TextView(this).apply {
             text = "Dzisiejszy zestaw (ok. 10 minut). Dotknij ćwiczenia, aby je zacząć:"
             textSize = 16f; setTextColor(color(R.color.text_secondary))
+        })
+        root.addView(Button(this).apply {
+            text = "▶  Wykonaj plan po kolei"
+            isAllCaps = false
+            textSize = 20f
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(8) }
+            setOnClickListener { startNext() }
         })
         itemsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(itemsBox)
@@ -116,11 +95,45 @@ class DailyPlanActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { setBackgroundColor(color(R.color.bg)); addView(root) })
         SystemBars.apply(this)
         updateReminderText()
+        if (intent.getBooleanExtra(PlanFlow.EXTRA_CONTINUE, false)) startNext()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(PlanFlow.EXTRA_CONTINUE, false)) startNext()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) { PlanFlow.active = false; PlanFlow.consumeReady() }
+    }
+
+    /** Następne niewykonane ćwiczenie planu (albo gratulacje, gdy wszystko zrobione). */
+    private fun startNext() {
+        val nxt = PlanFlow.next(this)
+        if (nxt == null) {
+            android.widget.Toast.makeText(this, "🎉 Plan na dziś wykonany!", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        PlanFlow.launch(this, nxt)
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+        // powrót „Wstecz” po zaliczonym ćwiczeniu z planu – zaproponuj następne
+        if (PlanFlow.ready) {
+            PlanFlow.consumeReady()
+            PlanFlow.next(this)?.let { nxt ->
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Następne ćwiczenie z planu")
+                    .setMessage(PlanFlow.label(this, nxt))
+                    .setPositiveButton("Zacznij ▶") { _, _ -> PlanFlow.launch(this, nxt) }
+                    .setNegativeButton("Później", null)
+                    .show()
+            }
+        }
     }
 
     private fun updateReminderText() {
@@ -155,7 +168,7 @@ class DailyPlanActivity : AppCompatActivity() {
 
         itemsBox.removeAllViews()
         var doneAll = true
-        for (item in items) {
+        for (item in PlanFlow.ITEMS) {
             val n = todays.count { e -> e.task == item.key }
             val done = n >= item.times
             if (!done) doneAll = false
@@ -167,7 +180,7 @@ class DailyPlanActivity : AppCompatActivity() {
                 setTextColor(color(if (done) R.color.good else R.color.text))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64))
                     .apply { topMargin = dp(6) }
-                setOnClickListener { item.launch() }
+                setOnClickListener { PlanFlow.launch(this@DailyPlanActivity, item) }
             })
         }
         if (doneAll) itemsBox.addView(TextView(this).apply {
