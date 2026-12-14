@@ -109,6 +109,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".MaterialsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".CommunicationActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

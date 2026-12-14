@@ -9,7 +9,16 @@ object ExerciseRegistry {
 
     private val SPEECH = SpontaneousHistory.METRICS.filter { it.key != "score" }
 
-    val ALL: List<Info> = listOf(
+    /** Wszystkie ćwiczenia + wpisy drabinki głoski (także głosek z zaimportowanych pakietów). */
+    val ALL: List<Info> get() = BASE + LadderContent.SOUNDS.flatMap { snd ->
+        // drabinka głoski: osobny wpis dla każdej głoski i poziomu (na liście tylko te z wynikami)
+        LadderContent.Level.values().map { lv ->
+            Info(LadderContent.historyKey(snd, lv), "Drabinka ${snd.sounds} – ${lv.title.lowercase()}", "🪜",
+                listOf(Metric("passed", "Zaliczone", "%", true)))
+        }
+    }
+
+    private val BASE: List<Info> = listOf(
         Info("WORDS", "Słowa", "🔤", listOf(
             Metric("firstTry", "Za 1. razem", "%", true), Metric("passed", "Zaliczone", "%", true))),
         Info("SENTENCES", "Zdania", "📝", listOf(
@@ -98,13 +107,7 @@ object ExerciseRegistry {
             Metric("loudness", "Głośność", "dB", true))),
         Info("SOFT_ONSET", "Miękki początek głosu", "🪶", listOf(
             Metric("soft", "Miękkie starty", "%", true), Metric("hard", "Twarde starty", "", false)))
-    ) + LadderContent.SOUNDS.flatMap { snd ->
-        // drabinka głoski: osobny wpis dla każdej głoski i poziomu (na liście tylko te z wynikami)
-        LadderContent.Level.values().map { lv ->
-            Info(LadderContent.historyKey(snd, lv), "Drabinka ${snd.sounds} – ${lv.title.lowercase()}", "🪜",
-                listOf(Metric("passed", "Zaliczone", "%", true)))
-        }
-    }
+    )
 
     fun get(key: String) = ALL.firstOrNull { it.key == key }
 

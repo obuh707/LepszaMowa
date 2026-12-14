@@ -216,6 +216,15 @@
                 android:text="🔊  Głos lektora"
                 android:textSize="17sp" />
 
+            <Button
+                android:id="@+id/materialsButton"
+                style="@style/AppButton"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="10dp"
+                android:text="📚  Materiały dodatkowe (import)"
+                android:textSize="17sp" />
+
             <TextView
                 android:id="@+id/versionText"
                 android:layout_width="match_parent"

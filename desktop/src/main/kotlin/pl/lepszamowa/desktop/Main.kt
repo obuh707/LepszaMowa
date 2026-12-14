@@ -1,6 +1,7 @@
 package pl.lepszamowa.desktop
 
 import com.formdev.flatlaf.FlatLightLaf
+import pl.treningwymowy.app.Materials
 import pl.treningwymowy.app.SpontaneousHistory
 import java.awt.BorderLayout
 import java.awt.CardLayout
@@ -25,6 +26,8 @@ fun main() {
     UIManager.put("Button.arc", 18)
     UIManager.put("Component.arc", 12)
     UIManager.put("defaultFont", Fonts.plain(16))
+    // zaimportowane pakiety materiałów (np. z książek użytkownika) – w danych programu, nie w instalacji
+    runCatching { Materials.init(java.io.File(App.filesDir, "materials")) }
     App.ui { MainWindow().isVisible = true }
 }
 
@@ -100,6 +103,7 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
             add(Tile("↗", "Postępy", "Wykresy wyników wszystkich ćwiczeń", Hues.ROSE) { win.open(ProgressScreen(win)) })
             add(Tile("🪜", "Drabinka głoski", "Jedna głoska od sylab po rozmowę – z lusterkiem i odsłuchem", Hues.TEAL) { win.open(LadderScreen(win)) })
             add(Tile("🗨", "Rozmowa i porady", "Tablica liter, powiedz za mnie, sygnały, porady dla rodziny", Hues.BLUE) { win.open(CommunicationScreen(win)) })
+            add(Tile("📚", "Materiały dodatkowe", "Import własnych słów, zdań i tekstów (np. z książek)", Hues.ROSE) { win.open(MaterialsScreen(win)) })
         }
         col.add(grid)
         col.add(gap(14))

@@ -34,27 +34,51 @@ object LadderContent {
         val pairs: List<Pair<String, String>>,
         val phrases: List<String>,
         val texts: List<String>,
-        val talk: List<String>           // pytania do odpowiedzi pełnym zdaniem
+        val talk: List<String>,          // pytania do odpowiedzi pełnym zdaniem
+        private val ownWords: List<String> = emptyList(),       // dla głosek bez zestawu w WordSets (z pakietów)
+        private val ownSentences: List<String> = emptyList()
     ) {
         val set: WordSets.WordSet? get() = WordSets.get(key)
-        val words: List<String> get() = set?.words?.filter { VoiceAnalysis.syllabify(it).size <= 2 }?.ifEmpty { set?.words } ?: emptyList()
-        val sentences: List<String> get() = set?.sentences ?: emptyList()
+        val words: List<String> get() = (set?.words?.filter { VoiceAnalysis.syllabify(it).size <= 2 }?.ifEmpty { set?.words } ?: emptyList()) + ownWords
+        val sentences: List<String> get() = (set?.sentences ?: emptyList()) + ownSentences
+
+        /** Dodatki z zaimportowanych pakietów materiałów dla tej głoski. */
+        private val extras: List<Materials.LadderExtra> get() = Materials.ladder().filter { it.sound == key }
 
         /** Pozycje danego poziomu (dla poziomów ocenianych rozpoznawaniem – lista do sesji). */
-        fun items(level: Level): List<String> = when (level) {
-            Level.SOUND -> isolation
-            Level.SYLLABLES -> syllables
-            Level.WORDS -> words
-            Level.LONG_WORDS -> longWords
-            Level.PAIRS -> pairs.flatMap { listOf(it.first, it.second) }
-            Level.PHRASES -> phrases
-            Level.SENTENCES -> sentences
-            Level.TEXT -> texts
-            Level.TALK -> talk
+        fun items(level: Level): List<String> {
+            val ex = extras
+            return when (level) {
+                Level.SOUND -> isolation + ex.flatMap { it.isolation }
+                Level.SYLLABLES -> syllables + ex.flatMap { it.syllables }
+                Level.WORDS -> words + ex.flatMap { it.words }
+                Level.LONG_WORDS -> longWords + ex.flatMap { it.longWords }
+                Level.PAIRS -> (pairs + ex.flatMap { it.pairs }).flatMap { listOf(it.first, it.second) }
+                Level.PHRASES -> phrases + ex.flatMap { it.phrases }
+                Level.SENTENCES -> sentences + ex.flatMap { it.sentences }
+                Level.TEXT -> texts + ex.flatMap { it.texts }
+                Level.TALK -> talk + ex.flatMap { it.talk }
+            }.distinct()
         }
     }
 
-    val SOUNDS = listOf(
+    /** Głoski wbudowane + nowe głoski z pakietów materiałów (wpis „ladder” z polem „title” i nieznanym „sound”). */
+    val SOUNDS: List<Sound> get() {
+        val base = BASE_SOUNDS
+        val known = base.map { it.key }.toSet()
+        val extra = Materials.ladder().filter { it.sound !in known && it.title != null }
+            .groupBy { it.sound }
+            .map { (key, list) ->
+                val first = list.first()
+                // pozostałe treści tej głoski dokłada Sound.items() przez Materials.ladder()
+                Sound(key, first.title ?: key, first.letters ?: key.uppercase(),
+                    first.howTo ?: "Ćwicz starannie, z lusterkiem – najpierw powoli, potem coraz szybciej.",
+                    emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+            }
+        return base + extra
+    }
+
+    private val BASE_SOUNDS = listOf(
         Sound("r", "Głoska r", "R",
             "Czubek języka unieś za górne zęby i pozwól mu drgać na wydechu. Pomaga: szybkie „d-d-d” albo „tr”, a potem dłuższe „trrr”.",
             listOf("rrrr", "trrr", "drrr", "brrr", "prrr"),
