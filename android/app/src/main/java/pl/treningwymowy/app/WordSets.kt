@@ -10,7 +10,10 @@ object WordSets {
 
     const val OWN = "own"
 
-    val SETS = listOf(
+    /** Zestawy wbudowane + zestawy z zaimportowanych pakietów materiałów ([Materials]). */
+    val SETS: List<WordSet> get() = BASE + Materials.wordSets()
+
+    private val BASE = listOf(
         WordSet("r", "Głoska r", "czubek języka drga za górnymi zębami",
             listOf("rower", "rano", "ryba", "rura", "ręka", "rak", "rok", "rosa", "kura", "góra", "torba",
                 "kartka", "park", "ser", "dar", "krowa", "trawa", "droga", "brama", "korona", "marchew",

@@ -1,0 +1,23 @@
+{
+  "format": "lepszamowa-materialy",
+  "version": 1,
+  "id": "przyklad",
+  "title": "Przykładowy pakiet",
+  "author": "Lepsza Mowa",
+  "note": "Treści własne – wzór do przygotowania pakietów.",
+  "wordSets": [
+    { "id": "kuchnia", "title": "W kuchni", "hint": "słowa i zdania z codziennego życia",
+      "words": ["garnek", "patelnia", "łyżka", "widelec", "czajnik", "talerz"],
+      "sentences": ["Nastaw czajnik na herbatę.", "Talerze stoją w szafce nad zlewem."] }
+  ],
+  "ladder": [
+    { "sound": "r", "phrases": ["ruda rybka", "w porze obiadu"] }
+  ],
+  "twisters": ["Krzyś kroi krążki rzodkiewki."],
+  "readingTexts": [ { "title": "Poranek", "text": "Rano otwieram okno i słucham ptaków. Potem robię kawę i siadam przy stole. Lubię te spokojne chwile przed całym dniem." } ],
+  "emotionSentences": ["Listonosz przyniósł paczkę."],
+  "melodicPhrases": ["dobrej nocy"],
+  "series": [ { "title": "Pory dnia", "items": ["rano", "przedpołudnie", "południe", "popołudnie", "wieczór", "noc"] } ],
+  "halfBreath": ["Poproszę kawę z mlekiem."],
+  "softOnset": [ ["Ania", "echo", "obiad", "ulica"] ]
+}

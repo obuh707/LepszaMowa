@@ -83,7 +83,8 @@ object VoiceContent {
     // ---------------------------------------------------------------- mowa śpiewana
 
     /** Zwroty do intonowania na dwóch dźwiękach (sylaba akcentowana – wyżej). */
-    val MELODIC_PHRASES = listOf("dzień dobry", "dziękuję bardzo", "poproszę wodę", "dobranoc", "do widzenia",
+    val MELODIC_PHRASES: List<String> get() = BASE_MELODIC_PHRASES + Materials.melodic()
+    private val BASE_MELODIC_PHRASES = listOf("dzień dobry", "dziękuję bardzo", "poproszę wodę", "dobranoc", "do widzenia",
         "smacznego", "mam na imię", "chcę herbaty", "gdzie jest łazienka", "pomóż mi proszę", "miłego dnia",
         "otwórz okno", "zamknij drzwi", "wszystkiego dobrego", "jestem głodny", "idę spać", "czekam na ciebie",
         "dobrze się czuję", "zadzwoń do mnie", "kocham was bardzo", "jutro sobota", "piękna pogoda")
@@ -114,7 +115,8 @@ object VoiceContent {
         "Opowiadaj o swojej rodzinie.", "Opowiadaj o ostatnich wakacjach.", "Opowiadaj, jak przygotować Twoje ulubione danie.")
     const val WALK_MS = 30_000
 
-    val TONGUE_TWISTERS = listOf(
+    val TONGUE_TWISTERS: List<String> get() = BASE_TONGUE_TWISTERS + Materials.twisters()
+    private val BASE_TONGUE_TWISTERS = listOf(
         "Stół z powyłamywanymi nogami.",
         "Król Karol kupił królowej Karolinie korale koloru koralowego.",
         "Czarna krowa w kropki bordo gryzła trawę, kręcąc mordą.",
@@ -182,7 +184,8 @@ object VoiceContent {
     /** Szeregi automatyczne (dni, miesiące, liczby…) – recytowane na oddechu. */
     class Series(val key: String, val label: String, val items: List<String>)
 
-    val SERIES_LIST = listOf(
+    val SERIES_LIST: List<Series> get() = BASE_SERIES_LIST + Materials.series()
+    private val BASE_SERIES_LIST = listOf(
         Series("days", "Dni tygodnia", listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")),
         Series("months", "Miesiące", listOf("styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień",
             "wrzesień", "październik", "listopad", "grudzień")),
@@ -203,7 +206,8 @@ object VoiceContent {
     // ---------------------------------------------------------------- pół wdechu
 
     /** Zdania od najkrótszego – po udanej próbie proponujemy dłuższe. */
-    val HALF_BREATH_PHRASES = listOf(
+    val HALF_BREATH_PHRASES: List<String> get() = BASE_HALF_BREATH_PHRASES + Materials.halfBreath()
+    private val BASE_HALF_BREATH_PHRASES = listOf(
         "Dzień dobry.", "Poproszę wodę.", "Nazywam się Nowak.", "Mieszkam niedaleko stąd.", "Jutro rano idę do lekarza.",
         "Poproszę bilet do centrum i z powrotem.", "Wczoraj wieczorem oglądaliśmy ciekawy film.",
         "W sobotę jedziemy z wnukami nad jezioro, jeśli będzie ładna pogoda.",
@@ -221,7 +225,8 @@ object VoiceContent {
         "bez pchania – ta sama moc" to "dłonie luźno, ale zatrzymaj moc i czucie z poprzedniej próby")
 
     /** Słowa do miękkiego początku: najpierw z „h” (łatwiej), potem od samogłoski. */
-    val SOFT_ONSET_SETS = listOf(
+    val SOFT_ONSET_SETS: List<List<String>> get() = BASE_SOFT_ONSET_SETS + Materials.softOnset()
+    private val BASE_SOFT_ONSET_SETS = listOf(
         listOf("ha", "ho", "hu", "he", "hej", "halo"),
         listOf("Hania", "herbata", "humor", "hotel", "Hela", "harfa"),
         listOf("Ala", "Ewa", "okno", "ucho", "igła", "osa"),
@@ -333,7 +338,8 @@ object VoiceContent {
     fun glideSound(key: String): GlideSound = GLIDE_SOUNDS.firstOrNull { it.key == key } ?: GLIDE_SOUNDS.first()
 
     /** Zdania neutralne do czytania z różnymi emocjami (ćwiczenie interpretacyjne). */
-    val EMOTION_SENTENCES = listOf(
+    val EMOTION_SENTENCES: List<String> get() = BASE_EMOTION_SENTENCES + Materials.emotion()
+    private val BASE_EMOTION_SENTENCES = listOf(
         "Wróciłeś wcześniej.", "Jutro jedziemy nad morze.", "To jest twój prezent.", "Pociąg już przyjechał.",
         "Zostało nam tylko pięć minut.", "Dzwonił do ciebie sąsiad.", "Kupiłam nowy płaszcz.",
         "Dziś będzie padał śnieg.", "Spotkamy się w sobotę.", "Ktoś zostawił otwarte okno.",
@@ -468,7 +474,8 @@ object VoiceContent {
     )
 
     /** Teksty do dłuższego czytania i do „zielonej strefy”. */
-    val READING_TEXTS: List<Pair<String, String>> =
+    val READING_TEXTS: List<Pair<String, String>> get() = BASE_READING_TEXTS + Materials.reading()
+    private val BASE_READING_TEXTS: List<Pair<String, String>> =
         SpontaneousContent.STORIES.map { it.title to it.text } + listOf(
             "Jesień w parku" to "Jesienią park wygląda zupełnie inaczej niż latem. Liście na drzewach zmieniają kolor " +
                 "na żółty, pomarańczowy i czerwony. Wiatr strąca je na alejki, a dzieci z radością biegają po " +
