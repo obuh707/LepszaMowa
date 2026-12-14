@@ -24,10 +24,10 @@ class MaterialsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Scr
         background = Palette.bg
         add(header("Materiały dodatkowe") { win.showHome() }, BorderLayout.NORTH)
         add(body, BorderLayout.CENTER)
-        show()
+        refresh()
     }
 
-    private fun show() {
+    private fun refresh() {
         body.removeAll()
         val col = column()
         col.border = BorderFactory.createEmptyBorder(10, 40, 24, 40)
@@ -61,7 +61,7 @@ class MaterialsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Scr
             card.add(row(RoundButton("Usuń pakiet").apply { addActionListener {
                 if (JOptionPane.showConfirmDialog(this@MaterialsScreen,
                         "Usunąć „${p.title}”? Treści znikną z ćwiczeń (wyniki w historii zostaną).",
-                        "Usuń pakiet", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) { Materials.remove(p.id); show() }
+                        "Usuń pakiet", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) { Materials.remove(p.id); refresh() }
             } }))
             col.add(card)
         }
@@ -91,7 +91,7 @@ class MaterialsScreen(private val win: MainWindow) : JPanel(BorderLayout()), Scr
                 bad += "✗ ${f.name}: ${e.message}"
             }
         }
-        show()
+        refresh()
         JOptionPane.showMessageDialog(this, (ok + bad).joinToString("\n"),
             if (bad.isEmpty()) "Zaimportowano" else if (ok.isEmpty()) "Nie udało się" else "Zaimportowano częściowo",
             if (bad.isEmpty()) JOptionPane.INFORMATION_MESSAGE else JOptionPane.WARNING_MESSAGE)
