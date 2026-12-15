@@ -32,7 +32,7 @@ object DemoData {
             line(t + 900_000, "QUESTION", "duration" to r(35.0, 60.0), "words" to r(60.0, 95.0).toInt(),
                 "rate" to 3.3 + 0.6 * p + r(-0.2, 0.2), "pausesPerMin" to 9 - 4 * p + r(-1.0, 1.0),
                 "loudness" to 61 + 6 * p + r(-1.5, 1.5), "pitchRange" to 4.5 + 3 * p + r(-0.6, 0.6),
-                "clarity" to 76 + 14 * p + r(-3.0, 3.0), "score" to r(60.0, 95.0),
+                "clarity" to 76 + 14 * p + r(-3.0, 3.0), "score" to 58 + 32 * p + r(-5.0, 5.0),
                 "syntax" to (3 + p * 1.5).toInt().toDouble(), "sense" to (3 + p * 1.8).toInt().coerceAtMost(5).toDouble(),
                 "fillers" to (6 - 4 * p).toInt(), "detail" to "Pytanie otwarte")
         }
