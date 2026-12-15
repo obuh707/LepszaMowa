@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -31,11 +30,15 @@ class ScreenshotsTest {
         }
     }
 
-    private fun shot(name: String, intent: Intent, waitMs: Long = 3000) {
-        ActivityScenario.launch<Activity>(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).use {
+    /** Bez ActivityScenario (czekał na bezczynność aplikacji i się wieszał): start, odczekanie, zrzut. */
+    private fun shot(name: String, intent: Intent, waitMs: Long = 3500) {
+        android.util.Log.i("Zrzuty", "start $name")
+        runCatching {
+            ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             Thread.sleep(waitMs)
             sh("screencap -p /sdcard/Download/zrzuty/$name.png")
-        }
+        }.onFailure { android.util.Log.e("Zrzuty", "$name: $it") }
+        android.util.Log.i("Zrzuty", "koniec $name")
     }
 
     private inline fun <reified A : Activity> of() = Intent(ctx, A::class.java)
