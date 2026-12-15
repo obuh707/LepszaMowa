@@ -6,6 +6,9 @@ on:
   push:
     branches: ['zrzuty*']
 
+permissions:
+  contents: write
+
 jobs:
   android:
     name: Zrzuty – telefon
@@ -70,3 +73,24 @@ jobs:
         with:
           name: zrzuty-windows
           path: zrzuty/
+
+  commit:
+    name: Zapisz zrzuty w gałęzi
+    needs: [android, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pobrane
+      - name: Commit
+        run: |
+          mkdir -p docs/zrzuty
+          find pobrane -name '*.png' -exec cp {} docs/zrzuty/ \;
+          ls -la docs/zrzuty
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/zrzuty
+          git diff --cached --quiet || git commit -m "Zrzuty ekranu (automatycznie)"
+          git push
