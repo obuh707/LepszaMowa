@@ -59,8 +59,6 @@ class ScreenshotsTest {
                 "Wieczorem gramy w karty przy kominku.", "Na śniadanie zjadłem jajecznicę.", "Jutro pojedziemy nad jezioro."))
             .putExtra(MainActivity.EXTRA_LIST_NAME, "Przykład"), waitMs = 2000)
         shot("tel-04-mowa-spontaniczna", of<SpontaneousActivity>())
-        shot("tel-05-pytanie", of<SpontaneousActivity>()
-            .putExtra(SpontaneousActivity.EXTRA_TASK, SpontaneousContent.Task.QUESTION.name))
         shot("tel-06-cwiczenia-glosu", of<VoiceExercisesActivity>())
         shot("tel-07-zielona-strefa", of<VoiceExercisesActivity>()
             .putExtra(VoiceExercisesActivity.EXTRA_EXERCISE, VoiceContent.Exercise.ZONE.name))
