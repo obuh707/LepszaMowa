@@ -49,7 +49,7 @@ val shared = listOf(
     "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
     "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
     "SpontaneousHistory", "DemoData", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm", "PiperVoices",
-    "LadderContent", "CommunicationContent", "Materials"
+    "LadderContent", "CommunicationContent", "Materials", "ServerSync"
 )
 
 sourceSets {
