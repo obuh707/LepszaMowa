@@ -1363,6 +1363,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (r1 != null) lines.add("⏱ Tempo: %.1f syl/s".format(r1) + (r0?.let { "  (tydzień wcześniej %.1f)".format(it) } ?: ""))
         val n = all.count { it.time >= now - 7 * day }
         if (n > 0) lines.add("✔ Ćwiczeń w tym tygodniu: $n")
+        val goals = SpeakerGoals.lines(all)
+        if (goals.isNotEmpty()) { lines.add(""); lines.addAll(goals) }
         view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
         view.text = lines.joinToString("\n")
     }

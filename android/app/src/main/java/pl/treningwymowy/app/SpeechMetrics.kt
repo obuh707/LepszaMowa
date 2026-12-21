@@ -198,4 +198,49 @@ object SpeechMetrics {
     val FUNCTION_WORDS = setOf("i", "a", "o", "w", "z", "na", "to", "jest", "są", "jeszcze", "też",
         "potem", "no", "tak", "nie", "co", "i", "albo", "lub", "ten", "ta", "te", "mam", "się",
         "już", "może", "chyba", "tam", "że", "jak", "czy", "do", "od", "po", "przez")
+
+    // ------------------------------------------------------------ „strzały w stopę”
+
+    /** Zwroty, które osłabiają wypowiedź – rodzaj, nazwa i rada. */
+    enum class Weak(val label: String, val tip: String) {
+        HEDGE("Osłabiacze", "Brzmią niepewnie. Powiedz wprost – a gdy potrzebujesz chwili, zrób krótką pauzę."),
+        TRY("„Spróbuję”", "„Spróbuję”, „postaram się” zakładają porażkę. Zamiast „spróbuję” – „zrobię”; zamiast „spróbujcie” – konkretna prośba."),
+        NEGATIVE("Przeczenia", "Słuchacz najpierw wyobraża sobie to, czemu przeczysz („nie chcę zanudzać” → myśli „zanudzać”). Powiedz, czego chcesz: „Chcę Was zaciekawić”."),
+        BUT("„…, ale”", "„Ale” kasuje to, co było przed nim. Zamiast „Rozumiem, ale…” – „Rozumiem i właśnie dlatego…”."),
+        SORRY("Przeprosiny na start", "Nie zaczynaj od przeprosin – zacznij od rzeczy. Przeprosiny zabierają uwagę i pewność.")
+    }
+
+    private val HEDGES = listOf("w pewnym sensie", "właściwie", "można powiedzieć", "wydaje mi się", "chyba", "poniekąd", "w zasadzie",
+        "tak jakby troszkę", "trochę jakby")
+    private val TRIES = listOf("spróbuję", "postaram się", "spróbujemy", "postaramy się", "spróbujcie", "postarajcie się",
+        "spróbuj", "postaraj się", "proszę spróbować", "spróbują państwo")
+    private val NEGATIVES = listOf("nie chcę zanudzać", "nie chcę przynudzać", "nie chcę was zanudzać", "nie chcę państwa zanudzać",
+        "nie będę przedłużać", "nie będę przedłużał", "nie będę przedłużała", "nie będę zanudzać", "nie zajmę dużo czasu",
+        "nie zajmę wam dużo", "nie zajmę państwu dużo", "nie martwcie się", "nie bójcie się", "nie denerwujcie się",
+        "to nie będzie nudne", "nie zanudzę", "nie przeszkadzajcie")
+    private val BUT_STARTS = listOf("rozumiem", "wiem", "zgadzam się", "masz rację", "ma pan rację", "ma pani rację",
+        "nie obraź się", "nie gniewaj się", "szanuję", "doceniam")
+
+    /** Zwroty osłabiające w wypowiedzi ([checkStart] – czy sprawdzać przeprosiny na początku). */
+    fun weakPhrases(words: List<String>, checkStart: Boolean): Map<Weak, List<String>> {
+        val t = words.map { WordMatcher.normalize(it) }.filter { it.isNotEmpty() && !isFiller(it) && !it.contains("unk") }
+        val joined = " " + t.joinToString(" ") + " "
+        val out = LinkedHashMap<Weak, List<String>>()
+        fun count(list: List<String>) = list.flatMap { ph -> Regex("(?<= )" + Regex.escape(ph) + "(?= )").findAll(joined).map { ph }.toList() }
+        count(HEDGES).takeIf { it.isNotEmpty() }?.let { out[Weak.HEDGE] = it }
+        count(TRIES).takeIf { it.isNotEmpty() }?.let { out[Weak.TRY] = it }
+        count(NEGATIVES).takeIf { it.isNotEmpty() }?.let { out[Weak.NEGATIVE] = it }
+        val buts = ArrayList<String>()
+        for (st in BUT_STARTS) {
+            val n = st.split(" ").size
+            for (i in 0..t.size - n) {
+                if (t.subList(i, i + n).joinToString(" ") != st) continue
+                val k = (i + n until minOf(t.size, i + n + 5)).firstOrNull { t[it] == "ale" } ?: continue
+                buts += t.subList(i, k + 1).joinToString(" ")
+            }
+        }
+        if (buts.isNotEmpty()) out[Weak.BUT] = buts
+        if (checkStart && t.take(10).any { it == "przepraszam" }) out[Weak.SORRY] = listOf("przepraszam")
+        return out
+    }
 }

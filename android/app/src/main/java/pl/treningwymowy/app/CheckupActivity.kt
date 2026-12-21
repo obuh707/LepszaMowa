@@ -370,6 +370,10 @@ class CheckupActivity : AppCompatActivity() {
             if (first != null) cell(row, fmt(first.value(m.key), m.unit), 1.2f, R.color.text_secondary)
             root.addView(row)
         }
+        SpeakerGoals.compute(SpontaneousHistory.load(this)).filter { it.pct != null }.takeIf { it.isNotEmpty() }?.let { gs ->
+            text("Trzy cele mówcy – ostatnie 7 dni, wszystkie ćwiczenia", 16f, bold = true, top = 12)
+            gs.forEach { g -> text("${g.icon} ${g.name}: ${SpeakerGoals.bar(g.pct!!)} ${g.pct}%  – ${g.tip}", 14f) }
+        }
         text("↑/↓ zielone – zmiana na lepsze, czerwone – na gorsze, ≈ – bez wyraźnej zmiany. Pojedynczy wynik może się wahać " +
             "(zmęczenie, pora dnia, hałas) – ważny jest kierunek z kilku tygodni. Pomiar orientacyjny, nie jest badaniem medycznym.",
             13f, R.color.text_secondary, top = 10)
@@ -410,6 +414,11 @@ class CheckupActivity : AppCompatActivity() {
             c.drawText(when (cr) { R.color.good -> "$arrow lepiej"; R.color.bad -> "$arrow gorzej"; else -> arrow }, cols[4], y,
                 Paint(p).apply { color = when (cr) { R.color.good -> 0xFF2E7D32.toInt(); R.color.bad -> 0xFFB4583A.toInt(); else -> 0xFF5B6F6A.toInt() } })
             y += 17
+        }
+        SpeakerGoals.compute(SpontaneousHistory.load(this)).filter { it.pct != null }.takeIf { it.isNotEmpty() }?.let { gs ->
+            y += 12
+            c.drawText("Trzy cele mówcy (ostatnie 7 dni, wszystkie ćwiczenia)", 40f, y, bold); y += 15
+            gs.forEach { g -> c.drawText("${g.name}: ${g.pct}%  – ${g.tip}", 48f, y, p); y += 14 }
         }
         // małe wykresy trendu z kolejnych testów
         y += 14

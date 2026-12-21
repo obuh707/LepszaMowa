@@ -110,7 +110,24 @@ object ExerciseRegistry {
         Info("CONCENTRATION", "Samogłoski na koncentrację", "🎯", listOf(Metric("answered", "Odpowiedzi", "%", true))),
         Info("EMO_VOWEL", "Zgadnij emocję – samogłoska", "😮", listOf(Metric("hit", "Trafione", "%", true))),
         Info("SOFT_ONSET", "Miękki początek głosu", "🪶", listOf(
-            Metric("soft", "Miękkie starty", "%", true), Metric("hard", "Twarde starty", "", false)))
+            Metric("soft", "Miękkie starty", "%", true), Metric("hard", "Twarde starty", "", false))),
+        // wersja 2.4
+        Info("SEGMENTS", "Syk z przerwami (3 – 5 – 7)", "⏯", listOf(Metric("match", "Trafione odcinki", "%", true), Metric("ok", "Udane", "%", true))),
+        Info("BURSTS", "Rosnące serie: p, pp, ppp…", "📈", listOf(Metric("groups", "Seria (rekord)", "", true), Metric("max", "Najdłuższa seria", "", true))),
+        Info("SWELL", "Crescendo – decrescendo", "🌊", listOf(
+            Metric("ok", "Udane", "%", true), Metric("rise", "Narastanie", "dB", true), Metric("fall", "Ściszanie", "dB", true),
+            Metric("smooth", "Płynność", "%", true), Metric("duration", "Czas", "s", true))),
+        Info("SPIRAL", "Ślimak – samogłoska i rysunek", "🐌", listOf(
+            Metric("duration", "Czas głosu", "s", true), Metric("progress", "Narysowane", "%", true), Metric("pitchSd", "Wahania tonu", "półt.", false))),
+        Info("WORD_STRESS", "Akcent w wyrazie", "🔊", listOf(Metric("hit", "Trafiony akcent", "%", true))),
+        Info("VOWEL_TALK", "Powiedz to samogłoskami", "🗨", listOf(Metric("match", "Samogłoski", "%", true), Metric("range", "Melodia", "półt.", true))),
+        Info("VOWEL_PAIRS", "Pary samogłoskowe", "⚖", listOf(
+            Metric("hit", "Rozpoznane właściwie", "%", true), Metric("swaps", "Pomylone z parą", "", false), Metric("listen", "Ze słuchu", "%", true))),
+        Info("HIATUS", "Dwie samogłoski obok siebie", "🔗", listOf(Metric("ok", "Wyraźny rozziew", "%", true))),
+        Info("SYL_GRID", "Siatka sylab", "🔢", listOf(
+            Metric("match", "Zgodność liczby sylab", "%", true), Metric("rate", "Tempo", "syl/s", null), Metric("regularity", "Nierówność rytmu", "%", false))),
+        Info("VOWEL_SWAP", "Jedna samogłoska zamiast wszystkich", "🔄", listOf(Metric("match", "Zgodność sylab", "%", true))),
+        Info("NASALS", "Ą i ę – jak je wymówić?", "👃", listOf(Metric("accuracy", "Wyraźne słowa", "%", true), Metric("quiz", "Zgadywanie", "%", true)))
     )
 
     fun get(key: String) = ALL.firstOrNull { it.key == key }
@@ -126,6 +143,11 @@ object ExerciseRegistry {
         SpontaneousContent.Task.MAIN_MESSAGE -> "Główny przekaz %"
         SpontaneousContent.Task.AUDIENCE_Q -> "Odpowiedź %"
         SpontaneousContent.Task.PLAIN -> "Prosty język %"
+        SpontaneousContent.Task.STYLES -> "Styl mówcy %"
+        SpontaneousContent.Task.NUMBERS -> "Liczby z obrazem %"
+        SpontaneousContent.Task.FEATURE -> "Korzyści %"
+        SpontaneousContent.Task.METAPHOR -> "Metafora %"
+        SpontaneousContent.Task.REHEARSAL -> "Próba wystąpienia %"
         SpontaneousContent.Task.STRUCTURE, SpontaneousContent.Task.SELL, SpontaneousContent.Task.SPINE -> "Kroki planu %"
         SpontaneousContent.Task.BREVITY -> "Trafność długości %"
         SpontaneousContent.Task.YES_AND -> "„Tak, i…” %"

@@ -90,7 +90,32 @@ object SpontaneousAnalyzer {
         var summaryWords: List<String> = emptyList()
         /** Czas zapisu w historii – żeby dopisać do tego wpisu wyniki AI. */
         var historyTime: Long? = null
+        /** „Strzały w stopę” – zwroty osłabiające wypowiedź. */
+        var weak: Map<SpeechMetrics.Weak, List<String>> = emptyMap()
+        /** Ile sekund trwało mówienie po „na koniec…” (null – nie padło). */
+        var finalSec: Double? = null
+        var finalWord = ""
+        /** Styl mówcy / liczby / metafory: czy brzmienie pasuje do zadania i krótka uwaga. */
+        var prosodyOk: Boolean? = null
+        var prosodyNote = ""
+        /** Próba wystąpienia: docelowy czas (min) i czas poprzedniej próby tego samego planu (s). */
+        var targetMin = 0
+        var prevSec: Double? = null
     }
+
+    /** Zadania, w których sprawdzamy zwroty osłabiające wypowiedź. */
+    val WEAK_TASKS = SpontaneousContent.PUBLIC_TASKS + setOf(Task.FREE, Task.REHEARSAL, Task.FEATURE, Task.METAPHOR,
+        Task.STRUCTURE, Task.SELL, Task.SPINE, Task.EXPLAIN)
+    /** Zadania, w których mierzymy czas po „na koniec…”. */
+    val FINAL_TASKS = setOf(Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.FREE, Task.STYLES, Task.REHEARSAL)
+    /** Zdania zapowiadające koniec: po nich słuchacz czeka ok. 45 sekund. */
+    val FINAL_PHRASES = listOf("na koniec", "na zakończenie", "podsumowując", "kończąc", "i ostatnia rzecz", "ostatnia sprawa", "na sam koniec")
+    const val FINAL_LIMIT_S = 45.0
+
+    /** Czas poprzedniej próby tego samego wystąpienia (z historii), w sekundach. */
+    fun prevRehearsal(ctx: android.content.Context, title: String): Double? =
+        SpontaneousHistory.load(ctx).lastOrNull { it.task == Task.REHEARSAL.name && it.json.optString("detail").startsWith("$title |") }
+            ?.value("duration")
 
     /** Głośność (dB) fragmentu nagrania 16 kHz / 16 bit, czasy w sekundach. */
     fun rmsDb(pcm: ByteArray, startSec: Double, endSec: Double): Double? {
@@ -464,6 +489,72 @@ object SpontaneousAnalyzer {
                 val mean = if (a.reactions.isEmpty()) null else a.reactions.average() / 1000.0
                 a.detail = "nazwane ${a.reactions.size}, zawahania ${a.skipped}" + (mean?.let { ", reakcja %.1f s".format(it) } ?: "")
             }
+            Task.STYLES, Task.NUMBERS -> {
+                val p = a.pub ?: SpontaneousContent.Pub()
+                val joined = " " + content.joinToString(" ") + " "
+                fun has(list: List<String>) = list.filter { joined.contains(" " + WordMatcher.normalize(it).trim()) }.distinct()
+                val m = a.metrics
+                val fluent = (if (m.longPauseCount <= 1) 10.0 else 0.0) + (if (m.fillerCount <= 3) 10.0 else 0.0)
+                if (a.task == Task.STYLES) {
+                    val st = SpontaneousContent.SPEAKER_STYLES[p.kind]
+                    a.pubHits = has(st.markers)
+                    val hedges = SpeechMetrics.weakPhrases(spoken, false)[SpeechMetrics.Weak.HEDGE].orEmpty()
+                    val range = m.pitchRangeSt
+                    when (p.kind) {
+                        0 -> { a.prosodyOk = hedges.isEmpty() && m.fillerCount <= 2
+                            a.prosodyNote = if (a.prosodyOk == true) "Pewnie, bez „chyba” i „yyy” – tak brzmi Dyrektor."
+                                else "Dyrektor nie waha się: mniej „chyba”, „w pewnym sensie” i „yyy”, krótsze zdania." }
+                        1 -> { a.prosodyOk = range?.let { it >= 5.0 }
+                            a.prosodyNote = if (a.prosodyOk != false) "Żywa melodia – słychać zapał." + (range?.let { " (%.1f półtonu)".format(it) } ?: "")
+                                else "Misjonarz brzmi z zapałem – więcej melodii i siły głosu (teraz %.1f półtonu, celuj w 5 i więcej).".format(range) }
+                        2 -> { a.prosodyOk = m.speechRate < 4.3
+                            a.prosodyNote = if (a.prosodyOk == true) "Spokojne tempo (%.1f syl/s) – jak u Profesora.".format(m.speechRate)
+                                else "Profesor mówi wolniej i z namysłem (teraz %.1f syl/s) – zwolnij, rób pauzy przed ważnymi słowami.".format(m.speechRate) }
+                        else -> { a.prosodyOk = (range?.let { it >= 3.5 } != false) && m.longPauseCount <= 1
+                            a.prosodyNote = if (a.prosodyOk == true) "Swobodnie i płynnie – na luzie."
+                                else "Luzak mówi swobodnie i płynnie – bez długich przerw i bez monotonii." }
+                    }
+                    a.score = (if (a.pubHits.isNotEmpty()) 40.0 else 0.0) + (if (a.prosodyOk != false) 40.0 else 10.0) + fluent
+                } else {
+                    a.pubHits = has(SpontaneousContent.NUMBER_MARKERS).map { it.trim() }
+                    a.example = SpontaneousContent.NUMBER_FACTS[p.kind].example
+                    a.prosodyOk = m.wordCount in 8..90
+                    a.score = (if (a.pubHits.isNotEmpty()) 50.0 else 10.0) + minOf(30.0, a.pubHits.size * 10.0) + fluent
+                }
+                a.detail = SpontaneousContent.pubHeader(a.task, p)
+            }
+            Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> {
+                val joined = " " + content.joinToString(" ") + " "
+                fun has(list: List<String>) = list.filter { joined.contains(" " + WordMatcher.normalize(it).trim()) }.map { it.trim() }.distinct()
+                val stepsPart = 100.0 * a.stepSec.size / a.steps.size.coerceAtLeast(1)
+                when (a.task) {
+                    Task.FEATURE -> {
+                        a.good = has(SpontaneousContent.BENEFIT_WORDS)
+                        a.score = 0.6 * stepsPart + (if (a.good.isNotEmpty()) 40.0 else 0.0)
+                    }
+                    Task.METAPHOR -> {
+                        a.good = has(SpontaneousContent.METAPHOR_MARKERS)
+                        a.score = 0.6 * stepsPart + (if (a.good.isNotEmpty()) 40.0 else 0.0)
+                    }
+                    else -> {
+                        val target = a.targetMin * 60.0
+                        val dev = if (target > 0) kotlin.math.abs(a.metrics.durationSec - target) / target else 1.0
+                        a.score = 0.5 * stepsPart + when { dev <= 0.15 -> 50.0; dev <= 0.3 -> 30.0; else -> 10.0 }
+                    }
+                }
+                a.detail = a.header + " | " + a.steps.zip(a.stepSec).joinToString(", ") { (st, sec) -> "${shortStep(st)} ${sec.roundToInt()} s" }
+            }
+        }
+        if (a.task in WEAK_TASKS) a.weak = SpeechMetrics.weakPhrases(spoken, a.task in SpontaneousContent.PUBLIC_TASKS ||
+            a.task == Task.FREE || a.task == Task.REHEARSAL)
+        if (a.task in FINAL_TASKS) {
+            val norm = words.map { WordMatcher.normalize(it.text) }
+            for (ph in FINAL_PHRASES) {
+                val parts = ph.split(" ")
+                val i = (0..norm.size - parts.size).lastOrNull { k -> parts.indices.all { norm[k + it] == parts[it] } } ?: continue
+                val sec = words.last().end - words[i].start
+                if (a.finalSec == null || sec < a.finalSec!!) { a.finalSec = sec; a.finalWord = ph }
+            }
         }
         return a
     }
@@ -508,6 +599,8 @@ object SpontaneousAnalyzer {
             Task.OPEN_QUESTION -> text("Zamiast: „${a.header}”", 17f, Tone.SECONDARY)
             Task.PUNCHLINE -> text(a.header, 17f, Tone.SECONDARY)
             Task.AUTOMATIC -> text(a.header, 17f, Tone.SECONDARY)
+            Task.FEATURE, Task.METAPHOR -> text(a.header, 17f, Tone.SECONDARY)
+            Task.REHEARSAL -> text(a.header + if (a.targetMin > 0) "\nPlanowany czas: ${a.targetMin} min" else "", 17f, Tone.SECONDARY)
             else -> {}
         }
 
@@ -899,7 +992,78 @@ object SpontaneousAnalyzer {
                 text("Ta zabawa uczy wyłączać wewnętrznego cenzora. Im mniej oceniasz, tym szybciej mówisz – w zwykłej rozmowie też.",
                     15f, Tone.SECONDARY, top = 4)
             }
+            Task.STYLES -> {
+                val p = a.pub ?: SpontaneousContent.Pub()
+                val st = SpontaneousContent.SPEAKER_STYLES[p.kind]
+                text(SpontaneousContent.pubPrompt(a.task, p).replace("\n\n", "\n"), 17f, Tone.SECONDARY)
+                text(if (a.pubHits.isNotEmpty()) "✅ Słychać styl „${st.name}”: ${a.pubHits.take(4).joinToString(", ") { "„$it”" }}"
+                    else "➖ Nie słychać typowych zwrotów stylu „${st.name}”", 21f, if (a.pubHits.isNotEmpty()) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text((if (a.prosodyOk != false) "✅ " else "➖ ") + a.prosodyNote, 18f, if (a.prosodyOk != false) Tone.GOOD else Tone.WARN)
+                text("Styl: ${st.how}", 15f, Tone.SECONDARY, top = 4)
+                text("Każdy ma swój ulubiony styl. Dobry mówca dobiera styl do słuchaczy i sytuacji – dlatego warto poćwiczyć wszystkie cztery.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
+            Task.NUMBERS -> {
+                val p = a.pub ?: SpontaneousContent.Pub()
+                text(SpontaneousContent.pubPrompt(a.task, p).replace("\n\n", "\n"), 17f, Tone.SECONDARY)
+                text(if (a.pubHits.isNotEmpty()) "✅ Liczba ma obraz: ${a.pubHits.take(4).joinToString(", ") { "„$it”" }}"
+                    else "➖ Zabrakło przełożenia liczby na obraz („co oznacza…”, „czyli…”, „prawie co trzeci”)", 21f,
+                    if (a.pubHits.isNotEmpty()) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                if (a.prosodyOk == false) text(if (m.wordCount < 8) "➖ Bardzo krótko – dodaj porównanie z życia." else "➖ Dość długo – jedna liczba, jeden obraz wystarczy.", 18f, Tone.WARN)
+                text("Na przykład: „${a.example}”", 18f, top = 4)
+                text("Liczby same nic nie mówią. Zaokrąglij je i porównaj z czymś, co słuchacz zna z codzienności.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.FEATURE -> {
+                stepResults(a, out)
+                text(if (a.good.isNotEmpty()) "✅ Padły korzyści: ${a.good.take(4).joinToString(", ") { "„$it”" }}"
+                    else "➖ Nie słychać korzyści. Dokończ zdanie: „Dzięki temu ta osoba…”.", 19f, if (a.good.isNotEmpty()) Tone.GOOD else Tone.WARN, top = 8)
+                text("Cecha – co rzecz ma. Zaleta – co ta cecha daje. Korzyść – co z tego ma konkretny człowiek. Przekonują korzyści.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
+            Task.METAPHOR -> {
+                stepResults(a, out)
+                text(if (a.good.isNotEmpty()) "✅ Słychać porównanie: ${a.good.take(3).joinToString(", ") { "„$it”" }}"
+                    else "➖ Nie słychać porównania. Spróbuj: „To tak jak…”, „Przypomina to…”.", 19f, if (a.good.isNotEmpty()) Tone.GOOD else Tone.WARN, top = 8)
+                text("Obraz zostaje w głowie dłużej niż zasada. Dobra metafora pochodzi z życia słuchacza – z kuchni, ogrodu, podróży.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
+            Task.REHEARSAL -> {
+                stepResults(a, out)
+                val secs = m.durationSec.roundToInt()
+                val target = a.targetMin * 60
+                val dev = if (target > 0) (m.durationSec - target) / target else 0.0
+                text("Czas: %d:%02d min".format(secs / 60, secs % 60) + if (target > 0) " (plan: ${a.targetMin} min)" else "", 22f,
+                    if (kotlin.math.abs(dev) <= 0.15) Tone.GOOD else Tone.WARN, bold = true, top = 10)
+                if (target > 0) text(when {
+                    dev > 0.15 -> "➖ Dłużej niż planowałeś. Skróć najdłuższy punkt albo wybierz jeden przykład zamiast kilku."
+                    dev < -0.15 -> "➖ Krócej niż planowałeś. Dodaj przykład albo krótką historię w najkrótszym punkcie."
+                    else -> "✅ Zmieściłeś się w planowanym czasie."
+                }, 18f, if (kotlin.math.abs(dev) <= 0.15) Tone.GOOD else Tone.WARN)
+                a.prevSec?.let { pv ->
+                    val d = (m.durationSec - pv).roundToInt()
+                    text("Poprzednia próba: %d:%02d min (%s%d s).".format(pv.roundToInt() / 60, pv.roundToInt() % 60, if (d >= 0) "+" else "−", kotlin.math.abs(d)),
+                        17f, Tone.TEXT)
+                }
+                text("Przećwicz całość 2–3 razy na głos. Za każdym razem mów trochę swobodniej – punkty mają przypominać, nie być czytane.",
+                    15f, Tone.SECONDARY, top = 4)
+            }
         }
+
+        // --- zakończenie i „strzały w stopę” ---
+        a.finalSec?.let { f ->
+            val ok = f <= FINAL_LIMIT_S
+            text(if (ok) "✅ Po „${a.finalWord}…” mówiłeś ${f.roundToInt()} s – słuchacze dostali obiecany koniec."
+                else "➖ Po „${a.finalWord}…” mówiłeś jeszcze ${f.roundToInt()} s. Gdy zapowiadasz koniec, masz ok. 45 sekund – potem słuchacze przestają słuchać.",
+                18f, if (ok) Tone.GOOD else Tone.WARN, top = 8)
+        }
+        if (a.weak.isNotEmpty()) {
+            text("Strzały w stopę:", 18f, bold = true, top = 12)
+            a.weak.forEach { (k, list) ->
+                text("➖ ${k.label}: " + list.groupingBy { it }.eachCount().entries.joinToString(", ") { "„${it.key}”" + if (it.value > 1) " ×${it.value}" else "" },
+                    17f, Tone.WARN)
+                text(k.tip, 15f, Tone.SECONDARY)
+            }
+        } else if (a.task in WEAK_TASKS) text("✅ Bez „strzałów w stopę” – żadnego „chyba”, „spróbuję” ani „nie chcę zanudzać”.", 17f, Tone.GOOD, top = 8)
 
         // --- tak Cię zrozumiałem ---
         text("Tak Cię zrozumiałem:", 18f, bold = true, top = 16)

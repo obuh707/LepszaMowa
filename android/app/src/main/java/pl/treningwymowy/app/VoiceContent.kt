@@ -28,6 +28,10 @@ object VoiceContent {
             "Wyrecytuj cały szereg (np. dni tygodnia) spokojnie i głośno do samego końca. Wdech bierz przed startem; jeśli zabraknie powietrza – dobierz go w miejscu „/”. Ostatnie słowo ma być tak samo mocne jak pierwsze.", "breath"),
         HALF_BREATH("Pół wdechu i zdanie", "🫁",
             "Najpierw pełny wdech, chwila zatrzymania i spokojny wydech – aplikacja poprowadzi. Potem weź tylko PÓŁ wdechu (jak do zwykłej rozmowy) i powiedz zdanie. Do mówienia nie trzeba nabierać dużo powietrza – ważne, by zdanie wybrzmiało do końca.", "breath"),
+        SEGMENTS("Syk z przerwami (3 – 5 – 7)", "⏯",
+            "Wdech nosem, a potem na jednym wydechu: dźwięk – zatrzymanie powietrza – dźwięk. Aplikacja odlicza sekundy. Między odcinkami nie dobieraj powietrza – tylko je zatrzymaj (brzuch i żebra pracują). Na „s” – ciągły, równy syk; na „f” – krótkie fuknięcia, jedno na sekundę.", "breath"),
+        BURSTS("Rosnące serie: p, pp, ppp…", "📈",
+            "Weź swobodny wdech i na jednym wydechu mów serie głoski: jedna – krótka pauza – dwie – pauza – trzy… Za każdym razem o jedną więcej. W pauzach NIE dobieraj powietrza. Dłoń na brzuchu: poczuj, jak pracuje przepona.", "breath"),
         VOWEL("Długie „aaaa”", "🅰",
             "Weź głęboki oddech i wydłużaj „aaaa” tak długo, jak możesz – równo i mocno, do końca oddechu.", "voice"),
         ZONE("Zielona strefa głośności", "🟩",
@@ -38,6 +42,10 @@ object VoiceContent {
             "Jeden rząd samogłosek na jednym wydechu: najpierw każda osobno, krótko i wyraźnie – jak kropka (staccato). Krótka pauza. Potem ten sam rząd płynnie, bez przerw, każda samogłoska lekko wydłużona (legato). Do końca ta sama wysokość i głośność, usta otwieraj szeroko.", "voice"),
         PUSH("Głos z oparciem – pchanie dłoni", "🤲",
             "Dla głosu słabego, cichego, z przydechem. Trzy nagrania „aaa” po ok. 3 s: 1) zwyczajnie, 2) mocno pchając złączone dłonie (albo naciskając dłońmi na siedzisko krzesła), 3) znów bez pchania – zatrzymaj tę samą moc. Nie przy nadciśnieniu ani przy głosie napiętym, „ściśniętym” – w razie wątpliwości zapytaj logopedę.", "voice"),
+        SWELL("Crescendo – decrescendo", "🌊",
+            "Na jednym wydechu jedna samogłoska (albo „mmm”): zacznij bardzo cicho, powoli zrób się coraz głośniej – najgłośniej w połowie – i znów coraz ciszej, aż do szeptu. Wysokość ta sama przez cały czas: głośniej to nie wyżej.", "voice"),
+        SPIRAL("Ślimak – samogłoska i rysunek", "🐌",
+            "Weź wdech nosem i na wydechu wydłużaj samogłoskę, a palcem (na komputerze myszą) prowadź po spirali – od zewnątrz do środka. Głos ma wystarczyć na cały rysunek: równo, na tej samej wysokości, bez dobierania powietrza.", "voice"),
         SOFT_ONSET("Miękki początek głosu", "🪶",
             "Dla głosu napiętego, twardego. Mów kolejne słowa z krótką przerwą, zaczynając głos miękko – jakby z lekkim westchnieniem „h”. Wargi i język tylko lekko się dotykają, bez zaciskania. Aplikacja sprawdzi, czy głos startuje łagodnie, czy „uderza”.", "voice"),
         NAME_VOWELS("Przedstaw się samogłoskami", "🪪",
@@ -54,6 +62,10 @@ object VoiceContent {
             "Powiedz jedną samogłoskę tak, żeby było słychać podaną emocję – przesadzaj melodią i długością. Aplikacja spróbuje zgadnąć, jaką emocję usłyszała.", "melody"),
         INTONATION("Pytanie czy stwierdzenie", "❓",
             "Przeczytaj zdanie z właściwą intonacją: pytanie – ton w górę na końcu, stwierdzenie – w dół.", "melody"),
+        WORD_STRESS("Akcent w wyrazie: Apa – apA", "🔊",
+            "Powiedz trzy krótkie wyrazy z krótką przerwą między nimi. Sylabę pisaną WIELKIMI literami zaakcentuj: mocniej i trochę wyżej, pozostałą – lżej. Akcent zrób głosem, nie wydłużaniem całego słowa.", "melody"),
+        VOWEL_TALK("Powiedz to samogłoskami", "🗨",
+            "Powiedz zdanie, ale tylko jego samogłoskami (pod zdaniem), słowo po słowie z małymi przerwami. Zachowaj melodię i emocję, jakbyś mówił całe zdanie – słuchacz ma się domyślić, czy pytasz, cieszysz się, czy ostrzegasz.", "melody"),
         SINGSONG("Liczenie śpiewnie", "🎵",
             "Trzy rundy z krótką przerwą (2 s) między nimi: policz od 1 do 5 zwyczajnie, potem od 1 do 5 śpiewnie – wysoko i nisko, „po całej skali” – i znów od 1 do 5 zwyczajnie. Zobaczysz, czy zwykłe liczenie stało się żywsze.", "melody"),
         MEANING("Słowo brzmi jak znaczenie", "🔉",
@@ -72,6 +84,16 @@ object VoiceContent {
             "Powtarzaj sylaby jak najszybciej, ale równo i wyraźnie, przez około 8 sekund.", "art"),
         TWISTERS("Łamańce językowe", "👅",
             "Czytaj łamańce językowe – każde słowo jest oceniane osobno.", "art"),
+        VOWEL_PAIRS("Pary samogłoskowe: las – lis", "⚖",
+            "Na ekranie są słowa, które różnią się tylko samogłoską. Przeczytaj słowa z górnego wiersza, z krótką przerwą między nimi, wyraźnie otwierając usta. Aplikacja sprawdzi, czy rozpoznała właściwe słowo, czy jego „parę”.", "art"),
+        HIATUS("Dwie samogłoski obok siebie", "🔗",
+            "Przeczytaj wyrazy, jeden po drugim z przerwą. Gdy dwie samogłoski stoją obok siebie (te-atr, ka-ka-o, mała Ania), wypowiedz obie wyraźnie – z maleńkim odcięciem, jakby druga zaczynała nowy wyraz. Nie zlewaj ich w jedną.", "art"),
+        SYL_GRID("Siatka sylab", "🔢",
+            "Wybierz głoskę. Czytaj rząd sylab (albo kolumnę) wyraźnie i równo, każdą sylabę osobno. Najpierw spokojnie, potem coraz szybciej, ale tak, by nie tracić wyrazistości. Można zacząć szeptem – szept wymaga jeszcze dokładniejszej pracy warg i języka.", "art"),
+        VOWEL_SWAP("Jedna samogłoska zamiast wszystkich", "🔄",
+            "Przeczytaj zdanie, w którym wszystkie samogłoski zamieniono na jedną (np. „Ala ma kota” → „Ala ma kata”). Wyraźnie, w zwykłym rytmie zdania. Uczy pełnego otwierania ust i skupienia. Wariant: mowa szyfrowana – przed każdym słowem dodatkowa samogłoska.", "art"),
+        NASALS("Ą i ę – jak je wymówić?", "👃",
+            "W środku słowa „ą” i „ę” brzmią różnie – zależnie od głoski, która stoi po nich (dąb → „domp”, ręka → „reŋka”, wziął → „wzioł”). Najpierw zgadnij przy każdym słowie, jak to zabrzmi, potem przeczytaj wszystkie słowa na głos.", "art"),
         LONG_READ("Czytanie dłuższego tekstu", "📄",
             "Przeczytaj cały tekst na głos. Sprawdzimy, czy głośność i wyraźność utrzymują się do końca.", "life"),
         SCENE("Scenki z życia", "🎭",
@@ -384,6 +406,9 @@ object VoiceContent {
         listOf("Na rynku w miasteczku", "stoi stara studnia", "z kamienną cembrowiną,", "przy której latem", "siadają turyści",
             "z lodami w rękach", "i słuchają muzyki", "z pobliskiej kawiarni.")
     )
+
+    /** „Jedno zdanie – różne emocje” w wariancie z samymi liczbami: emocja tylko w głosie, nie w treści. */
+    const val EMOTION_COUNTING = "Jeden, dwa, trzy, cztery, pięć, sześć, siedem, osiem."
 
     /** (polecenie, krótka nazwa) – po trzy losowe na jedną rundę. */
     val EMOTIONS = listOf(

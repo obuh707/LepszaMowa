@@ -1,6 +1,9 @@
 package pl.lepszamowa.desktop
 
+import pl.treningwymowy.app.BookUi
+import pl.treningwymowy.app.BookVoice
 import pl.treningwymowy.app.ExerciseLists
+import pl.treningwymowy.app.SpiralTracker
 import pl.treningwymowy.app.SentenceMatcher
 import pl.treningwymowy.app.SpontaneousHistory
 import pl.treningwymowy.app.Tone
@@ -104,6 +107,11 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
     private var emoV = VoiceContent.EMO_VOWELS.random()
     private val pushTakes = ArrayList<ShortArray>()
     private var guiding = false
+    // ćwiczenia z wersji 2.4 (stan i treść wspólne z telefonem) + liczenie od 131, emocje na liczeniu
+    private val book = BookVoice(prefs)
+    private val spiralPanel = SpiralPanel(book.spiral)
+    private var countFrom = prefs.getInt("countFrom", 1)
+    private var emoCount = prefs.getBoolean("emoCount", false)
 
     private val prompt = WrapLabel(" ").apply { font = Fonts.bold(32); foreground = Palette.text; alignmentX = Component.LEFT_ALIGNMENT }
     private val bigNumber = JLabel(" ").apply { font = Fonts.bold(30); foreground = Palette.accent; alignmentX = Component.LEFT_ALIGNMENT }
@@ -126,6 +134,14 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         playBtn.addActionListener { lastRaw?.let { Sound.play(it) } }
         clickSound.addActionListener { prefs.edit().putBoolean("rhythmSound", clickSound.isSelected).apply() }
         board.onTap = { k -> pacingTaps.add(System.currentTimeMillis()); if (k >= board.count) later(900) { recorder?.stop() } }
+        book.ui = object : BookUi {
+            override fun speak(text: String) { Tts.speak(text, -2) }
+            override fun refresh() { if (!recording && inExercise) refreshBook() }
+            override fun status(text: String, tone: Tone) = setStatus(text, toneColor(tone))
+            override fun save(task: String, values: Map<String, Double?>, detail: String) {
+                runCatching { SpontaneousHistory.appendGeneric(App, task, values, detail) }
+            }
+        }
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "tap")
         actionMap.put("tap", object : AbstractAction() { override fun actionPerformed(e: java.awt.event.ActionEvent?) { if (ex == Exercise.PACING) board.tap() } })
         showMenu()
@@ -158,7 +174,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
     }
 
     private val needsModel = setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.LONG_READ, Exercise.BREATH_WORDS, Exercise.GROWING,
-        Exercise.PACING, Exercise.FATIGUE, Exercise.TWISTERS, Exercise.SERIES, Exercise.HALF_BREATH, Exercise.CONCENTRATION)
+        Exercise.PACING, Exercise.FATIGUE, Exercise.TWISTERS, Exercise.SERIES, Exercise.HALF_BREATH, Exercise.CONCENTRATION) + BookVoice.NEEDS_MODEL
 
     /** „Przedstaw się samogłoskami” – imię i nazwisko zapisywane w ustawieniach. */
     private fun askName() {
@@ -177,8 +193,9 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         }
         if ((e == Exercise.PUSH || e == Exercise.SOFT_ONSET) && !VoiceTypeDesktop.check(this, e)) return
         ex = e
-        inExercise = true
+        inExercise = false
         newContent()
+        inExercise = true
         showExercise()
         if (e == Exercise.NAME_VOWELS && myName.isBlank()) askName()
     }
@@ -198,7 +215,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.EMO_VOWEL -> emoV = VoiceContent.EMO_VOWELS.filter { it != emoV }.random()
             Exercise.LOGOTOMY -> logo = VoiceContent.logotomy(logoPattern)
             Exercise.EMOTION -> {
-                emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
+                emoSentence = if (emoCount) VoiceContent.EMOTION_COUNTING else VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
                 emoList = VoiceContent.EMOTIONS.shuffled().take(3); emoTakes.clear()
             }
             Exercise.GLIDE -> if (glideMode == VoiceContent.GLIDE_RANDOM)
@@ -217,8 +234,17 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
                 }
                 rhythmFree = false; lastCuedRate = null
             }
-            else -> {}
+            else -> if (book.handles(ex)) book.newContent(ex, next = inExercise)
         }
+    }
+
+    /** Lekkie odświeżenie ćwiczeń z [BookVoice] (opcje, polecenie, podpowiedź) – bez przerywania lektora. */
+    private fun refreshBook() {
+        if (!book.handles(ex)) return
+        buildOptions()
+        updatePrompt(-1)
+        setStatus(book.hint(ex))
+        revalidate(); repaint()
     }
 
     private fun showExercise() {
@@ -245,11 +271,17 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             board.maximumSize = Dimension(Int.MAX_VALUE, board.preferredSize.height)
             col.add(gap(8)); col.add(board)
         }
+        if (ex == Exercise.SPIRAL) {
+            book.spiral.reset()
+            spiralPanel.preferredSize = Dimension(360, 360)
+            spiralPanel.maximumSize = Dimension(Int.MAX_VALUE, 360)
+            col.add(gap(8)); col.add(spiralPanel)
+        }
         col.add(gap(6))
         col.add(bigNumber)
         meter.reset()
         meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION, Exercise.TREMOR, Exercise.MELODIC,
-            Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS)
+            Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS) || ex in BookVoice.PITCH
         meter.zoneDb = if (ex == Exercise.ZONE || ex == Exercise.NOISE) zone else null
         val mh = if (meter.showPitch) 140 else 46
         meter.preferredSize = Dimension(700, mh); meter.maximumSize = Dimension(Int.MAX_VALUE, mh); meter.alignmentX = Component.LEFT_ALIGNMENT
@@ -262,7 +294,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         mainBtn.text = startLabel()
         val btns = arrayListOf<Component>(mainBtn)
         if (ex in setOf(Exercise.INTONATION, Exercise.RHYTHM, Exercise.LOGOTOMY, Exercise.EMOTION, Exercise.MELODIC, Exercise.PACING,
-                Exercise.SERIES, Exercise.HALF_BREATH, Exercise.SOFT_ONSET)) btns += sampleBtn
+                Exercise.SERIES, Exercise.HALF_BREATH, Exercise.SOFT_ONSET) || ex in BookVoice.SAMPLE) btns += sampleBtn
         btns += playBtn
         btns += RoundButton("Inne").apply { addActionListener { if (!recording) { newContent(); showExercise() } } }
         btns += RoundButton("‹  Lista ćwiczeń").apply { addActionListener { showMenu() } }
@@ -288,7 +320,9 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.CONCENTRATION -> "Czytaj rzędami. Gdy na dole pojawi się pytanie – odpowiedz i wróć do samogłosek."
             Exercise.EMO_VOWEL -> "Jak: ${VoiceContent.EMO_HOW[emoV.emotion]}."
             Exercise.PUSH -> "Trzy nagrania „aaa” po ok. 3 s – nagrywanie zatrzyma się samo."
-            else -> "Naciśnij Start, gdy będziesz gotowy."
+            Exercise.EMOTION -> if (emoCount) "Same liczby – cała emocja jest w głosie: melodii, sile i tempie." else "Naciśnij Start, gdy będziesz gotowy."
+            Exercise.COUNT -> if (countFrom > 1) "Dłuższe liczby to dłuższy wydech na każdą. Żebra rozszerzone jak najdłużej." else "Naciśnij Start, gdy będziesz gotowy."
+            else -> if (book.handles(ex)) desktopText(book.hint(ex)) else "Naciśnij Start, gdy będziesz gotowy."
         })
         body.add(scroll(col), BorderLayout.CENTER)
         body.revalidate(); body.repaint()
@@ -371,6 +405,12 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.NAME_VOWELS -> options.add(chip("✏ " + myName.ifBlank { "Wpisz imię" }, true) { askName() })
             Exercise.EMO_VOWEL -> VoiceContent.EMO_VOWELS.forEach { v -> options.add(chip("${v.icon} ${v.emotion}", v == emoV) { emoV = v; showExercise() }) }
             Exercise.PUSH -> options.add(chip("Typ głosu: ${VoiceTypeDesktop.label()}", false) { VoiceTypeDesktop.choose(this) { buildOptions() } })
+            Exercise.COUNT -> listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)").forEach { (from, label) -> options.add(chip(label, countFrom == from) {
+                countFrom = from; prefs.edit().putInt("countFrom", from).apply(); showExercise() }) }
+            Exercise.EMOTION -> {
+                options.add(chip("📝 zdanie", !emoCount) { if (emoCount) { emoCount = false; prefs.edit().putBoolean("emoCount", false).apply(); newContent(); showExercise() } })
+                options.add(chip("🔢 samo liczenie", emoCount) { if (!emoCount) { emoCount = true; prefs.edit().putBoolean("emoCount", true).apply(); newContent(); showExercise() } })
+            }
             Exercise.RHYTHM -> {
                 val label = JLabel("Tempo: %.1f syl/s".format(rhythmRate)).apply { font = Fonts.plain(16) }
                 val slider = JSlider(15, 40, (rhythmRate * 10).roundToInt().coerceIn(15, 40)).apply {
@@ -382,7 +422,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
                 }
                 options.add(label); options.add(slider); options.add(clickSound)
             }
-            else -> {}
+            else -> if (book.handles(ex)) book.options(ex).forEach { op -> options.add(chip(plain(op.label), op.selected) { op.action?.invoke() }) }
         }
         options.revalidate(); options.repaint()
     }
@@ -411,7 +451,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaa…"
             Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
-            Exercise.COUNT -> "1, 2, 3, 4, 5…"
+            Exercise.COUNT -> if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
             Exercise.SINGSONG -> { prompt.font = Fonts.bold(22); "<html>" + escape("1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)").replace("\n", "<br>") + "</html>" }
             Exercise.MEANING -> "<html>„${escape(meaning.first)}”   …   „${escape(meaning.second)}”<br><span style='font-size:14pt'>pierwsze ${meaning.dim.label}</span></html>"
             Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
@@ -461,7 +501,10 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
                 val t = if (i == current) "<u>${escape(syl)}</u>" else escape(syl)
                 "<span style='color:${Palette.hex(c)}'>$t</span>" + if (i < rhythmSyl.size - 1) (if (end) "&nbsp;&nbsp; " else "·") else ""
             }.joinToString("") + "</div></html>"
-            else -> ""
+            else -> if (book.handles(ex)) {
+                prompt.font = Fonts.bold((book.promptSize(ex) * 1.05f).toInt())
+                "<html><div style='text-align:center'>" + escape(plain(book.prompt(ex))).replace("\n", "<br>") + "</div></html>"
+            } else ""
         }
     }
 
@@ -500,7 +543,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
                 val base = melodicBaseHz(); val high = base * Math.pow(2.0, 4 / 12.0)
                 Synth.playTones(melodic.map { (if (it.second) high else base) to 480 })
             }
-            else -> {}
+            else -> book.sample(ex)?.let { Tts.speak(it, -3) }
         }
     }
 
@@ -569,9 +612,10 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.NAME_VOWELS -> Triple(2_000, 30_000, false)
             Exercise.CONCENTRATION -> Triple(6_000, 90_000, false)
             Exercise.EMO_VOWEL -> Triple(900, 8_000, true)
-            else -> Triple(1_500, 30_000, false)
+            else -> if (book.handles(ex)) book.params(ex) else Triple(1_500, 30_000, false)
         }
         liveDb.clear(); noiseFloor = null
+        if (book.handles(ex)) book.onRecordStart(ex)
         concShown.clear()
         if (ex == Exercise.NOISE) Synth.playNoise(noiseType, noiseLevel)
         val hook: ((Double) -> Unit)? = if (ex == Exercise.NOISE) { db -> onNoiseFrame(db) } else null
@@ -606,7 +650,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.NAME_VOWELS -> "${VoiceContent.nameVowels(myName).joinToString(" – ")}…"
             Exercise.CONCENTRATION -> "Czytaj samogłoski rzędami…"
             Exercise.EMO_VOWEL -> "„${emoV.vowel}” – ${emoV.emotion}…"
-            else -> "Mów…"
+            else -> if (book.handles(ex)) book.recordingStatus(ex) else "Mów…"
         }, Palette.accent)
         val my = token
         val startAt = System.currentTimeMillis()
@@ -620,6 +664,15 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
                     if (concQs[k] !in concShown) concShown.add(concQs[k])
                     setStatus("🙋 ${concQs[k].text}", Palette.accent)
                 } else setStatus("Czytaj samogłoski dalej…", Palette.accent)
+            }
+            if (book.handles(ex)) {
+                book.live(ex, if (speechStart > 0) since else null)?.let { l ->
+                    bigNumber.text = l.big
+                    l.status?.let { setStatus(it, Palette.accent) }
+                    if (l.stop) recorder?.stop()
+                }
+                if (ex == Exercise.SPIRAL) spiralPanel.repaint()
+                return@Timer
             }
             val limit = when (ex) { Exercise.PUFFS -> 10.0; Exercise.DDK -> 8.0; Exercise.TREMOR -> 7.5; Exercise.PUSH -> 3.5; else -> 0.0 }
             bigNumber.text = when {
@@ -644,6 +697,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
 
     private fun onRecorded(r: Recording) {
         Synth.stop()
+        book.onRecordEnd()
         if (r.error != null) { setStatus("Błąd mikrofonu: ${r.error.message}", Palette.bad); return }
         if (!r.speechDetected) { setStatus("Nie usłyszałem głosu. Mów głośniej albo bliżej mikrofonu i spróbuj jeszcze raz.", Palette.warn); return }
         lastRaw = r.raw
@@ -701,6 +755,8 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         ctx.nameVowels = VoiceContent.nameVowels(myName)
         ctx.concAsked = concShown.toList()
         ctx.emoVowel = emoV
+        ctx.countFrom = countFrom
+        if (book.handles(ex)) ctx.book = book.snapshot(ex)
         val my = token
         val e = ex
         App.worker.execute {
@@ -995,6 +1051,45 @@ class PacingBoard : JComponent() {
             val s = "${i + 1}"
             g2.drawString(s, x + (w - g2.fontMetrics.stringWidth(s)) / 2, y + h / 2 + 6)
         }
+    }
+}
+
+/** „Ślimak”: spirala do rysowania myszą (z wciśniętym przyciskiem) w czasie długiej samogłoski. */
+class SpiralPanel(private val tracker: SpiralTracker) : JComponent() {
+    init {
+        alignmentX = Component.LEFT_ALIGNMENT
+        val m = object : MouseAdapter() {
+            override fun mouseDragged(e: MouseEvent) = feed(e)
+            override fun mousePressed(e: MouseEvent) = feed(e)
+        }
+        addMouseListener(m); addMouseMotionListener(m)
+    }
+
+    private fun side() = minOf(width, height)
+    private fun ox() = (width - side()) / 2
+    private fun oy() = (height - side()) / 2
+
+    private fun feed(e: MouseEvent) {
+        val s = side().toDouble()
+        if (s > 0 && tracker.feed((e.x - ox()) / s, (e.y - oy()) / s)) repaint()
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val pts = tracker.points
+        val s = side().toDouble(); val x0 = ox(); val y0 = oy()
+        fun px(i: Int) = (x0 + pts[i].first * s).toInt()
+        fun py(i: Int) = (y0 + pts[i].second * s).toInt()
+        g2.stroke = BasicStroke(14f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g2.color = Color(128, 128, 128, 60)
+        for (i in 1 until pts.size) g2.drawLine(px(i - 1), py(i - 1), px(i), py(i))
+        g2.stroke = BasicStroke(10f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g2.color = Palette.accent
+        for (i in 1..tracker.index) g2.drawLine(px(i - 1), py(i - 1), px(i), py(i))
+        g2.color = Palette.good; g2.fillOval(px(0) - 11, py(0) - 11, 22, 22)
+        g2.color = Palette.warn; g2.fillOval(px(pts.size - 1) - 6, py(pts.size - 1) - 6, 12, 12)
+        g2.color = Palette.accent; g2.fillOval(px(tracker.index) - 9, py(tracker.index) - 9, 18, 18)
     }
 }
 

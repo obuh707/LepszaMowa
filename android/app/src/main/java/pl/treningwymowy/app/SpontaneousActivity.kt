@@ -89,6 +89,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var freeTopic = ""
     private var pub: SpontaneousContent.Pub? = null
     private var freeAsked = false
+    private var outlineAsked = false
+    private var outline: SpontaneousContent.Outline? = null
+    private var stepItem: SpontaneousContent.StepItem? = null
     private var question = ""
     private var words3: List<String> = emptyList()
     private var category = ""
@@ -657,7 +660,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.MORAL -> { moralTopic = SpontaneousContent.MORAL_TOPICS.filter { it != moralTopic }.random(); steps = SpontaneousContent.MORAL_STEPS }
             Task.SIMILAR -> similarPair = SpontaneousContent.SIMILAR_PAIRS.filter { it != similarPair }.random()
             Task.FREE -> freeAsked = false
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> pub = SpontaneousContent.pubPick(task, pub)
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> pub = SpontaneousContent.pubPick(task, pub)
             Task.FLOW -> {}
             Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
             Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
@@ -679,6 +682,12 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.LETTER -> letter = SpontaneousContent.LETTERS.filter { it != letter }.random()
             Task.SPAN -> {}
             Task.AUTOMATIC -> series = SpontaneousContent.SERIES.filter { it != series }.random()
+            Task.FEATURE, Task.METAPHOR -> { stepItem = SpontaneousContent.stepPick(task, stepItem?.header); steps = stepItem!!.steps }
+            Task.REHEARSAL -> {
+                outlineAsked = false
+                outline = SpontaneousContent.loadOutline(this) ?: SpontaneousContent.OUTLINE_EXAMPLE
+                steps = outline!!.points
+            }
         }
     }
 
@@ -713,8 +722,51 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    /** Próba wystąpienia: tytuł, punkty (jeden w linii) i czas w minutach. */
+    private fun editOutline() {
+        val cur = outline ?: SpontaneousContent.loadOutline(this) ?: SpontaneousContent.OUTLINE_EXAMPLE
+        fun label(t: String) = TextView(this).apply { text = t; textSize = 15f; setPadding(0, dp(10), 0, dp(2)) }
+        val titleEdit = android.widget.EditText(this).apply { setText(cur.title); textSize = 18f; isSingleLine = true }
+        val pointsEdit = android.widget.EditText(this).apply {
+            setText(cur.points.joinToString("\n")); textSize = 18f; setSingleLine(false); minLines = 4; maxLines = 10
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val minEdit = android.widget.EditText(this).apply { setText(cur.minutes.toString()); textSize = 18f; inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+            addView(label("Tytuł (np. „Toast na urodzinach mamy”)")); addView(titleEdit)
+            addView(label("Punkty planu – każdy w osobnej linii (co najmniej dwa)")); addView(pointsEdit)
+            addView(label("Ile minut chcesz mówić")); addView(minEdit)
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Twoje wystąpienie")
+            .setView(android.widget.ScrollView(this).apply { addView(col) })
+            .setPositiveButton("Dalej", null)
+            .setNegativeButton("Anuluj") { _, _ -> if (taskPanel.visibility != View.VISIBLE) showMenu() }
+            .setCancelable(false)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pts = SpontaneousContent.outlinePoints(pointsEdit.text.toString())
+                if (pts.size < 2) { pointsEdit.error = "Wpisz co najmniej dwa punkty – każdy w osobnej linii."; return@setOnClickListener }
+                SpontaneousContent.saveOutline(this, titleEdit.text.toString(), pts.joinToString("\n"),
+                    minEdit.text.toString().toIntOrNull() ?: cur.minutes)
+                outline = SpontaneousContent.loadOutline(this)
+                steps = outline!!.points
+                outlineAsked = true
+                dlg.dismiss()
+                showTask()
+            }
+        }
+        dlg.show()
+    }
+
     private fun showTask() {
         if (task == Task.FREE && !freeAsked) { askFreeTopic(); return }
+        if (task == Task.REHEARSAL && !outlineAsked) { editOutline(); return }
+        findViewById<Button>(R.id.nextButton).text = if (task == Task.REHEARSAL) "Zmień plan  ›" else "Następne  ›"
         stopEverything()
         if (task == Task.PICTURE && photo == null && !useUnsplash) {
             showMenu()
@@ -851,12 +903,12 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.INTRODUCE -> { taskPrompt.textSize = 22f; "${intro!!.kind}\n\n${intro!!.situation}" }
             Task.PARAPHRASE -> { taskPrompt.textSize = 22f; "„$paraLine”" }
             Task.BREATH -> question
-            Task.MORAL, Task.JOIN, Task.GOODBYE -> stepsPrompt()
+            Task.MORAL, Task.JOIN, Task.GOODBYE, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> stepsPrompt()
             Task.NAME -> { taskPrompt.textSize = 22f; "„${nameIntro.second}”" }
             Task.WORD_INJECT -> { taskPrompt.textSize = 22f; injectPrompt() }
             Task.STORY_START -> { taskPrompt.textSize = 22f; "„$storyStart”" }
             Task.SIMILAR -> "Co łączy:\n$similarPair?"
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> { taskPrompt.textSize = 22f; SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }) }
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> { taskPrompt.textSize = 22f; SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }) }
             Task.FREE -> { taskPrompt.textSize = 24f; if (freeTopic.isBlank()) "Temat dowolny\n– opowiadaj, o czym chcesz" else "Temat:\n$freeTopic" }
             Task.FLOW -> { taskPrompt.textSize = 22f; "Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…" }
             Task.EXPLAIN -> explainTopic
@@ -911,7 +963,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     /** Sytuacja i plan wypowiedzi – bieżący krok wyróżniony, zrobione wyszarzone. */
     private fun stepsPrompt(): CharSequence {
-        taskPrompt.textSize = 19f
+        taskPrompt.textSize = if (task == Task.REHEARSAL) 24f else 19f
         val header = stepHeader()
         val sb = SpannableStringBuilder()
         sb.append(header)
@@ -940,7 +992,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             sb.setSpan(ForegroundColorSpan(ContextCompat.getColor(this, c)), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (!(recording && i == stepIndex)) sb.setSpan(StyleSpan(Typeface.NORMAL), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            else sb.setSpan(android.text.style.RelativeSizeSpan(1.15f), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            else sb.setSpan(android.text.style.RelativeSizeSpan(if (task == Task.REHEARSAL) 1.35f else 1.15f), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return sb
     }
@@ -968,6 +1020,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         Task.JOIN -> joinSit
         Task.GOODBYE -> byeSit
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
+        Task.FEATURE, Task.METAPHOR -> stepItem!!.header
+        Task.REHEARSAL -> outline!!.title + "  (${outline!!.minutes} min)"
         else -> "Bohater: $spineHero"
     }
 
@@ -993,6 +1047,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             task == Task.SPAN && taskStatus.text.startsWith("✅") || task == Task.SPAN && taskStatus.text.startsWith("➖") -> taskStatus.text
             task == Task.SPAN -> "Posłuchaj zdania (🔊 – możesz odtworzyć jeszcze raz), potem naciśnij przycisk i powtórz."
             task == Task.AUTOMATIC -> "Mów płynnie, bez pośpiechu – jak piosenkę, którą znasz na pamięć."
+            task == Task.REHEARSAL -> "Masz ${outline!!.minutes} min. Zerkaj na punkty i mów swobodnie – przyciskiem przechodzisz dalej. Gdy powiesz „Na koniec…”, masz ok. 45 sekund."
             task in SpontaneousContent.STEP_TASKS -> "Przejrzyj plan. W trakcie mówienia naciskaj przycisk przy każdym kolejnym kroku."
             task == Task.BREVITY && brevityRound > 0 -> taskStatus.text   // zostaw wynik poprzedniej rundy
             task == Task.YES_AND -> "Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie."
@@ -1056,7 +1111,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.STORY_START -> storyStart
             Task.MORAL -> "Opowiedz historię z morałem. Temat: $moralTopic"
             Task.SIMILAR -> "Co łączy $similarPair?"
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
             Task.FREE -> if (freeTopic.isBlank()) "Opowiedz o czym chcesz." else "Opowiedz o tym: $freeTopic"
             Task.FLOW -> "Mów o tym, co widzisz i myślisz, bez zatrzymywania."
             Task.EXPLAIN -> explainTopic
@@ -1069,7 +1124,10 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.PUNCHLINE -> "Przeczytaj żart. Przed puentą zrób krótką pauzę."
             Task.LETTER -> "Słowa na literę $letter."
             Task.SPAN -> spanSentence
-            Task.AUTOMATIC -> series!!.prompt.trimEnd('…', '.') 
+            Task.AUTOMATIC -> series!!.prompt.trimEnd('…', '.')
+            Task.FEATURE -> stepItem!!.header.replace("\n", " ") + " Cecha, zaleta, korzyść."
+            Task.METAPHOR -> "Zamień w obrazową historyjkę: ${stepItem!!.header}"
+            Task.REHEARSAL -> "Próba wystąpienia: ${outline!!.title}. Punkty: ${steps.joinToString(". ")}."
         }
         if (task == Task.SPAN) tts.setSpeechRate(0.8f)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTT_READY + (token++))
@@ -1127,8 +1185,9 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 onRecorded(result)
             }
         },
-            endSilenceMs = when { isCategory -> CATEGORY_MS + 1000; isWrong -> SpontaneousContent.WRONG_NAME_MS + 1000; task == Task.FREE -> FREE_SILENCE_MS; else -> THINK_SILENCE_MS },
-            maxMs = when { isCategory -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE -> 180_000; else -> MAX_MS },
+            endSilenceMs = when { isCategory -> CATEGORY_MS + 1000; isWrong -> SpontaneousContent.WRONG_NAME_MS + 1000; task == Task.FREE || task == Task.REHEARSAL -> FREE_SILENCE_MS; else -> THINK_SILENCE_MS },
+            maxMs = when { isCategory -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE || task == Task.STYLES -> 180_000
+                task == Task.REHEARSAL -> (outline!!.minutes * 2 * 60_000).coerceIn(FREE_MAX_MS, 1_800_000); else -> MAX_MS },
             noSpeechTimeoutMs = 10_000,
             frameListener = { _, db ->
                 vad?.feed(db)
@@ -1178,6 +1237,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         timerText.text = if (task == Task.CATEGORY || task == Task.LETTER) "${(CATEGORY_MS / 1000 - sec).coerceAtLeast(0)} s"
             else if (task == Task.WRONG_NAME) "${(SpontaneousContent.WRONG_NAME_MS / 1000 - sec).coerceAtLeast(0)} s"
             else if (task == Task.OPENING) "${(OPENING_MS / 1000 - sec).coerceAtLeast(0)} s"
+            else if (task == Task.REHEARSAL) "%d:%02d / %d:00".format(sec / 60, sec % 60, outline!!.minutes)
             else "%d:%02d".format(sec / 60, sec % 60)
         handler.postDelayed({ tick() }, 250)
     }
@@ -1216,18 +1276,24 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.SIMILAR -> ctx.header = similarPair
             Task.EXPLAIN -> ctx.header = explainTopic
             Task.FREE -> ctx.header = freeTopic
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(t, pub ?: SpontaneousContent.Pub()) }
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(t, pub ?: SpontaneousContent.Pub()) }
             Task.COMPLIMENT -> ctx.header = compliment
             Task.PRAISE -> ctx.header = praiseSit
             Task.NAME -> { ctx.header = nameIntro.second; ctx.name = nameIntro.first }
             Task.BREATH -> if (result.speechStartSec >= 0) ctx.breathDelay = result.speechStartSec
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE -> {
-                ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; else -> stepHeader() }
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE,
+            Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> {
+                ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; Task.REHEARSAL -> outline!!.title; else -> stepHeader() }
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps
                 // ostatni krok kończy się z końcem nagrania (bez ciszy, po której nagranie stanęło samo)
-                val end = (if (userStopped) endMs else endMs - THINK_SILENCE_MS).coerceAtLeast(stepTimes.last() + 1)
+                val silence = if (t == Task.REHEARSAL) FREE_SILENCE_MS else THINK_SILENCE_MS
+                val end = (if (userStopped) endMs else endMs - silence).coerceAtLeast(stepTimes.last() + 1)
                 ctx.stepSec = (stepTimes + end).zipWithNext { a, b -> (b - a) / 1000.0 }
+                if (t == Task.REHEARSAL) {
+                    ctx.targetMin = outline!!.minutes
+                    ctx.prevSec = runCatching { SpontaneousAnalyzer.prevRehearsal(this, outline!!.title) }.getOrNull()
+                }
             }
             Task.BREVITY -> { ctx.header = brevityTopic; ctx.brevityPrev = brevityCounts.toList() }
             Task.YES_AND -> ctx.header = yesAnd

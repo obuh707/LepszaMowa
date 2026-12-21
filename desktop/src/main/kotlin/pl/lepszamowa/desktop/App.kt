@@ -10,7 +10,7 @@ object App : Context(
     (System.getProperty("lepszamowa.data")?.let { File(it) }
         ?: System.getenv("APPDATA")?.let { File(it, "LepszaMowa") } ?: File(System.getProperty("user.home"), ".lepszamowa")).also { it.mkdirs() }
 ) {
-    const val VERSION = "2.3.7"
+    const val VERSION = "2.4.0"
 
     /** Folder na raporty i nagrania (Dokumenty\LepszaMowa). */
     val documents: File

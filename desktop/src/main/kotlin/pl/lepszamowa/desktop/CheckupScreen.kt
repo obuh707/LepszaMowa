@@ -2,6 +2,7 @@ package pl.lepszamowa.desktop
 
 import pl.treningwymowy.app.SentenceMatcher
 import pl.treningwymowy.app.SpeechMetrics
+import pl.treningwymowy.app.SpeakerGoals
 import pl.treningwymowy.app.SpontaneousHistory
 import pl.treningwymowy.app.VoiceAnalysis
 import pl.treningwymowy.app.VoskEngine
@@ -296,6 +297,11 @@ class CheckupScreen(private val win: MainWindow) : JPanel(BorderLayout()), Scree
         }
         col.add(Card().apply { add(table, BorderLayout.WEST); alignmentX = Component.LEFT_ALIGNMENT; maximumSize = Dimension(900, table.preferredSize.height + 40) })
         col.add(gap(10))
+        SpeakerGoals.compute(SpontaneousHistory.load(App)).filter { it.pct != null }.takeIf { it.isNotEmpty() }?.let { gs ->
+            col.add(wrapLabel("Trzy cele mówcy – ostatnie 7 dni, wszystkie ćwiczenia", 16, bold = true))
+            gs.forEach { g -> col.add(wrapLabel("${g.icon} ${g.name}: ${SpeakerGoals.bar(g.pct!!)} ${g.pct}%  – ${g.tip}", 15, width = 760)) }
+            col.add(gap(10))
+        }
         col.add(wrapLabel("Strzałki zielone – zmiana na lepsze, czerwone – na gorsze, ≈ – bez wyraźnej zmiany. Pojedynczy wynik może się wahać " +
             "(zmęczenie, pora dnia, hałas) – ważny jest kierunek z kilku tygodni. Pomiar orientacyjny, nie jest badaniem medycznym.",
             14, Palette.textSecondary, width = 760))
@@ -352,6 +358,7 @@ td{padding:6px;border-bottom:1px solid #E7EFED}.now{font-weight:bold}.good{color
 <div class="sub">$date &nbsp;•&nbsp; liczba testów: ${h.size}</div>
 <table><tr><th>Miara</th><th>Teraz</th><th>Poprzedni</th><th>Pierwszy</th><th>Zmiana</th></tr>
 $rows</table>
+${goalsHtml()}
 <h3 style="margin-top:26px">Trend z kolejnych testów</h3><div class="charts">$charts</div>
 <div class="note">Stały tekst do czytania i ta sama kolejność prób co tydzień. Wyniki orientacyjne (mikrofon komputera) – nie są badaniem medycznym.
 Pojedynczy wynik może się wahać; ważny jest kierunek zmian z kilku tygodni.</div>
@@ -365,6 +372,13 @@ Pojedynczy wynik może się wahać; ważny jest kierunek zmian z kilku tygodni.<
             "Raport zapisano w:\n${f.absolutePath}\n\n" + (if (opened) "Otworzył się w przeglądarce – przycisk „Drukuj / zapisz jako PDF” " +
                 "pozwala go wydrukować albo zapisać jako PDF (drukarka „Microsoft Print to PDF”)." else "Otwórz ten plik w przeglądarce."),
             "Raport", JOptionPane.INFORMATION_MESSAGE)
+    }
+
+    private fun goalsHtml(): String {
+        val gs = SpeakerGoals.compute(SpontaneousHistory.load(App)).filter { it.pct != null }
+        if (gs.isEmpty()) return ""
+        return "<h3 style=\"margin-top:26px\">Trzy cele mówcy (ostatnie 7 dni, wszystkie ćwiczenia)</h3><ul>" +
+            gs.joinToString("") { "<li><b>${escape(it.name)}: ${it.pct}%</b> – ${escape(it.tip)}</li>" } + "</ul>"
     }
 
     private fun stopAll() {

@@ -242,6 +242,17 @@ object RelaxContent {
 
     /** Gimnastyka narządów mowy i rezonans – rozgrzewka artykulacyjna przed czytaniem. */
     val ARTIC_SESSIONS = listOf(
+        Session("Poranne budzenie głosu", "🌅", "Rano głos jest „zaspany”. Zamiast odchrząkiwać – nisko pomrucz: drgania pomagają oczyścić struny głosowe i głos szybciej brzmi jak Twój.", listOf(
+            Step("Usiądź albo stań prosto, ale swobodnie. Ziewnij szeroko i przeciągnij się.", 8),
+            Step("Połóż dłoń na górze klatki piersiowej. Wdech nosem, a na wydechu niskie, leniwe „mmmm” – poczuj drgania pod dłonią.", 0,
+                Pacer(3, 0, 7, rest = 1, reps = 4, inhaleLabel = "Wdech nosem", exhaleLabel = "niskie mmmmm…")),
+            Step("Mrucz jak niedźwiedź, który idzie do miodu – przenoś ciężar z nogi na nogę.", 12),
+            Step("Z mruczenia przechodź w samogłoski, usta otwierają się dopiero na końcu: mmma… mmmo… mmmu… mmme… mmmi…", 15),
+            Step("Teraz rytmicznie, jak marsz: mma-mma-mma, mmo-mmo-mmo, mmu-mmu-mmu.", 12),
+            Step("Słowa z przeciągniętym „m”: mmmama, mmmasło, mmmorze, mmmiód, dommm, sommm.", 14),
+            Step("Powiedz zwyczajnie: „Dzień dobry, mam na imię…” – posłuchaj, jak głos już się obudził.", 8),
+            Step("Gotowe. Wypij szklankę wody – nawilżone gardło to łatwiejsze mówienie przez cały dzień.", 6)
+        )),
         Session("Język", "👅", "Ruchliwy, sprawny język to wyraźne spółgłoski.", listOf(
             Step("Otwórz szeroko usta. Powoli wysuwaj język daleko do przodu i chowaj go głęboko. Kilka razy.", 15),
             Step("Czubkiem języka dotykaj na zmianę górnej i dolnej wargi.", 12),

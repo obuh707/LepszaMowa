@@ -51,7 +51,11 @@ class ProgressScreen(private val win: MainWindow, private val initial: String? =
             "atMarks" to ("Pauzy przy „/”" to "%"), "groupLen" to ("Słów na oddech" to ""), "breaths" to ("Dobrane oddechy" to ""),
             "ok" to ("Udane" to "%"), "length" to ("Długość zdania (poziom)" to ""), "gain" to ("Zysk z pchaniem" to "dB"),
             "carry" to ("Zysk bez pchania" to "dB"), "soft" to ("Miękkie starty" to "%"), "hard" to ("Twarde starty" to ""),
-            "items" to ("Pozycji" to "")
+            "items" to ("Pozycji" to ""),
+            "hit" to ("Trafione" to "%"), "groups" to ("Seria (rekord)" to ""), "max" to ("Najdłuższa seria" to ""),
+            "rise" to ("Narastanie" to "dB"), "fall" to ("Ściszanie" to "dB"), "smooth" to ("Płynność" to "%"),
+            "progress" to ("Narysowane" to "%"), "listen" to ("Ze słuchu" to "%"), "swaps" to ("Pomylone z parą" to ""),
+            "quiz" to ("Zgadywanie" to "%")
         ) + CheckupScreen.METRICS.associate { it.key to (it.label to it.unit) }
 
         /** Nazwy ćwiczeń i miar dla serwera wyników (ServerSync). */
