@@ -43,7 +43,10 @@ puste lub brakujące pomija się.
   "halfBreath": ["Krótkie zdanie na pół wdechu."],
   "softOnset": [ ["Ala", "Ewa", "okno"] ],
   "questions": ["Jakie miejsce najbardziej chciałbyś odwiedzić?"],
-  "vowelRows": [ { "title": "Nazwa zestawu", "how": "Jak ćwiczyć", "rows": ["a e i", "o u y"] } ]
+  "vowelRows": [ { "title": "Nazwa zestawu", "how": "Jak ćwiczyć", "rows": ["a e i", "o u y"] } ],
+  "vowelPairs": [ ["las", "lis"], ["kot", "kit"] ],
+  "hiatus": ["poeta", "Maria"],
+  "nasalWords": ["dąb", "ręka"]
 }
 ```
 
@@ -60,6 +63,9 @@ puste lub brakujące pomija się.
 | `softOnset` | Miękki początek głosu | grupy słów zaczynających się od samogłoski lub „h” |
 | `vowelRows` | Samogłoski: staccato i legato | zestawy rzędów; w rzędzie tylko samogłoski ustne (a e i o u y), rozdzielone spacją |
 | `questions` | Mowa spontaniczna – pytania otwarte (też „Oddech przed odpowiedzią”) | pytania, na które odpowiada się pełnymi zdaniami |
+| `vowelPairs` | Pary samogłoskowe | pary słów różniących się jedną samogłoską, np. `["las", "lis"]` |
+| `hiatus` | Rozziew – dwie samogłoski obok siebie | słowa lub krótkie zwroty ze zbiegiem samogłosek (poeta, Maria, na uboczu) |
+| `nasalWords` | Ą i ę – jak je wymówić? | słowa z „ą” lub „ę” (inne są pomijane) |
 
 Pakiet o tym samym `id` (albo tytule, gdy brak `id`) przy ponownym imporcie zastępuje poprzedni.
 Przykład z treściami własnymi: [przyklad-pakietu.json](przyklad-pakietu.json).

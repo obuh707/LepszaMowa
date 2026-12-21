@@ -110,6 +110,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private val spanUsed = HashSet<String>()
     private val spanLog = ArrayList<Triple<String, Boolean, String>>()
     private var series: SpontaneousContent.Series? = null
+    private var stepItem: SpontaneousContent.StepItem? = null
+    private var outline: SpontaneousContent.Outline? = null
     // zła nazwa
     private var wnCurrent: SpontaneousContent.Thing? = null
     private var wnPool = ArrayDeque<SpontaneousContent.Thing>()
@@ -311,11 +313,36 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             JOptionPane.showMessageDialog(this, ModelState.message.ifEmpty { "Rozpoznawanie mowy jeszcze się przygotowuje – chwilę." }); return
         }
         if (t == Task.FREE) freeTopic = askFreeTopic() ?: return
+        if (t == Task.REHEARSAL) outline = editOutline() ?: return
         task = t
         if (t == Task.PICTURE && !Unsplash.enabled(App) && photos().isEmpty() && !choosePhotos()) return
         inTask = true
         newContent()
         showTask()
+    }
+
+    /** Próba wystąpienia: edycja planu (tytuł, punkty – jeden w linii, czas). null – anulowano. */
+    private fun editOutline(): SpontaneousContent.Outline? {
+        val cur = SpontaneousContent.loadOutline(App) ?: SpontaneousContent.OUTLINE_EXAMPLE
+        val title = javax.swing.JTextField(cur.title, 30).apply { font = Fonts.plain(16) }
+        val points = javax.swing.JTextArea(cur.points.joinToString("\n"), 8, 34).apply { font = Fonts.plain(16); lineWrap = true; wrapStyleWord = true }
+        val minutes = javax.swing.JSpinner(javax.swing.SpinnerNumberModel(cur.minutes, 1, 60, 1)).apply { font = Fonts.plain(16) }
+        val panel = JPanel().apply {
+            layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
+            fun lbl(t: String) = JLabel(t).apply { font = Fonts.plain(15); alignmentX = 0f }
+            add(lbl("Tytuł wystąpienia (np. „Toast na urodzinach mamy”):")); add(title.apply { alignmentX = 0f })
+            add(gap(8)); add(lbl("Punkty planu – każdy w osobnej linii (co najmniej dwa):"))
+            add(javax.swing.JScrollPane(points).apply { alignmentX = 0f })
+            add(gap(8)); add(lbl("Ile minut chcesz mówić:")); add(minutes.apply { alignmentX = 0f; maximumSize = Dimension(120, 32) })
+        }
+        while (true) {
+            val res = JOptionPane.showConfirmDialog(this, panel, "Próba wystąpienia – Twój plan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
+            if (res != JOptionPane.OK_OPTION) return null
+            val pts = SpontaneousContent.outlinePoints(points.text)
+            if (pts.size < 2) { JOptionPane.showMessageDialog(this, "Wpisz co najmniej dwa punkty – każdy w osobnej linii."); continue }
+            SpontaneousContent.saveOutline(App, title.text, pts.joinToString("\n"), (minutes.value as Int))
+            return SpontaneousContent.loadOutline(App)
+        }
     }
 
     // ------------------------------------------------------------ treść
@@ -358,7 +385,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.MORAL -> { moralTopic = SpontaneousContent.MORAL_TOPICS.filter { it != moralTopic }.random(); steps = SpontaneousContent.MORAL_STEPS }
             Task.SIMILAR -> similarPair = SpontaneousContent.SIMILAR_PAIRS.filter { it != similarPair }.random()
             Task.FREE -> {}
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> pub = SpontaneousContent.pubPick(task, pub)
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> pub = SpontaneousContent.pubPick(task, pub)
             Task.FLOW -> {}
             Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
             Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
@@ -377,6 +404,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.LETTER -> letter = SpontaneousContent.LETTERS.filter { it != letter }.random()
             Task.SPAN -> {}
             Task.AUTOMATIC -> series = SpontaneousContent.SERIES.filter { it != series }.random()
+            Task.FEATURE, Task.METAPHOR -> { stepItem = SpontaneousContent.stepPick(task, stepItem?.header); steps = stepItem!!.steps }
+            Task.REHEARSAL -> { if (outline == null) outline = SpontaneousContent.loadOutline(App) ?: SpontaneousContent.OUTLINE_EXAMPLE; steps = outline!!.points }
         }
     }
 
@@ -412,6 +441,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         Task.JOIN -> joinSit
         Task.GOODBYE -> byeSit
         Task.HUMOR -> "Temat: ${humorTopic!!.nom}"
+        Task.FEATURE, Task.METAPHOR -> stepItem!!.header
+        Task.REHEARSAL -> outline!!.title + "  (${outline!!.minutes} min)"
         else -> "Bohater: $spineHero"
     }
 
@@ -435,7 +466,10 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         col.add(gap(10))
         val btns = arrayListOf<Component>(mainBtn, listenBtn)
         if (task == Task.RETELL || task == Task.SUMMARY) btns += textBtn
-        btns += RoundButton("Inne").apply { addActionListener { if (!recording && !analyzing) { newContent(); showTask() } } }
+        btns += RoundButton(if (task == Task.REHEARSAL) "Zmień plan" else "Inne").apply { addActionListener {
+            if (recording || analyzing) return@addActionListener
+            if (task == Task.REHEARSAL) outline = editOutline() ?: return@addActionListener
+            newContent(); showTask() } }
         btns += RoundButton("‹  Lista zadań").apply { addActionListener { showMenu() } }
         col.add(row(*btns.toTypedArray()))
         body.add(scroll(col), BorderLayout.CENTER)
@@ -470,12 +504,12 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.INTRODUCE -> html("${intro!!.kind}\n\n${intro!!.situation}")
             Task.PARAPHRASE -> html("„$paraLine”")
             Task.BREATH -> html(question)
-            Task.MORAL, Task.JOIN, Task.GOODBYE -> stepsHtml()
+            Task.MORAL, Task.JOIN, Task.GOODBYE, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> stepsHtml()
             Task.NAME -> html("„${nameIntro.second}”")
             Task.WORD_INJECT -> injectHtml()
             Task.STORY_START -> html("„$storyStart”")
             Task.SIMILAR -> html("Co łączy:\n$similarPair?")
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> html(SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }))
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> html(SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }))
             Task.FREE -> html(if (freeTopic.isBlank()) "Temat dowolny\n– opowiadaj, o czym chcesz" else "Temat:\n$freeTopic")
             Task.FLOW -> html("Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…")
             Task.EXPLAIN -> html(explainTopic)
@@ -589,7 +623,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
                 recording && i == stepIndex -> Triple("➜ ", Palette.accent, "bold")
                 else -> Triple("${i + 1}. ", Palette.text, "normal")
             }
-            sb.append("<br><span style='font-size:16pt;font-weight:$weight;color:${Palette.hex(color)}'>$mark${escape(st)}</span>")
+            val size = if (task == Task.REHEARSAL) (if (recording && i == stepIndex) 30 else 22) else 16
+            sb.append("<br><span style='font-size:${size}pt;font-weight:$weight;color:${Palette.hex(color)}'>$mark${escape(st)}</span>")
         }
         return sb.append("</div></html>").toString()
     }
@@ -615,7 +650,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.BREATH -> "Naciśnij przycisk, weź spokojny wdech nosem (1–2 sekundy) i dopiero wtedy zacznij mówić."
             Task.WORD_INJECT -> "Zacznij opowiadać. Co ${SpontaneousContent.INJECT_EVERY_S} s pojawi się nowe słowo do wplecenia."
             Task.SIMILAR -> "Zaczynaj od „Oba…”, „Tak samo jak…”, „Też…” – im więcej podobieństw, tym lepiej."
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> SpontaneousContent.pubHint(task, pub ?: SpontaneousContent.Pub())
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> SpontaneousContent.pubHint(task, pub ?: SpontaneousContent.Pub())
             Task.FREE -> "Zacznij od tematu, potem rozwinięcie i krótkie zakończenie. Możesz mówić do 5 minut – „Skończyłem” kończy nagranie."
             Task.FLOW -> "Mów bez zatrzymywania przez ok. minutę. Gdy brakuje słów – opisz to, co masz najbliżej."
             Task.EXPLAIN -> "Najpierw jedno zdanie, o co chodzi. Potem kroki: „najpierw…, potem…, na koniec…”."
@@ -627,6 +662,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.YES_AND -> "Zacznij od „Tak, i…” – rozwiń pomysł, dorzuć coś od siebie."
             Task.WRONG_NAME -> "Nie zastanawiaj się – mów pierwsze, co przyjdzie do głowy. Pomyłki są tu celem!"
             Task.BREVITY -> "Mów, a gdy skończysz – naciśnij „Skończyłem”."
+            Task.REHEARSAL -> "Masz ${outline!!.minutes} min. Zerkaj na punkty i mów swobodnie – przyciskiem przechodzisz do kolejnego punktu. Przed końcem możesz powiedzieć „Na koniec…” – masz wtedy ok. 45 sekund."
             else -> if (isSteps()) "Przejrzyj plan. W trakcie mówienia naciskaj przycisk przy każdym kolejnym kroku."
                 else "Zastanów się chwilę, potem naciśnij przycisk i mów. Skończ przyciskiem „Skończyłem” (albo po 8 s ciszy)."
         })
@@ -669,7 +705,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.STORY_START -> storyStart
             Task.MORAL -> "Opowiedz historię z morałem. Temat: $moralTopic"
             Task.SIMILAR -> "Co łączy $similarPair?"
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
             Task.FREE -> if (freeTopic.isBlank()) "Opowiedz o czym chcesz." else "Opowiedz o tym: $freeTopic"
             Task.FLOW -> "Mów o tym, co widzisz i myślisz, bez zatrzymywania."
             Task.EXPLAIN -> explainTopic
@@ -683,6 +719,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.LETTER -> "Słowa na literę $letter."
             Task.SPAN -> spanSentence
             Task.AUTOMATIC -> series!!.prompt.trimEnd('…', '.')
+            Task.FEATURE -> stepItem!!.header.replace("\n", " ") + " Cecha, zaleta, korzyść."
+            Task.METAPHOR -> "Zamień w obrazową historyjkę: ${stepItem!!.header}"
+            Task.REHEARSAL -> "Próba wystąpienia: ${outline!!.title}. Punkty: ${steps.joinToString(". ")}."
         }
         Tts.speak(text, rate = if (task == Task.SPAN) -2 else -1)
     }
@@ -713,8 +752,9 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val vad = if (isWrong) LiveVad(onStart = { App.ui { if (my == token) wnSpeechStart() } }, onEnd = { App.ui { if (my == token) wnSpeechEnd() } }) else null
         userStopped = false
         val rec = Recorder(
-            endSilenceMs = when { timed -> CATEGORY_MS + 1000; isWrong -> SpontaneousContent.WRONG_NAME_MS + 1000; task == Task.FREE -> FREE_SILENCE_MS; else -> THINK_SILENCE_MS },
-            maxMs = when { timed -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE -> 180_000; else -> MAX_MS },
+            endSilenceMs = when { timed -> CATEGORY_MS + 1000; isWrong -> SpontaneousContent.WRONG_NAME_MS + 1000; task == Task.FREE || task == Task.REHEARSAL -> FREE_SILENCE_MS; else -> THINK_SILENCE_MS },
+            maxMs = when { timed -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE || task == Task.STYLES -> 180_000
+                task == Task.REHEARSAL -> (outline!!.minutes * 2 * 60_000).coerceIn(FREE_MAX_MS, 1_800_000); else -> MAX_MS },
             noSpeechMs = 10_000,
             onFrame = { db, _ -> vad?.feed(db); App.ui { if (my == token) meter.setLevel(db) } },
             onDone = { r -> App.ui { if (my == token) onRecorded(r) } })
@@ -751,6 +791,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
                 timed -> "${(CATEGORY_MS / 1000 - sec).coerceAtLeast(0)} s"
                 isWrong -> "${(SpontaneousContent.WRONG_NAME_MS / 1000 - sec).coerceAtLeast(0)} s"
                 task == Task.OPENING -> "${(OPENING_MS / 1000 - sec).coerceAtLeast(0)} s"
+                task == Task.REHEARSAL -> "%d:%02d  /  %d:00".format(sec / 60, sec % 60, outline!!.minutes)
                 else -> "%d:%02d".format(sec / 60, sec % 60)
             }
         }.start()
@@ -784,17 +825,23 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.SIMILAR -> ctx.header = similarPair
             Task.EXPLAIN -> ctx.header = explainTopic
             Task.FREE -> ctx.header = freeTopic
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(task, pub ?: SpontaneousContent.Pub()) }
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(task, pub ?: SpontaneousContent.Pub()) }
             Task.COMPLIMENT -> ctx.header = compliment
             Task.PRAISE -> ctx.header = praiseSit
             Task.NAME -> { ctx.header = nameIntro.second; ctx.name = nameIntro.first }
             Task.BREATH -> if (r.speechStartSec >= 0) ctx.breathDelay = r.speechStartSec
-            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE -> {
+            Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL, Task.JOIN, Task.GOODBYE,
+            Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> {
                 ctx.header = when (t) { Task.RALLY -> rallyLine; Task.MORAL -> moralTopic; else -> stepHeader() }
                 ctx.planName = if (t == Task.STRUCTURE) scenario!!.plan.name else if (t == Task.SELL) SpontaneousContent.PLAN_PSB.name else ""
                 ctx.steps = steps
-                val end = (if (userStopped) endMs else endMs - THINK_SILENCE_MS).coerceAtLeast(stepTimes.last() + 1)
+                val silence = if (t == Task.REHEARSAL) FREE_SILENCE_MS else THINK_SILENCE_MS
+                val end = (if (userStopped) endMs else endMs - silence).coerceAtLeast(stepTimes.last() + 1)
                 ctx.stepSec = (stepTimes + end).zipWithNext { a, b -> (b - a) / 1000.0 }
+                if (t == Task.REHEARSAL) {
+                    ctx.header = outline!!.title; ctx.targetMin = outline!!.minutes
+                    ctx.prevSec = runCatching { SpontaneousAnalyzer.prevRehearsal(App, outline!!.title) }.getOrNull()
+                }
             }
             Task.BREVITY -> { ctx.header = brevityTopic; ctx.brevityPrev = brevityCounts.toList() }
             Task.YES_AND -> ctx.header = yesAnd

@@ -103,6 +103,16 @@ object SpontaneousContent {
             "Właśnie skończyłeś wystąpienie i ktoś z sali zadaje pytanie. Odpowiedz tak, jak radzi podpowiedź dla tego rodzaju pytania.", "public"),
         PLAIN("Prosto zamiast żargonu", "🗣",
             "Przeczytaj w myślach urzędowe, napuszone zdanie i powiedz to samo prostymi słowami – tak, jak powiedziałbyś sąsiadowi.", "public"),
+        STYLES("Cztery style mówcy", "🎭",
+            "Powiedz krótko (30–60 s) o podanym temacie w wylosowanym stylu: Dyrektor, Misjonarz, Profesor albo Luzak. Każdy styl to inny sposób mówienia – przesadź śmiało. Dobry mówca umie każdy z nich.", "public"),
+        NUMBERS("Liczby, które widać", "🔢",
+            "Masz suchą liczbę. Powiedz ją tak, żeby słuchacz ją zobaczył: uprość („prawie połowa”, „co trzeci”) i dodaj obraz z życia – „…, co oznacza, że…”.", "public"),
+        FEATURE("Cecha – zaleta – korzyść", "🎁",
+            "Opowiedz o rzeczy w trzech krokach: jaką ma cechę, co ta cecha daje i co z tego ma konkretna osoba. Ludzi przekonują korzyści, nie parametry. Przyciskiem przechodzisz dalej.", "public"),
+        METAPHOR("Generator metafor", "🪄",
+            "Zamień zasadę w obrazową historyjkę w pięciu krokach – od „co chcę powiedzieć” do krótkiej anegdoty. Przyciskiem przechodzisz dalej.", "public"),
+        REHEARSAL("Próba wystąpienia", "🎤",
+            "Wpisz punkty swojego prawdziwego wystąpienia (toast, przemowa na zebraniu, opowieść dla rodziny) i przećwicz je na głos. Punkty są duże, u góry ekranu – zerkasz i mówisz dalej. Przyciskiem przechodzisz do kolejnego punktu.", "public"),
         // --- słowa i pamięć ---
         LETTER("Słowa na literę", "🔤",
             "Masz minutę. Wymieniaj jak najwięcej różnych słów zaczynających się na podaną literę. Bez imion i nazw własnych.", "memory"),
@@ -114,7 +124,10 @@ object SpontaneousContent {
 
     /** Zadania z planem wypowiedzi zaznaczanym przyciskiem (kroki). */
     val STEP_TASKS = setOf(Task.STRUCTURE, Task.SELL, Task.SPINE, Task.CALM_REPLY, Task.HUMOR, Task.RALLY, Task.I_MESSAGE, Task.MORAL,
-        Task.JOIN, Task.GOODBYE)
+        Task.JOIN, Task.GOODBYE, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL)
+
+    /** Zadania z krokami, których treść losuje wspólny kod ([stepPick]). */
+    val GEN_STEP_TASKS = setOf(Task.FEATURE, Task.METAPHOR)
 
     // ------------------------------------------------- imię, dołączenie, pożegnanie
 
@@ -349,6 +362,26 @@ object SpontaneousContent {
     val PLAN_STORY = Plan("Opowieść z puentą",
         listOf("Bohater – kto i gdzie", "Kłopot – co poszło nie tak", "Iskra – co pomogło", "Zmiana – co się zmieniło", "Puenta – czego to uczy"),
         "Plan na osobistą historię, którą ludzie zapamiętają.")
+    // plany na wzór „Mówcy doskonałego” (układy wystąpień), sytuacje własne
+    val PLAN_SANDWICH = Plan("Kanapka: za – przeciw – za",
+        listOf("Pogląd – co proponuję", "Argument za – najmocniejszy", "Przeciw – co mówią ci, którzy się wahają (uczciwie)", "Znowu za – dlaczego mimo to warto"),
+        "Plan na przekonywanie osób, które się wahają albo są przeciw.")
+    val PLAN_DREAM = Plan("Jak było – jak jest – jak powinno być",
+        listOf("Jak było – od czego zaczynaliśmy, jakie były plany", "Jak jest – co się udało, a co nie", "Jak powinno być – nowa wizja i co teraz zrobimy"),
+        "Plan na ożywienie zapału, gdy pierwotne plany się rozmyły.")
+    val PLAN_FACT = Plan("Fakt – wnioski",
+        listOf("Fakt – co się wydarzyło (okazja, rocznica, wydarzenie)", "Wnioski – co z tego dla nas wynika"),
+        "Plan na przemówienie okolicznościowe albo trudną sytuację – krótko i konkretnie.")
+    val PLAN_FUNNEL = Plan("Lejek: kontakt – potrzeby – korzyści – pytania – zamknięcie",
+        listOf("Kontakt – co łączy Cię ze słuchaczami", "Potrzeby – czego chcą, co ich martwi", "Korzyści – co z tego będą mieli",
+            "Pytania – na co od razu odpowiadasz", "Zamknięcie – konkretna prośba albo zadanie"),
+        "Najwięcej czasu na kontakt i potrzeby, zamknięcie krótkie i konkretne.")
+    val PLAN_TESTIMONY = Plan("Świadectwo: problem – co pomogło – jak jest teraz",
+        listOf("Kim jestem i jaki miałem problem", "Co mi pomogło – konkretnie", "Jak jest teraz – co się zmieniło"),
+        "Własna, prawdziwa historia. Mów, jak JEST, zamiast odpierać zarzuty. Nie sprzedawaj – opowiadaj; słuchacz sam zdecyduje.")
+    val PLAN_NEEDS = Plan("Potrzeba – sposób – korzyść",
+        listOf("Potrzeba – czego ludzie chcą", "Sposób – jak to zaspokoić", "Korzyść – co dzięki temu zyskają"),
+        "Plan na otwarcie spotkania albo zachętę do nowego pomysłu.")
     val PLAN_REQUEST = Plan("Prośba z uzasadnieniem",
         listOf("Poproś uprzejmie", "Wyjaśnij, dlaczego", "Daj wybór", "Upewnij się, że się zgadzamy"),
         "Ludzie chętniej się zgadzają, gdy wiedzą „dlaczego” i mają wybór.")
@@ -401,7 +434,29 @@ object SpontaneousContent {
         Scenario(PLAN_REQUEST, "Poproś sąsiada, żeby nie parkował przed Twoją bramą."),
         Scenario(PLAN_REQUEST, "Poproś rodzinę, żeby w niedzielę rano było ciszej."),
         Scenario(PLAN_REQUEST, "Poproś w sklepie o wymianę towaru bez paragonu."),
-        Scenario(PLAN_REQUEST, "Poproś kolegę, żeby oddał pożyczone pieniądze.")
+        Scenario(PLAN_REQUEST, "Poproś kolegę, żeby oddał pożyczone pieniądze."),
+        Scenario(PLAN_SANDWICH, "Przekonaj rodzinę do wspólnych wakacji pod namiotem."),
+        Scenario(PLAN_SANDWICH, "Na zebraniu wspólnoty zaproponuj łąkę kwietną zamiast części trawnika."),
+        Scenario(PLAN_SANDWICH, "Przekonaj przyjaciela, żeby poszedł z Tobą na zajęcia tańca."),
+        Scenario(PLAN_SANDWICH, "Zaproponuj, żeby przy świątecznym stole wszyscy odłożyli telefony."),
+        Scenario(PLAN_DREAM, "Klub seniora miał organizować wycieczki, a od roku nic się nie dzieje."),
+        Scenario(PLAN_DREAM, "Wasz chór (koło, drużyna) traci zapał – przypomnij, po co się spotykacie."),
+        Scenario(PLAN_DREAM, "Ogródek przy bloku miał być miejscem spotkań sąsiadów, a zarósł."),
+        Scenario(PLAN_DREAM, "Twoje postanowienia noworoczne – jak było, jak jest i co dalej."),
+        Scenario(PLAN_FACT, "Powiedz kilka słów na pięćdziesiątych urodzinach kolegi."),
+        Scenario(PLAN_FACT, "Po burzy na osiedlu połamało drzewa – powiedz sąsiadom, co dalej."),
+        Scenario(PLAN_FACT, "Rocznica założenia Waszego klubu albo koła zainteresowań."),
+        Scenario(PLAN_FACT, "Zakończenie sezonu na działkach."),
+        Scenario(PLAN_FUNNEL, "Zachęć sąsiadów do wspólnego zakupu nowej ławki przed blokiem."),
+        Scenario(PLAN_FUNNEL, "Namów znajomych, żeby zapisali się z Tobą na zajęcia z komputera."),
+        Scenario(PLAN_FUNNEL, "Przekonaj rodzinę do zdrowszych niedzielnych obiadów."),
+        Scenario(PLAN_TESTIMONY, "Opowiedz, jak pomogły Ci regularne ćwiczenia (mowy, oddechu albo ruchu)."),
+        Scenario(PLAN_TESTIMONY, "Opowiedz o rzeczy albo usłudze, która naprawdę ułatwiła Ci życie."),
+        Scenario(PLAN_TESTIMONY, "Opowiedz nowej osobie w grupie wsparcia, co Tobie pomogło na początku."),
+        Scenario(PLAN_TESTIMONY, "Polecasz komuś lekarza, rehabilitanta albo nauczyciela, który Ci pomógł – opowiedz dlaczego."),
+        Scenario(PLAN_NEEDS, "Otwarcie zebrania klubu: zaproponuj nowy plan spotkań."),
+        Scenario(PLAN_NEEDS, "Zaproponuj rodzinie wspólny kalendarz domowych obowiązków."),
+        Scenario(PLAN_NEEDS, "Na spotkaniu sąsiedzkim zaproponuj grupę wzajemnej pomocy.")
     )
 
     // ---------------------------------------------------------- sprzedaj to!
@@ -790,7 +845,112 @@ object SpontaneousContent {
 
     // ------------------------------------------------- wystąpienia (na wzór „Mówcy doskonałego”)
 
-    val PUBLIC_TASKS = setOf(Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN)
+    val PUBLIC_TASKS = setOf(Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS)
+
+    /** Cztery style mówcy: utożsamienie z tematem albo dystans × argumenty albo emocje. */
+    class SpeakerStyle(val name: String, val icon: String, val how: String, val markers: List<String>)
+    val SPEAKER_STYLES = listOf(
+        SpeakerStyle("Dyrektor", "👔", "Jesteś przekonany i rzeczowy: krótkie, pewne zdania, ton opada na końcu zdania, żadnego „może”, „chyba”. Masz plan i go ogłaszasz.",
+            listOf("trzeba", "musimy", "zrobimy", "po pierwsze", "po drugie", "decyzja", "plan", "jasne", "konkretnie", "proste", "koniec")),
+        SpeakerStyle("Misjonarz", "🔥", "Jesteś przekonany i mówisz z emocją: z zapałem, z wielką wizją – głośniej, melodyjniej, czasem z wykrzyknikiem.",
+            listOf("wspaniał", "wielk", "wyobraź", "wierzę", "naprawdę", "niesamowit", "razem", "marzę", "pasj", "cudown", "piękn")),
+        SpeakerStyle("Profesor", "🎓", "Masz dystans i jesteś rzeczowy: spokojnie, wolniej, pokazujesz różne punkty widzenia („z jednej strony… z drugiej strony…”, „to zależy”).",
+            listOf("z jednej strony", "z drugiej strony", "zależy", "w pewnym sensie", "właściwie", "można powiedzieć", "niektórzy", "inni uważają", "wydaje się", "przypuszczal")),
+        SpeakerStyle("Luzak", "😎", "Masz dystans i mówisz na luzie: swobodnie, z humorem i przymrużeniem oka – „w sumie”, „no wiesz”, „bez przesady”.",
+            listOf("w sumie", "no ", "luz", "spoko", "wiesz", "bez przesady", "jakoś", "nie?", "śmieszn", "ludzie"))
+    )
+
+    /** Liczba do „zobaczenia”: sucha informacja i przykład obrazowej wersji (sytuacje i obliczenia własne). */
+    class NumberFact(val text: String, val example: String)
+    val NUMBER_FACTS = listOf(
+        NumberFact("Remont windy kosztuje 120 000 zł. W bloku jest 60 mieszkań.", "To 2000 zł na mieszkanie – mniej więcej tyle, co nowa lodówka."),
+        NumberFact("Spacer trwa 30 minut dziennie.", "To trzy i pół godziny tygodniowo – jak długi film i jeszcze pół następnego."),
+        NumberFact("Kran kapie raz na sekundę.", "To 86 400 kropli na dobę – przez noc i dzień uzbierałoby się kilka litrów wody."),
+        NumberFact("Na zebranie przyszło 18 z 60 mieszkańców.", "Przyszedł prawie co trzeci mieszkaniec – na dziesięciu sąsiadów trzech."),
+        NumberFact("Bilet miesięczny kosztuje 110 zł, a jeden przejazd 4,40 zł.", "Bilet zwraca się po 25 przejazdach – czyli wystarczy jeździć w jedną stronę w każdy dzień roboczy."),
+        NumberFact("Książka ma 360 stron. Czytasz 12 stron dziennie.", "To 30 dni – miesiąc wieczorów i cała książka przeczytana."),
+        NumberFact("Telewizor jest włączony 4 godziny dziennie.", "To 28 godzin tygodniowo – ponad cała doba przed ekranem."),
+        NumberFact("Przy cenie 900 zł rabat wynosi 20 procent.", "To 180 zł mniej – tyle zostaje w kieszeni."),
+        NumberFact("W ankiecie w klubie 45 z 50 osób odpowiedziało „tak”.", "Dziewięć na dziesięć osób – prawie wszyscy."),
+        NumberFact("Doba ma 1440 minut.", "Dziesięć minut ćwiczeń to mniej niż jedna setna doby – krócej niż jedna przerwa na reklamy."),
+        NumberFact("Serce bije około 70 razy na minutę.", "To ponad sto tysięcy uderzeń na dobę – bez jednej przerwy."),
+        NumberFact("Rachunek za prąd wzrósł z 200 do 260 zł miesięcznie.", "To 60 zł więcej co miesiąc – ponad 700 zł w roku, czyli jak dodatkowy rachunek co kwartał."),
+        NumberFact("Pociąg jedzie 120 kilometrów na godzinę.", "To dwa kilometry na minutę – zanim zagotujesz wodę na herbatę, przejedzie kilka kilometrów.")
+    )
+    val NUMBER_MARKERS = listOf("co oznacza", "czyli", "to tak jakby", "jakby", "tyle co", "tyle ile", "mniej więcej", "prawie",
+        "około", "co drugi", "co druga", "co trzeci", "co trzecia", "na dziesięć", "na sto", "połowa", "połowę", "ćwierć", "raz na", "na każd", "jak ")
+
+    /** „Cecha – zaleta – korzyść”: rzecz, jej cecha i dla kogo (sytuacje własne). */
+    class FeatureItem(val thing: String, val feature: String, val forWhom: String)
+    val FEATURE_ITEMS = listOf(
+        FeatureItem("Czajnik", "wyłącza się sam, gdy woda się zagotuje", "zapominalskiego dziadka"),
+        FeatureItem("Telefon dla seniora", "ma przyciski wielkości monety", "osoby, która słabo widzi"),
+        FeatureItem("Samochód", "ma czujniki parkowania", "młodego kierowcy"),
+        FeatureItem("Hulajnoga", "składa się w trzy sekundy", "studentki dojeżdżającej pociągiem"),
+        FeatureItem("Buty trekkingowe", "mają nieprzemakalną membranę", "grzybiarza"),
+        FeatureItem("Termos", "trzyma ciepło przez 12 godzin", "wędkarza"),
+        FeatureItem("Lodówka", "ma szufladę z osobną temperaturą", "rodziny z małym dzieckiem"),
+        FeatureItem("Rower elektryczny", "ma silnik wspomagający pedałowanie", "osoby mieszkającej na wzgórzu"),
+        FeatureItem("Zegarek", "wibruje, gdy przychodzi pora na leki", "babci"),
+        FeatureItem("Odkurzacz", "jest bezprzewodowy i waży 2 kg", "osoby z bólem pleców"),
+        FeatureItem("Aplikacja do ćwiczeń mowy", "pokazuje głośność na żywo", "osoby, która mówi za cicho"),
+        FeatureItem("Parasol", "ma wzmocniony stelaż", "listonosza")
+    )
+    val FEATURE_STEPS = listOf("Cecha – co ta rzecz ma", "Zaleta – co ta cecha daje", "Korzyść – co z tego ma ta osoba, konkretnie")
+    val BENEFIT_WORDS = listOf("dzięki temu", "nie musi", "może", "zaoszczędz", "bezpiecz", "spokoj", "wygod", "będzie mógł", "będzie mogła",
+        "nie będzie", "zdąży", "zyska", "oszczędz", "łatwiej", "szybciej", "nie zmarznie", "nie zmoknie", "nie zapomni")
+
+    /** „Generator metafor”: zasada do zobrazowania i pięć kroków. */
+    val METAPHOR_PRINCIPLES = listOf(
+        "Lepiej ćwiczyć codziennie po 10 minut niż raz w tygodniu przez godzinę.",
+        "Duże zmiany robi się małymi krokami.",
+        "Kto dobrze zna temat, nie zawsze umie go dobrze wytłumaczyć.",
+        "Na pogodę nie mamy wpływu – na to, jak się do niej przygotujemy, już tak.",
+        "Błędy są normalną częścią nauki.",
+        "Odpoczynek jest częścią pracy, a nie stratą czasu.",
+        "Słuchanie jest w rozmowie tak samo ważne jak mówienie.",
+        "Dobry plan wypowiedzi pomaga nie zgubić wątku.",
+        "Mówić przed ludźmi można się nauczyć – nie trzeba być urodzonym mówcą.",
+        "Wymówki nic nie zmieniają – zmienia działanie."
+    )
+    val METAPHOR_STEPS = listOf("Co chcę powiedzieć – zasada własnymi słowami", "Czego to przykład – ogólnie, jednym zdaniem",
+        "Inny przykład tego samego – z codzienności (dom, kuchnia, podróż, ogród…)", "Przetłumacz – co odpowiada czemu",
+        "Anegdota – opowiedz to krótko, jak historyjkę")
+    val METAPHOR_MARKERS = listOf("tak jak", "jak ", "jakby", "przypomina", "to tak", "podobnie", "zupełnie jak", "niczym")
+
+    class StepItem(val header: String, val steps: List<String>)
+
+    /** Nowa treść zadania z krokami z [GEN_STEP_TASKS]. */
+    fun stepPick(t: Task, prevHeader: String?): StepItem = when (t) {
+        Task.FEATURE -> FEATURE_ITEMS.map { StepItem("${it.thing} – ${it.feature}.\nDla: ${it.forWhom}.", FEATURE_STEPS) }
+            .filter { it.header != prevHeader }.random()
+        Task.METAPHOR -> METAPHOR_PRINCIPLES.filter { it != prevHeader }.random().let { StepItem(it, METAPHOR_STEPS) }
+        else -> StepItem("", emptyList())
+    }
+
+    // ---------------------------------------------------------- próba wystąpienia (plan użytkownika)
+
+    /** Plan prawdziwego wystąpienia: tytuł, punkty, docelowy czas (minuty). */
+    class Outline(val title: String, val points: List<String>, val minutes: Int)
+
+    val OUTLINE_EXAMPLE = Outline("Toast na urodzinach mamy",
+        listOf("Z jakiej okazji się spotykamy", "Wspomnienie: wakacje nad jeziorem", "Za co dziękuję", "Życzenia i toast"), 2)
+
+    fun loadOutline(ctx: android.content.Context): Outline? {
+        val p = ctx.getSharedPreferences("rehearsal", android.content.Context.MODE_PRIVATE)
+        val pts = (p.getString("points", "") ?: "").split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (pts.isEmpty()) return null
+        return Outline(p.getString("title", "")?.trim().orEmpty().ifEmpty { "Moje wystąpienie" }, pts, p.getInt("minutes", 3).coerceIn(1, 60))
+    }
+
+    fun saveOutline(ctx: android.content.Context, title: String, pointsText: String, minutes: Int) {
+        ctx.getSharedPreferences("rehearsal", android.content.Context.MODE_PRIVATE).edit()
+            .putString("title", title.trim()).putString("points", pointsText.trim()).putInt("minutes", minutes.coerceIn(1, 60)).apply()
+    }
+
+    /** Punkty planu z tekstu: jeden punkt w linii (myślniki i numery na początku linii są pomijane). */
+    fun outlinePoints(text: String): List<String> = text.split("\n")
+        .map { it.trim().trimStart('-', '•', '*', '–').trim().replace(Regex("^\\d+[.)]\\s*"), "") }.filter { it.isNotEmpty() }
 
     /** Styl otwarcia/zakończenia: nazwa, jak to zrobić, słowa-ślady w wypowiedzi (do prostego sprawdzenia bez AI). */
     class Style(val name: String, val how: String, val markers: List<String> = emptyList())
@@ -849,7 +1009,7 @@ object SpontaneousContent {
     val AUDIENCE_BAD = listOf("nieprawda", "bzdura", "pan nie rozumie", "pani nie rozumie", "nie zna się", "głupie", "to pana problem")
 
     /** Zdanie w żargonie: tekst, „ciężkie” rdzenie słów, przykład prostej wersji. */
-    class Jargon(val text: String, val stems: List<String>, val plain: String)
+    class Jargon(val text: String, val stems: List<String>, val plain: String, val kind: String = "żargon")
 
     val JARGON = listOf(
         Jargon("W celu optymalizacji kosztów dokonamy redukcji etatów w obszarze logistyki.",
@@ -879,8 +1039,31 @@ object SpontaneousContent {
         Jargon("Uprzejmie informujemy o czasowym wyłączeniu dostaw energii elektrycznej.",
             listOf("uprzejm", "informuj", "czasow", "wyłączeni", "dostaw", "energi", "elektryczn"), "Na chwilę wyłączą prąd."),
         Jargon("Zwracamy się z prośbą o niezaśmiecanie terenu przyległego do budynku.",
-            listOf("zwraca", "prośb", "niezaśmiec", "teren", "przyległ"), "Prosimy nie śmiecić koło bloku.")
+            listOf("zwraca", "prośb", "niezaśmiec", "teren", "przyległ"), "Prosimy nie śmiecić koło bloku."),
+        // „opowiadaj, nie przemawiaj”: strona czynna, liczby zamiast procentów, konkretna osoba zamiast ogólnika
+        Jargon("Cena została obniżona przez nasz sklep o dwadzieścia złotych.",
+            listOf("został", "obniżon", "przez"), "Obniżyliśmy cenę o dwadzieścia złotych.", "strona bierna"),
+        Jargon("Decyzja o zamknięciu basenu została podjęta przez zarząd.",
+            listOf("decyzj", "został", "podjęt", "przez"), "Zarząd zdecydował, że zamknie basen.", "strona bierna"),
+        Jargon("Wnioski są rozpatrywane przez urząd w ciągu trzydziestu dni.",
+            listOf("rozpatryw", "przez", "wnios"), "Urząd odpowie w ciągu miesiąca.", "strona bierna"),
+        Jargon("Przy cenie 900 zł przysługuje Państwu rabat w wysokości 20 procent.",
+            listOf("procent", "przysługuj", "wysokoś", "rabat"), "Zapłacą Państwo 180 zł mniej.", "procenty"),
+        Jargon("Frekwencja na zebraniu wyniosła 30 procent.",
+            listOf("frekwenc", "procent", "wyniosł"), "Przyszedł prawie co trzeci mieszkaniec.", "procenty"),
+        Jargon("Przeciętny mieszkaniec osiedla traci miesięcznie kilka godzin na oczekiwanie na autobus.",
+            listOf("przeciętn", "mieszkaniec", "miesięczn", "oczekiwani"), "Pani Basia z naszego bloku czeka na autobus prawie godzinę w tygodniu.", "ogólnik"),
+        Jargon("Statystyczny klient odwiedza nasz sklep dwa razy w tygodniu.",
+            listOf("statystyczn", "klient", "odwiedza"), "Pan Marek przychodzi do nas we wtorki i w piątki.", "ogólnik")
     )
+
+    /** Podpowiedź do zdania z [JARGON] zależnie od rodzaju. */
+    fun jargonHint(j: Jargon): String = when (j.kind) {
+        "strona bierna" -> "Powiedz, KTO to zrobił: „obniżyliśmy”, a nie „została obniżona przez…”. Strona czynna brzmi żywiej i uczciwiej."
+        "procenty" -> "Zamiast procentów – konkretna kwota albo obraz: „180 zł mniej”, „prawie co trzeci”, „dziewięć na dziesięć”."
+        "ogólnik" -> "Zamiast „przeciętnego mieszkańca” – konkretna osoba z imieniem i jej zwykły dzień. Ludzie słuchają o ludziach."
+        else -> "Krótkie słowa, czasowniki zamiast rzeczowników („zapłacić” zamiast „dokonać płatności”), bez urzędowych zwrotów."
+    }
 
     /** Wylosowany materiał zadania z sekcji „Wystąpienia”: [kind] – styl / rodzaj pytania / zdanie, [q] – pytanie z sali. */
     data class Pub(val kind: Int = 0, val topic: String = "", val q: String = "")
@@ -895,6 +1078,8 @@ object SpontaneousContent {
                 Pub(k, topic, AUDIENCE_TYPES[k].questions.random())
             }
             Task.PLAIN -> Pub(JARGON.indices.filter { it != prev?.kind }.random())
+            Task.STYLES -> Pub(SPEAKER_STYLES.indices.filter { it != prev?.kind }.random(), topic)
+            Task.NUMBERS -> Pub(NUMBER_FACTS.indices.filter { it != prev?.kind }.random())
             else -> Pub(0, topic)
         }
     }
@@ -905,7 +1090,9 @@ object SpontaneousContent {
         Task.CLOSE_STYLE -> "Temat: ${p.topic}\n\nZakończenie: „${CLOSE_STYLES[p.kind].name}”"
         Task.MAIN_MESSAGE -> "Temat:\n${p.topic}\n\n…a na koniec: „Krótko mówiąc…”"
         Task.AUDIENCE_Q -> "Mówiłeś o: ${p.topic}\n\n🙋 „${p.q}”"
-        Task.PLAIN -> "„${JARGON[p.kind].text}”\n\nPowiedz to prosto."
+        Task.PLAIN -> JARGON[p.kind].let { j -> "„${j.text}”\n\n" + if (j.kind == "żargon") "Powiedz to prosto." else "Powiedz to żywiej (${j.kind})." }
+        Task.STYLES -> SPEAKER_STYLES[p.kind].let { st -> "Temat: ${p.topic}\n\nStyl: ${st.icon} ${st.name}" }
+        Task.NUMBERS -> "„${NUMBER_FACTS[p.kind].text}”\n\nPowiedz to tak, żeby było widać."
         else -> ""
     }
 
@@ -915,14 +1102,17 @@ object SpontaneousContent {
         Task.CLOSE_STYLE -> CLOSE_STYLES[p.kind].how + " Zapowiedz koniec („Na koniec…”) i skończ w ciągu 45 sekund."
         Task.MAIN_MESSAGE -> "Mów swobodnie o temacie, a na końcu jedno krótkie zdanie: „Krótko mówiąc, chodzi o to, że…”."
         Task.AUDIENCE_Q -> "${AUDIENCE_TYPES[p.kind].name}: ${AUDIENCE_TYPES[p.kind].tip}"
-        Task.PLAIN -> "Krótkie słowa, czasowniki zamiast rzeczowników („zapłacić” zamiast „dokonać płatności”), bez urzędowych zwrotów."
+        Task.PLAIN -> jargonHint(JARGON[p.kind])
+        Task.STYLES -> SPEAKER_STYLES[p.kind].how
+        Task.NUMBERS -> "Uprość liczbę i dodaj obraz z życia: „…, co oznacza, że…”, „to tak, jakby…”, „prawie co trzeci”."
         else -> ""
     }
 
     /** Tekst do przeczytania przez lektora. */
     fun pubRead(t: Task, p: Pub): String = when (t) {
         Task.AUDIENCE_Q -> p.q
-        Task.PLAIN -> JARGON[p.kind].text + " Powiedz to prosto."
+        Task.PLAIN -> JARGON[p.kind].text + if (JARGON[p.kind].kind == "żargon") " Powiedz to prosto." else " Powiedz to żywiej."
+        Task.NUMBERS -> NUMBER_FACTS[p.kind].text + " Powiedz to tak, żeby było widać."
         else -> pubPrompt(t, p).replace("\n", " ")
     }
 
@@ -932,6 +1122,8 @@ object SpontaneousContent {
         Task.CLOSE_STYLE -> "${p.topic} | zakończenie: ${CLOSE_STYLES[p.kind].name}"
         Task.AUDIENCE_Q -> "${AUDIENCE_TYPES[p.kind].name}: ${p.q}"
         Task.PLAIN -> JARGON[p.kind].text
+        Task.STYLES -> "${p.topic} | styl: ${SPEAKER_STYLES[p.kind].name}"
+        Task.NUMBERS -> NUMBER_FACTS[p.kind].text
         else -> p.topic
     }
 }

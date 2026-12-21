@@ -31,6 +31,11 @@ Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba k
 - Nowe ćwiczenia głosu (od 2.0): szeregi na oddechu, pół wdechu i zdanie, pchanie dłoni, miękki początek;
   w „Dłuższym tekście” znaczniki oddechu „/” i tryb „dużo · głośno · krótko”.
 
+- Od 2.4.0: nowe ćwiczenia dykcji i oddechu (syk z przerwami, rosnące serie, crescendo, ślimak – spiralę prowadzi się myszą,
+  akcent w wyrazie, samogłoski, pary samogłoskowe, rozziew, siatka sylab, ą i ę), w mowie spontanicznej cztery style mówcy,
+  liczby, cecha – zaleta – korzyść, generator metafor i **próba wystąpienia** z własnym planem; „strzały w stopę”
+  i trzy cele mówcy – szczegóły w [android/README.md](../android/README.md).
+
 Ocena ćwiczeń (`VoiceExerciseAnalyzer`, `SpontaneousAnalyzer`) i treści są wspólne z telefonem.
 
 Dane: `%APPDATA%\LepszaMowa` (historia, ustawienia, model rozpoznawania mowy).

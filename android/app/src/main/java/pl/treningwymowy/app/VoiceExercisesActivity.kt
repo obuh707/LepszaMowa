@@ -160,6 +160,12 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     private val pushTakes = ArrayList<ShortArray>()
 
     // --- scenki ---
+    // ćwiczenia z wersji 2.4 (stan i treść wspólne z komputerem) + liczenie od 131, emocje na liczeniu
+    private lateinit var book: BookVoice
+    private var spiralView: SpiralView? = null
+    private var countFrom = 1
+    private var emoCount = false
+
     private var scene = VoiceContent.SCENES.first()
     private var turn = 0
     private var turnRetried = false
@@ -212,6 +218,17 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         exhaleSound = (prefs.getString("exhaleSound", "f") ?: "f").takeIf { it in VoiceContent.EXHALE_SOUNDS } ?: "f"
         puffSound = (prefs.getString("puffSound", "f") ?: "f").takeIf { it in VoiceContent.PUFF_SOUNDS } ?: "f"
         stTempo = runCatching { VoiceContent.StaccatoTempo.valueOf(prefs.getString("stTempo", "CALM") ?: "CALM") }.getOrDefault(VoiceContent.StaccatoTempo.CALM)
+        countFrom = prefs.getInt("countFrom", 1)
+        emoCount = prefs.getBoolean("emoCount", false)
+        book = BookVoice(prefs)
+        book.ui = object : BookUi {
+            override fun speak(text: String) = this@VoiceExercisesActivity.speak(text, UTT_SAMPLE, 0.8f)
+            override fun refresh() { if (state == State.READY || state == State.RESULT) refreshBook() }
+            override fun status(text: String, tone: Tone) = setStatus(text, toneColor(tone))
+            override fun save(task: String, values: Map<String, Double?>, detail: String) {
+                runCatching { SpontaneousHistory.appendGeneric(this@VoiceExercisesActivity, task, values, detail) }
+            }
+        }
 
         buildMenu()
         mainButton.setOnClickListener { onMain() }
@@ -277,7 +294,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     private fun needsModel(e: Exercise) =
         e in setOf(Exercise.COUNT, Exercise.RHYTHM, Exercise.SCENE, Exercise.LONG_READ, Exercise.BREATH_WORDS, Exercise.GROWING,
-            Exercise.WALK, Exercise.PACING, Exercise.FATIGUE, Exercise.SERIES, Exercise.HALF_BREATH, Exercise.CONCENTRATION)
+            Exercise.WALK, Exercise.PACING, Exercise.FATIGUE, Exercise.SERIES, Exercise.HALF_BREATH, Exercise.CONCENTRATION) ||
+            e in BookVoice.NEEDS_MODEL
 
     private fun open(e: Exercise) {
         if (e == Exercise.TWISTERS) {
@@ -371,13 +389,22 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 logoText = t; logoExpected = n
             }
             Exercise.EMOTION -> {
-                emoSentence = VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
+                emoSentence = if (emoCount) VoiceContent.EMOTION_COUNTING else VoiceContent.EMOTION_SENTENCES.filter { it != emoSentence }.random()
                 emoList = VoiceContent.EMOTIONS.shuffled().take(3)
                 emoIdx = 0
                 emoTakes.clear()
             }
-            else -> {}
+            else -> if (book.handles(ex)) book.newContent(ex, next = state != State.MENU)
         }
+    }
+
+    /** Lekkie odświeżenie ćwiczeń z [BookVoice] (opcje, polecenie, podpowiedź) – bez przerywania lektora. */
+    private fun refreshBook() {
+        if (!book.handles(ex)) return
+        buildOptions()
+        prompt.textSize = book.promptSize(ex)
+        prompt.text = book.prompt(ex)
+        if (state == State.READY) setStatus(book.hint(ex), R.color.text_secondary)
     }
 
     private fun chip(label: String, selected: Boolean, onClick: () -> Unit) = Button(this).apply {
@@ -482,7 +509,15 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 options.addView(chip("Strefa: ${zoneTarget.roundToInt()} dB", true) {})
                 options.addView(chip("+ głośniej", false) { setZone(zoneTarget + 2) })
             }
-            else -> {}
+            Exercise.COUNT -> for ((from, label) in listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)"))
+                options.addView(chip(label, countFrom == from) { countFrom = from; prefs.putInt("countFrom", from).apply(); showExercise() })
+            Exercise.EMOTION -> {
+                options.addView(chip("📝 zdanie", !emoCount) { if (emoCount) { emoCount = false; prefs.putBoolean("emoCount", false).apply(); newContent(); showExercise() } })
+                options.addView(chip("🔢 samo liczenie", emoCount) { if (!emoCount) { emoCount = true; prefs.putBoolean("emoCount", true).apply(); newContent(); showExercise() } })
+            }
+            else -> if (book.handles(ex)) book.options(ex).forEach { op ->
+                options.addView(chip(op.label, op.selected) { op.action?.invoke() })
+            }
         }
     }
 
@@ -625,13 +660,14 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         buildOptions()
         updateTempoBar()
         updatePacingBoard()
+        updateSpiralView()
         meter.reset()
         if (ex == Exercise.EMOTION) { emoIdx = 0; emoTakes.clear() }
         if (ex == Exercise.PUSH) { pushIdx = 0; pushTakes.clear() }
         readingGroups = if (ex == Exercise.LONG_READ && (breathMarksOn || clearSpeechOn))
             VoiceContent.breathGroups(readingText.second, if (clearSpeechOn) 5 else 6) else emptyList()
         meter.showPitch = ex in setOf(Exercise.VOWEL, Exercise.GLIDE, Exercise.INTONATION, Exercise.EMOTION,
-            Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS)
+            Exercise.TREMOR, Exercise.MELODIC, Exercise.SINGSONG, Exercise.MEANING, Exercise.PITCH_STEPS) || ex in BookVoice.PITCH
         meter.setZone(if (ex == Exercise.ZONE || ex == Exercise.NOISE) zoneTarget else null)
         (meter.parent as View).layoutParams.height = dp(if (meter.showPitch) 170 else 60)
         (meter.parent as View).requestLayout()
@@ -640,7 +676,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         prompt.gravity = android.view.Gravity.CENTER
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaaaa…"
-            Exercise.COUNT -> "1, 2, 3, 4, 5…"
+            Exercise.COUNT -> if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
             Exercise.SINGSONG -> { prompt.textSize = 18f; "1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)" }
             Exercise.MEANING -> { prompt.textSize = 26f; "„${meaning.first}”  …  „${meaning.second}”\n\npierwsze ${meaning.dim.label}" }
             Exercise.GLIDE -> { prompt.textSize = if (glideSound.vowels.size > 3) 22f else 28f; glideSound.prompt }
@@ -695,6 +731,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             }
             Exercise.CONCENTRATION -> { prompt.textSize = 26f; concGrid.joinToString("\n") { it.joinToString("   ") } }
             Exercise.EMO_VOWEL -> { prompt.textSize = 40f; "${emoV.vowel}\n${emoV.icon} ${emoV.emotion}" }
+            else -> { prompt.textSize = book.promptSize(ex); book.prompt(ex) }
         }
         if (ex in setOf(Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE, Exercise.SERIES)) fitPrompt()
         val best = bestText()
@@ -714,6 +751,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             ex == Exercise.NAME_VOWELS -> "Każdą samogłoskę wydłuż, między nimi krótka przerwa."
             ex == Exercise.CONCENTRATION -> "Czytaj rzędami. Gdy na dole pojawi się pytanie – odpowiedz i wróć do samogłosek."
             ex == Exercise.EMO_VOWEL -> "Jak: ${VoiceContent.EMO_HOW[emoV.emotion]}."
+            ex == Exercise.EMOTION && emoCount -> "Same liczby – cała emocja jest w głosie: melodii, sile i tempie."
+            ex == Exercise.COUNT && countFrom > 1 -> "Dłuższe liczby to dłuższy wydech na każdą. Żebra rozszerzone jak najdłużej."
+            book.handles(ex) -> book.hint(ex)
             else -> "Naciśnij przycisk, gdy będziesz gotowy."
         }, R.color.text_secondary)
         state = State.READY
@@ -774,6 +814,21 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val idx = box.indexOfChild(findViewById(R.id.vPromptScroll))
         box.addView(board, idx + 1)
         pacingBoard = board
+    }
+
+    /** Ślimak pod poleceniem – tylko w ćwiczeniu „Ślimak”. */
+    private fun updateSpiralView() {
+        val box = exercisePanel as LinearLayout
+        spiralView?.let { box.removeView(it) }
+        spiralView = null
+        if (ex != Exercise.SPIRAL) return
+        book.spiral.reset()
+        val v = SpiralView(this, book.spiral).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300))
+        }
+        val idx = box.indexOfChild(findViewById(R.id.vPromptScroll))
+        box.addView(v, idx + 1)
+        spiralView = v
     }
 
     /** Emocja do zagrania (duża) i zdanie, z numerem wersji. */
@@ -888,7 +943,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.SCENE -> if (state == State.SCENE && turn < scene.lines.size) speak(scene.lines[turn].first, UTT_SAMPLE)
                 else speak(ex.instruction, UTT_SAMPLE)
             Exercise.GLIDE -> speak(glideSound.instruction, UTT_SAMPLE)
-            else -> speak(ex.instruction, UTT_SAMPLE)
+            else -> book.sample(ex)?.let { speak(it, UTT_SAMPLE, 0.7f) } ?: speak(ex.instruction, UTT_SAMPLE)
         }
     }
 
@@ -1030,11 +1085,11 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.NAME_VOWELS -> Triple(2_000, 30_000, false)
             Exercise.CONCENTRATION -> Triple(6_000, 90_000, false)
             Exercise.EMO_VOWEL -> Triple(900, 8_000, true)
-            else -> Triple(1_500, 30_000, false)
+            else -> if (book.handles(ex)) book.params(ex) else Triple(1_500, 30_000, false)
         }
         // ćwiczenia z długim, równym dźwiękiem lub szumem oddechu – bez tłumienia szumów telefonu
         val raw = ex in setOf(Exercise.EXHALE, Exercise.PUFFS, Exercise.VOWEL, Exercise.GLIDE, Exercise.TREMOR, Exercise.NOISE,
-            Exercise.PUSH, Exercise.SOFT_ONSET, Exercise.STACCATO, Exercise.NAME_VOWELS, Exercise.EMO_VOWEL)
+            Exercise.PUSH, Exercise.SOFT_ONSET, Exercise.STACCATO, Exercise.NAME_VOWELS, Exercise.EMO_VOWEL) || ex in BookVoice.RAW
         liveDb.clear()
         concShown.clear()
         noiseFloorDb = null
@@ -1042,6 +1097,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         val noSpeech = if (ex == Exercise.NOISE || ex == Exercise.WALK) 30_000 else 10_000
         if (ex == Exercise.NOISE) startNoise()
         if (ex == Exercise.WALK) startAccel()
+        if (book.handles(ex)) book.onRecordStart(ex)
         if (!record(endSilence, maxMs, noSpeech, pitch, unprocessed = raw, onFrameDb = frameHook) { onRecorded(it) }) {
             stopNoise(); stopAccel(); return
         }
@@ -1078,7 +1134,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.NAME_VOWELS -> "🎤 ${VoiceContent.nameVowels(myName).joinToString(" – ")}…"
             Exercise.CONCENTRATION -> "🎤 Czytaj samogłoski rzędami…"
             Exercise.EMO_VOWEL -> "🎤 „${emoV.vowel}” – ${emoV.emotion}…"
-            else -> "🎤 Mów…"
+            else -> if (book.handles(ex)) "🎤 " + book.recordingStatus(ex) else "🎤 Mów…"
         }, R.color.accent)
         tick()
     }
@@ -1122,7 +1178,11 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 val s = ((System.currentTimeMillis() - recordStart) / 1000).toInt()
                 bigNumber.text = "%d:%02d".format(s / 60, s % 60)
             }
-            else -> {}
+            else -> if (book.handles(ex)) book.live(ex, if (speechStart > 0) sinceSpeech else null)?.let { l ->
+                bigNumber.text = l.big
+                l.status?.let { setStatus(it, R.color.accent) }
+                if (l.stop) recorder?.stop()
+            }
         }
         handler.postDelayed({ tick() }, 100)
     }
@@ -1139,6 +1199,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
 
     private fun onRecorded(r: VoiceRecorder.Result) {
         bigNumber.text = ""
+        book.onRecordEnd()
         stopNoise()
         val motion = stopAccel()
         if (recordError(r)) return
@@ -1225,6 +1286,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         ctx.nameVowels = VoiceContent.nameVowels(myName)
         ctx.concAsked = concShown.toList()
         ctx.emoVowel = emoV
+        ctx.countFrom = countFrom
+        if (book.handles(e)) ctx.book = book.snapshot(e)
         if (e == Exercise.PUSH) { pushIdx = 0; pushTakes.clear() }
         if (e == Exercise.WALK) { walkPhase = 0; walkTakes.clear(); walkMotion.clear() }
         worker.execute {

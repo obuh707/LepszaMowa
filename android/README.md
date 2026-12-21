@@ -211,6 +211,38 @@ Menu „Mowy spontanicznej” jest teraz podzielone na sekcje: Podstawy, Mów ja
   ekran, porady do schowka lub pliku), nowe ćwiczenia głosu i znaczniki oddechu, lista kontrolna przed sesją słów i zdań
   (`Checklist.kt`). Lusterko na komputerze otwiera aplikację Kamera Windows (okno obok programu).
 
+## Wersja 2.4.0: dykcja i wystąpienia (pomysły z książek o emisji głosu i o wystąpieniach – tylko mechanika ćwiczeń, treści własne)
+Ćwiczenia głosu (telefon i Windows; ocena wspólna – `BookVoice.kt`, `BookAnalyzer.kt`):
+- **⏯ Syk z przerwami (3 – 5 – 7)** – odcinki „s/sz/f” na jednym wydechu z odliczaniem; sprawdza liczbę odcinków i przerwy.
+- **📈 Rosnące serie: p, pp, ppp…** – serie głoski na jednym wydechu; liczy, do ilu doszedłeś (rekord z historii).
+- **🌊 Crescendo – decrescendo** – głośność rośnie do połowy i opada, wysokość bez zmian.
+- **🐌 Ślimak** – samogłoska wydłużana, a palcem (myszą) prowadzisz po spirali; ile spirali starczyło głosu, równość.
+- **🔊 Akcent w wyrazie: Apa – apA** – trzy wyrazy z akcentem na wskazanej sylabie (głośność i wysokość sylab).
+- **🗨 Powiedz to samogłoskami** – zdanie samymi samogłoskami z zachowaną melodią; rozpiętość tonu.
+- **Pary samogłoskowe: las – lis** – mówienie par z oceną rozpoznawaniem mowy oraz tryb słuchania (lektor mówi, Ty wskazujesz).
+- **Dwie samogłoski obok siebie** (rozziew) – poeta, Maria: obie samogłoski wyraźnie, bez „j” i bez zlewania.
+- **Siatka sylab** – wszystkie spółgłoski w wierszach i kolumnach (pa-pe-pi…, ap-ep…, apa-epe…, pary dźwięczne i bezdźwięczne,
+  zbitki z r/ł, wersja szeptem i szybciej). Drabinka głoski pozostała bez zmian – siatka jest osobnym ćwiczeniem.
+- **Jedna samogłoska zamiast wszystkich** – zdanie wymawiane tylko na „a” (lub sylabami „mowy szyfrowanej”).
+- **Ą i ę – jak je wymówić?** – quiz „jak to się mówi” (dąb → d[om]b) i czytanie słów z nosówkami.
+- **Liczenie od 131** i **emocje na samym liczeniu** – nowe warianty liczenia na oddechu i „Jedno zdanie – różne emocje”.
+- **🌅 Poranne budzenie głosu** – nowa sesja w „Oddech i luz”.
+
+Mowa spontaniczna – nowe zadania w dziale wystąpień:
+- **🎭 Cztery style mówcy** (Dyrektor, Misjonarz, Profesor, Luzak) – zwroty typowe dla stylu i brzmienie (melodia, tempo, wahanie).
+- **🔢 Liczby, które widać** – sucha liczba do przełożenia na obraz („co oznacza, że…”, „prawie co trzeci”), z przykładem.
+- **🎁 Cecha – zaleta – korzyść** i **🪄 Generator metafor** (5 kroków od zasady do anegdoty) – zadania z krokami.
+- **🎤 Próba wystąpienia** – wpisujesz punkty swojego prawdziwego wystąpienia i planowany czas; duże punkty na ekranie,
+  czas każdego punktu, porównanie z planem i z poprzednią próbą.
+- **„Strzały w stopę”** w wynikach wystąpień i wolnego tematu: „chyba”, „w pewnym sensie”, „spróbuję / postaram się”,
+  „nie chcę zanudzać”, „rozumiem…, ale”, przeprosiny na początek – z radą, co powiedzieć zamiast.
+- **„Na koniec…”** – po wyniku: ile mówiłeś od zapowiedzi końca (więcej niż ok. 45 s – uwaga).
+- Nowe plany w „Mów według planu”: kanapka (za – przeciw – za), jak było – jak jest – jak powinno być, fakt – wnioski,
+  lejek (kontakt – potrzeby – korzyści – pytania – zamknięcie), świadectwo, potrzeba – sposób – korzyść.
+- „Prosto zamiast żargonu”: także strona bierna, procenty i ogólniki („przeciętny mieszkaniec”).
+- **Trzy cele mówcy** (Słychać mnie · Rozumieją mnie · Chce się mnie słuchać) – w tygodniowym podsumowaniu i w raporcie testu tygodniowego.
+- Materiały dodatkowe: nowe pola `vowelPairs`, `hiatus`, `nasalWords` ([format](../docs/materialy.md)).
+
 ## Wymagania na telefonie
 - Android 10 lub nowszy.
 - Polski głos syntezy mowy (Ustawienia → Zamiana tekstu na mowę). Aplikacja podpowie, jeśli go brakuje.

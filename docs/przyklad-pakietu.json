@@ -19,5 +19,8 @@
   "melodicPhrases": ["dobrej nocy"],
   "series": [ { "title": "Pory dnia", "items": ["rano", "przedpołudnie", "południe", "popołudnie", "wieczór", "noc"] } ],
   "halfBreath": ["Poproszę kawę z mlekiem."],
-  "softOnset": [ ["Ania", "echo", "obiad", "ulica"] ]
+  "softOnset": [ ["Ania", "echo", "obiad", "ulica"] ],
+  "vowelPairs": [ ["mak", "muk"], ["pas", "pies"] ],
+  "hiatus": ["teatr", "aorta", "na urlopie"],
+  "nasalWords": ["kąpiel", "pięta", "mąka"]
 }

@@ -224,7 +224,20 @@ object VoiceAnalysis {
                 }
                 t in TEENS -> out.add(TEENS.indexOf(t) + 10)
                 t in UNITS -> out.add(UNITS.indexOf(t) + 1)
-                t == "sto" -> out.add(100)
+                t == "sto" -> {
+                    // „sto trzydzieści jeden” = 131
+                    var v = 100
+                    val n1 = w.getOrNull(i + 1)
+                    when {
+                        n1 in TENS -> {
+                            v += (TENS.indexOf(n1) + 2) * 10; i++
+                            if (i + 1 < w.size && w[i + 1] in UNITS) { v += UNITS.indexOf(w[i + 1]) + 1; i++ }
+                        }
+                        n1 in TEENS -> { v += TEENS.indexOf(n1) + 10; i++ }
+                        n1 in UNITS -> { v += UNITS.indexOf(n1) + 1; i++ }
+                    }
+                    out.add(v)
+                }
             }
             i++
         }
@@ -232,12 +245,12 @@ object VoiceAnalysis {
     }
 
     /** Najdłuższy ciąg kolejnych liczb (1, 2, 3, …) – to wynik liczenia. */
-    fun countedUpTo(nums: List<Int>): Int {
+    fun countedUpTo(nums: List<Int>, from: Int = 1): Int {
         var best = 0
-        var expect = 1
+        var expect = from
         var cur = 0
         for (n in nums) {
-            if (n == expect) { cur++; expect++ } else if (n == 1) { cur = 1; expect = 2 }
+            if (n == expect) { cur++; expect++ } else if (n == from) { cur = 1; expect = from + 1 }
             best = maxOf(best, cur)
         }
         return best

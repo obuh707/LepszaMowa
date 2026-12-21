@@ -76,6 +76,10 @@ object VoiceExerciseAnalyzer {
         var nameVowels: List<String> = emptyList()
         var concAsked: List<VoiceContent.ConcQuestion> = emptyList()
         var emoVowel: VoiceContent.EmoVowel = VoiceContent.EMO_VOWELS.first()
+        /** Liczenie na oddechu: od jakiej liczby (1 albo 131 – dłuższe liczby). */
+        var countFrom = 1
+        /** Ćwiczenia z [BookVoice] (wersja 2.4). */
+        var book: BookSnap? = null
     }
 
     /** Cechy melodii pojedynczej samogłoski (półtony względem początku). */
@@ -421,20 +425,22 @@ object VoiceExerciseAnalyzer {
             Exercise.COUNT -> {
                 val hyp = VoskEngine.recognizeFree(pcm)
                 val nums = VoiceAnalysis.numbers(hyp.words)
-                val upTo = VoiceAnalysis.countedUpTo(nums)
+                val from = c.countFrom
+                val upTo = VoiceAnalysis.countedUpTo(nums, from)          // ile kolejnych liczb od „from”
                 val m = SpeechMetrics.compute(raw, words(hyp))
-                o.headline = "Doliczono do $upTo"
-                o.headlineTone = if (upTo >= 15) Tone.GOOD else if (upTo >= 8) Tone.WARN else Tone.BAD
+                o.headline = if (from == 1) "Doliczono do $upTo" else if (upTo > 0) "Od $from do ${from + upTo - 1} – $upTo liczb" else "Nie usłyszałem liczb od $from"
+                o.headlineTone = if (upTo >= (if (from == 1) 15 else 10)) Tone.GOOD else if (upTo >= (if (from == 1) 8 else 5)) Tone.WARN else Tone.BAD
                 o.card("Rozpoznane", nums.joinToString(", ").ifEmpty { "—" },
                     if (nums.size > upTo) "Część liczb była niewyraźna lub pominięta." else "Wszystkie liczby po kolei.",
                     if (nums.size > upTo) Tone.WARN else Tone.GOOD)
+                if (from > 1) o.card("Dłuższe liczby", "od $from", "Każda liczba ma kilka sylab – to trudniejszy trening wydechu. Żebra jak najdłużej rozszerzone, schodzą powoli.", Tone.TEXT)
                 m.fadeDb?.let {
                     o.card("Słabnięcie głosu", "%.1f dB".format(it),
                         if (it > 5) "Ostatnie liczby były dużo ciszej – lepiej zakończyć wcześniej, ale głośno." else "Głos równy do końca.",
                         if (it > 5) Tone.WARN else Tone.GOOD)
                 }
                 o.values = mapOf("count" to upTo.toDouble(), "fade" to m.fadeDb, "loudness" to m.loudnessDb)
-                o.detail = "do $upTo"
+                o.detail = if (from == 1) "do $upTo" else "od $from: $upTo liczb"
             }
             Exercise.LONG_READ -> {
                 val hyp = VoskEngine.recognizeFree(pcm)
@@ -975,7 +981,7 @@ object VoiceExerciseAnalyzer {
                 o.values = mapOf("hit" to if (hit) 100.0 else 0.0)
                 o.detail = "${c.emoVowel.vowel} – $target → ${best.first}"
             }
-            else -> return null
+            else -> return BookAnalyzer.analyze(app, c, pcm, raw, o)
         }
         return o
     }

@@ -29,7 +29,10 @@ object Materials {
         HALF_BREATH("halfBreath", "Pół wdechu i zdanie"),
         SOFT_ONSET("softOnset", "Miękki początek głosu"),
         QUESTIONS("questions", "Mowa spontaniczna – pytania otwarte"),
-        VOWEL_ROWS("vowelRows", "Samogłoski: staccato i legato – zestawy rzędów")
+        VOWEL_ROWS("vowelRows", "Samogłoski: staccato i legato – zestawy rzędów"),
+        VOWEL_PAIRS("vowelPairs", "Pary samogłoskowe (las – lis)"),
+        HIATUS("hiatus", "Dwie samogłoski obok siebie (rozziew)"),
+        NASALS("nasalWords", "Ą i ę – słowa z nosówkami")
     }
 
     /** Dodatki do drabinki: do istniejącej głoski (sound = r, l, s, sz, si, kg, pb) albo nowa głoska (z title). */
@@ -53,7 +56,10 @@ object Materials {
         val halfBreath: List<String>,
         val softOnset: List<List<String>>,
         val questions: List<String> = emptyList(),
-        val vowelRows: List<VoiceContent.VowelRowSet> = emptyList()
+        val vowelRows: List<VoiceContent.VowelRowSet> = emptyList(),
+        val vowelPairs: List<Pair<String, String>> = emptyList(),
+        val hiatus: List<String> = emptyList(),
+        val nasalWords: List<String> = emptyList()
     ) {
         /** Ile pozycji pakiet ma dla danego ćwiczenia. */
         fun count(t: Target): Int = when (t) {
@@ -71,6 +77,9 @@ object Materials {
             Target.SOFT_ONSET -> softOnset.size
             Target.QUESTIONS -> questions.size
             Target.VOWEL_ROWS -> vowelRows.sumOf { it.rows.size }
+            Target.VOWEL_PAIRS -> vowelPairs.size
+            Target.HIATUS -> hiatus.size
+            Target.NASALS -> nasalWords.size
         }
 
         val targets: List<Target> get() = Target.values().filter { count(it) > 0 }
@@ -89,6 +98,9 @@ object Materials {
                 Target.SOFT_ONSET -> "${softOnset.size} grup (miękki start)"
                 Target.QUESTIONS -> "${questions.size} pytań"
                 Target.VOWEL_ROWS -> "${vowelRows.size} zest. samogłosek"
+                Target.VOWEL_PAIRS -> "${vowelPairs.size} par samogłoskowych"
+                Target.HIATUS -> "${hiatus.size} wyr. z rozziewem"
+                Target.NASALS -> "${nasalWords.size} słów z ą/ę"
             }
         }
     }
@@ -112,6 +124,16 @@ object Materials {
             if (rows.isEmpty()) null else VoiceContent.VowelRowSet("ext:$id:$i", "📚 " + s.optString("title").ifBlank { "Zestaw ${i + 1}" },
                 s.optString("how").trim(), rows)
         }
+
+    /** Pary słów: [["las", "lis"], …] – bez pustych i bez par z tym samym słowem. */
+    private fun JSONObject.pairs(key: String): List<Pair<String, String>> {
+        val a = optJSONArray(key) ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val p = a.optJSONArray(i) ?: return@mapNotNull null
+            val x = p.optString(0, "").trim(); val y = p.optString(1, "").trim()
+            if (x.isEmpty() || y.isEmpty() || x.equals(y, ignoreCase = true)) null else x to y
+        }
+    }
 
     private fun slug(s: String) = s.lowercase()
         .map { c -> when (c) { 'ą' -> 'a'; 'ć' -> 'c'; 'ę' -> 'e'; 'ł' -> 'l'; 'ń' -> 'n'; 'ó' -> 'o'; 'ś' -> 's'; 'ź', 'ż' -> 'z'; else -> c } }
@@ -168,7 +190,8 @@ object Materials {
         }
         val pack = Pack(id, title, o.optString("author").trim(), o.optString("note").trim(), sets, ladder,
             o.strings("twisters"), reading, o.strings("emotionSentences"), o.strings("melodicPhrases"), series,
-            o.strings("halfBreath"), soft, o.strings("questions"), vowelRowSets(o, id))
+            o.strings("halfBreath"), soft, o.strings("questions"), vowelRowSets(o, id),
+            o.pairs("vowelPairs"), o.strings("hiatus"), o.strings("nasalWords").filter { w -> w.any { it in "ąęĄĘ" } })
         if (pack.targets.isEmpty()) throw IllegalArgumentException("Pakiet „$title” nie zawiera żadnych materiałów do ćwiczeń.")
         return pack
     }
@@ -264,4 +287,7 @@ object Materials {
     fun ladder(): List<LadderExtra> = active(Target.LADDER).flatMap { it.ladder }
     fun questions(): List<String> = active(Target.QUESTIONS).flatMap { it.questions }
     fun vowelRows(): List<VoiceContent.VowelRowSet> = active(Target.VOWEL_ROWS).flatMap { it.vowelRows }
+    fun vowelPairs(): List<Pair<String, String>> = active(Target.VOWEL_PAIRS).flatMap { it.vowelPairs }
+    fun hiatus(): List<String> = active(Target.HIATUS).flatMap { it.hiatus }
+    fun nasalWords(): List<String> = active(Target.NASALS).flatMap { it.nasalWords }
 }

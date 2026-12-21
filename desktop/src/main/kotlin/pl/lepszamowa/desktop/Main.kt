@@ -2,6 +2,7 @@ package pl.lepszamowa.desktop
 
 import com.formdev.flatlaf.FlatLightLaf
 import pl.treningwymowy.app.Materials
+import pl.treningwymowy.app.SpeakerGoals
 import pl.treningwymowy.app.SpontaneousHistory
 import java.awt.BorderLayout
 import java.awt.CardLayout
@@ -150,6 +151,8 @@ class HomeScreen(private val win: MainWindow) : JPanel(BorderLayout()) {
                 days >= 7 -> "Czas na test tygodniowy!"
                 else -> "Kolejny test tygodniowy za ${7 - days} ${if (7 - days == 1) "dzień" else "dni"}."
             })
+            val goals = runCatching { SpeakerGoals.lines(SpontaneousHistory.load(App)) }.getOrDefault(emptyList())
+            if (goals.isNotEmpty()) append("\n" + goals.joinToString("   ·   "))
         })
         val notes = ArrayList<String>()
         if (ModelState.message.isNotEmpty()) notes += ModelState.message

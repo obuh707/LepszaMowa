@@ -38,7 +38,8 @@ object SpeechLlm {
         Task.YES_AND, Task.SMALL_TALK, Task.OPEN_QUESTION, Task.CALM_REPLY,
         Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH,
         Task.NAME, Task.JOIN, Task.GOODBYE,
-        Task.WORD_INJECT, Task.STORY_START, Task.MORAL, Task.SIMILAR, Task.FLOW, Task.EXPLAIN, Task.COMPLIMENT, Task.PRAISE
+        Task.WORD_INJECT, Task.STORY_START, Task.MORAL, Task.SIMILAR, Task.FLOW, Task.EXPLAIN, Task.COMPLIMENT, Task.PRAISE,
+        Task.STYLES, Task.NUMBERS, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL
     )
 
     /** Najmniej słów, przy których analiza ma sens. */
@@ -199,6 +200,21 @@ object SpeechLlm {
             Task.SMALL_TALK -> append("Rozmówca zagaduje: „${a.header}”\n")
             Task.OPEN_QUESTION -> append("Pytanie zamknięte do zamiany na otwarte: „${a.header}”\n")
             Task.OPENING, Task.SENSES -> append("Temat: ${a.header}\n")
+            Task.STYLES -> (a.pub ?: SpontaneousContent.Pub()).let { p -> val s = SpontaneousContent.SPEAKER_STYLES[p.kind]
+                append("Ćwiczenie stylów mówcy. Temat: „${p.topic}”. Styl: ${s.name} – ${s.how}\n" +
+                    "Style to: Dyrektor (przekonany, rzeczowy), Misjonarz (przekonany, emocjonalny), Profesor (dystans, rzeczowy), Luzak (dystans, na luzie). " +
+                    "W polu task oceń, czy wypowiedź wyraźnie brzmi jak podany styl (dobór słów, budowa zdań).\n") }
+            Task.NUMBERS -> (a.pub ?: SpontaneousContent.Pub()).let { p -> val f = SpontaneousContent.NUMBER_FACTS[p.kind]
+                append("Sucha informacja z liczbą: „${f.text}”. Osoba ma ją powiedzieć tak, żeby słuchacz ją „zobaczył”: zaokrąglić, " +
+                    "przeliczyć na coś bliskiego i dodać porównanie z codzienności. Przykład: „${f.example}”.\n" +
+                    "W polu task oceń, czy liczba ma obraz i czy obliczenia się zgadzają.\n") }
+            Task.FEATURE -> append("Rzecz i odbiorca: ${a.header.replace("\n", " ")}\nKroki: cecha → zaleta → korzyść dla tej osoby. " +
+                "W polu task oceń, czy korzyść jest konkretna i dotyczy tej osoby (a nie powtarza cechy).\n")
+            Task.METAPHOR -> append("Zasada do zobrazowania: „${a.header}”. Kroki: ${a.steps.joinToString(" → ")}.\n" +
+                "W polu task oceń, czy powstała trafna, obrazowa metafora lub anegdota, która oddaje tę zasadę.\n")
+            Task.REHEARSAL -> append("Próba prawdziwego wystąpienia: „${a.header}”. Punkty planu: ${a.steps.joinToString(" → ")}. " +
+                "Planowany czas: ${a.targetMin} min.\nOceń, czy wystąpienie realizuje punkty po kolei, ma mocny początek i wyraźne zakończenie. " +
+                "Podaj konkretne poprawki zdań z transkrypcji.\n")
             else -> if (a.header.isNotEmpty()) append("Treść zadania: ${a.header}\n")
         }
     }
