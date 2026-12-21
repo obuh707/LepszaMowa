@@ -901,8 +901,9 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     // ------------------------------------------------------------ TTS / wzorzec
 
     override fun onInit(s: Int) {
-        if (s != TextToSpeech.SUCCESS) return
+        if (s != TextToSpeech.SUCCESS) { LectorVoiceDialog.logInit(this, "Ćwiczenia głosu", s); return }
         val r = tts.setLanguage(Locale("pl", "PL"))
+        LectorVoiceDialog.logInit(this, "Ćwiczenia głosu", s, r)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return
         tts.setSpeechRate(0.9f)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

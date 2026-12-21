@@ -27,7 +27,11 @@ object Piper {
         val vits = OfflineTtsVitsModelConfig.builder().setModel(p.model).setTokens(p.tokens).setDataDir(p.dataDir).build()
         val model = OfflineTtsModelConfig.builder().setVits(vits)
             .setNumThreads(maxOf(1, minOf(4, Runtime.getRuntime().availableProcessors() - 1))).setDebug(false).build()
-        val t = OfflineTts(OfflineTtsConfig.builder().setModel(model).setMaxNumSentences(2).build())
+        val t0 = System.currentTimeMillis()
+        val t = try { OfflineTts(OfflineTtsConfig.builder().setModel(model).setMaxNumSentences(2).build()) } catch (e: Throwable) {
+            PiperVoices.log(App, "Nie wczytano głosu ${v.id}: ${PiperVoices.describe(e)}"); throw e
+        }
+        PiperVoices.log(App, "Wczytano głos ${v.id} (${System.currentTimeMillis() - t0} ms)")
         tts = t; loadedId = v.id
         return t
     }
@@ -54,14 +58,20 @@ object Piper {
             if (i > 0) pcm.write(ByteArray(r * 2 * 120 / 1000))   // 120 ms ciszy
             pcm.write(PiperVoices.toPcm16(s, p.gain))
         }
-        return play(pcm.toByteArray(), rate, my)
+        if (pcm.size() == 0) PiperVoices.log(App, "Piper: synteza nie dała dźwięku")
+        val ok = play(pcm.toByteArray(), rate, my)
+        if (!logged) { logged = true; PiperVoices.log(App, "Piper: pierwsze odtworzenie ${pcm.size() / 2} próbek, $rate Hz" + if (ok) "" else " (przerwane)") }
+        return ok
     }
+    @Volatile private var logged = false
 
     class Part(val text: String, val speed: Float = 1f, val pitch: Float = 1f, val gain: Float = 1f)
 
     private fun play(bytes: ByteArray, rate: Int, my: Int): Boolean {
         val fmt = AudioFormat(rate.toFloat(), 16, 1, true, false)
-        val l = AudioSystem.getSourceDataLine(fmt)
+        val l = try { AudioSystem.getSourceDataLine(fmt) } catch (e: Throwable) {
+            PiperVoices.log(App, "Piper: brak wyjścia dźwięku Java ($rate Hz): ${PiperVoices.describe(e)}"); throw e
+        }
         l.open(fmt, rate)          // ok. 0,5 s bufora
         line = l
         try {
