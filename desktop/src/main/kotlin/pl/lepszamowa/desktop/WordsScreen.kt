@@ -76,7 +76,7 @@ class WordsScreen(
     private val stressRow = Compact(WrapLayout(java.awt.FlowLayout.CENTER, 6, 4)).apply { isOpaque = false; alignmentX = Component.CENTER_ALIGNMENT }
 
     private val progress = JLabel(" ").apply { font = Fonts.plain(16); foreground = Palette.textSecondary }
-    private val itemLabel = WrapLabel(" ").apply {
+    private val itemLabel: WrapLabel = WrapLabel(" ").apply {
         horizontalAlignment = SwingConstants.CENTER; maxWidth = 1100; fallbackWidth = 900; font = Fonts.bold(48); foreground = Palette.text
         // wysokość zależy od szerokości kolumny – przelicz po zmianie rozmiaru, żeby zawinięte zdanie nie było ucięte
         addComponentListener(object : java.awt.event.ComponentAdapter() {
@@ -86,7 +86,7 @@ class WordsScreen(
     }
 
     /** Po zmianie tekstu albo szerokości: przelicz wysokość zdania, gdy kolumna zna już swoją szerokość. */
-    private fun relayoutItem() = javax.swing.SwingUtilities.invokeLater {
+    private fun relayoutItem(): Unit = javax.swing.SwingUtilities.invokeLater {
         itemLabel.invalidate(); itemLabel.parent?.invalidate(); body.revalidate(); body.repaint()
     }
     private val status = WrapLabel(" ").apply { horizontalAlignment = SwingConstants.CENTER; maxWidth = 1100; font = Fonts.plain(19); foreground = Palette.textSecondary }
