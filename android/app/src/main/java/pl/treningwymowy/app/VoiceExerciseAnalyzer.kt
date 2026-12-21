@@ -71,6 +71,7 @@ object VoiceExerciseAnalyzer {
         var pushTakes: List<ShortArray> = emptyList()
         var softWords: List<String> = emptyList()
         var stRow: List<String> = listOf("a", "e", "i", "o", "u", "y")
+        var breathSound = "f"
         var stTempo: VoiceContent.StaccatoTempo = VoiceContent.StaccatoTempo.CALM
         var nameVowels: List<String> = emptyList()
         var concAsked: List<VoiceContent.ConcQuestion> = emptyList()
@@ -659,18 +660,20 @@ object VoiceExerciseAnalyzer {
                 o.card("Słabnięcie", "%.1f dB".format(v.dropDb),
                     if (v.dropDb > 8) "Pod koniec wydech mocno słabł – zostaw sobie małą rezerwę powietrza." else "Wydech utrzymany do końca.",
                     if (v.dropDb > 8) Tone.WARN else Tone.GOOD)
+                if (c.breathSound in VoiceContent.VOICED_SOUNDS) o.card("Głoska z głosem", "„${c.breathSound}”",
+                    "Połóż dłoń na klatce piersiowej albo na czubku głowy – poczuj drgania. Gardło luźne, bez ściskania.", Tone.TEXT)
                 o.values = mapOf("duration" to v.durationSec, "loudnessSd" to v.loudnessSdDb, "drop" to v.dropDb)
-                o.detail = "%.1f s".format(v.durationSec)
+                o.detail = "%s: %.1f s".format(c.breathSound, v.durationSec)
             }
             Exercise.PUFFS -> {
                 val d = VoiceAnalysis.ddk(raw) ?: return null
                 o.headline = "Krótkich wydechów: ${d.syllables}"
                 o.headlineTone = if (d.syllables >= 15) Tone.GOOD else Tone.WARN
                 o.card("Tempo", "%.1f na sekundę".format(d.rate),
-                    "Zmieniaj długość wydechów – raz krótko, raz dłużej. Brzuch powinien pracować przy każdym „f”.",
+                    "Zmieniaj długość wydechów – raz krótko, raz dłużej. Brzuch powinien pracować przy każdym „${c.breathSound}”.",
                     Tone.GOOD)
                 o.values = mapOf("puffs" to d.syllables.toDouble(), "rate" to d.rate)
-                o.detail = "${d.syllables} wydechów"
+                o.detail = "${c.breathSound}: ${d.syllables} wydechów"
             }
             Exercise.BREATH_WORDS -> {
                 val list = RelaxContent.BREATH_WORDS

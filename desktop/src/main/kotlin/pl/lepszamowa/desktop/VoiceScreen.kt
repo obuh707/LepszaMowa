@@ -94,6 +94,8 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
     private var stTempo = runCatching { VoiceContent.StaccatoTempo.valueOf(prefs.getString("stTempo", "CALM") ?: "CALM") }
         .getOrDefault(VoiceContent.StaccatoTempo.CALM)
     private var stStep = 0
+    private var exhaleSound = (prefs.getString("exhaleSound", "f") ?: "f").takeIf { it in VoiceContent.EXHALE_SOUNDS } ?: "f"
+    private var puffSound = (prefs.getString("puffSound", "f") ?: "f").takeIf { it in VoiceContent.PUFF_SOUNDS } ?: "f"
     private var stRow: List<String> = VoiceContent.staccatoRow(VoiceContent.vowelRowSet(stSetKey), 0)
     private var myName = prefs.getString("myName", "") ?: ""
     private var concGrid = VoiceContent.concentrationGrid()
@@ -353,6 +355,11 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.SOFT_ONSET -> VoiceContent.SOFT_ONSET_SETS.forEachIndexed { i, set ->
                 options.add(chip(set.take(2).joinToString(", ") + "…", i == softIdx) { softIdx = i; showExercise() })
             }
+            Exercise.EXHALE -> VoiceContent.EXHALE_SOUNDS.forEach { s ->
+                options.add(chip(s + if (s in VoiceContent.VOICED_SOUNDS) " (z głosem)" else "", s == exhaleSound) {
+                    exhaleSound = s; prefs.edit().putString("exhaleSound", s).apply(); showExercise() }) }
+            Exercise.PUFFS -> VoiceContent.PUFF_SOUNDS.forEach { s ->
+                options.add(chip(s, s == puffSound) { puffSound = s; prefs.edit().putString("puffSound", s).apply(); showExercise() }) }
             Exercise.STACCATO -> {
                 VoiceContent.vowelRowSets().forEach { s -> options.add(chip(s.title, s.key == stSetKey) {
                     stSetKey = s.key; stStep = 0; prefs.edit().putString("stSet", s.key).apply()
@@ -410,8 +417,8 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
                 escape(arrows(glideSound.prompt)).replace("\n", "<br>") + "</div></html>" }
             Exercise.FATIGUE -> "1, 2, 3 … 50"
-            Exercise.EXHALE -> "fffffffff…"
-            Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
+            Exercise.EXHALE -> VoiceContent.exhalePrompt(exhaleSound)
+            Exercise.PUFFS -> VoiceContent.puffPrompt(puffSound)
             Exercise.DDK -> ddkVariant
             Exercise.LOGOTOMY -> logo.first
             Exercise.INTONATION -> "<html><span style='font-size:14pt;color:${Palette.hex(Palette.accent)}'>" +
@@ -585,8 +592,8 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.ZONE -> "Czytaj – trzymaj pasek w zielonym polu. Stop na końcu."
             Exercise.LONG_READ -> "Czytaj cały tekst – naciśnij Stop na końcu."
             Exercise.BREATH_WORDS -> "Weź wdech i czytaj na jednym oddechu…"
-            Exercise.EXHALE -> "Wdech nosem i długie, równe „ffff”…"
-            Exercise.PUFFS -> "Krótkie wydechy przez 10 sekund…"
+            Exercise.EXHALE -> "Wdech nosem i długie, równe „${exhaleSound.repeat(3)}”…"
+            Exercise.PUFFS -> "Krótkie wydechy na „$puffSound” przez 10 sekund…"
             Exercise.LOGOTOMY -> "Czytaj sylaby – każdą osobno, równo…"
             Exercise.EMOTION -> "Powiedz zdanie ${emoList[emoTakes.size].first}…"
             Exercise.TREMOR -> "Spokojne, równe „aaaa”…"
@@ -689,6 +696,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         ctx.pushTakes = ArrayList(pushTakes)
         ctx.softWords = VoiceContent.SOFT_ONSET_SETS[softIdx]
         ctx.stRow = stRow
+        ctx.breathSound = if (ex == Exercise.PUFFS) puffSound else exhaleSound
         ctx.stTempo = stTempo
         ctx.nameVowels = VoiceContent.nameVowels(myName)
         ctx.concAsked = concShown.toList()

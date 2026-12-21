@@ -15,9 +15,9 @@ object VoiceContent {
 
     enum class Exercise(val title: String, val icon: String, val instruction: String, val section: String) {
         EXHALE("Długi wydech – świeca", "🕯",
-            "Trzymaj telefon ok. 20 cm od ust. Weź szybki wdech nosem i wydychaj na „ffff” jak najdłużej i jak najrówniej – pasek ma się nie chwiać.", "breath"),
+            "Trzymaj telefon ok. 20 cm od ust. Weź szybki wdech nosem i wydychaj na wybranej głosce (np. „ffff”, „ssss”) jak najdłużej i jak najrówniej – pasek ma się nie chwiać. Głoski z głosem (w, z, ż, m) ćwiczą też rezonans – poczuj drgania.", "breath"),
         PUFFS("Migający płomień", "🔥",
-            "Dmuchaj krótkimi wydechami „f! f! fff! f!” – raz krótko, raz dłużej, jakbyś poruszał płomieniem świecy. Przez 10 sekund.", "breath"),
+            "Dmuchaj krótkimi wydechami na wybranej głosce („f! f! fff! f!”) – raz krótko, raz dłużej, jakbyś poruszał płomieniem świecy. Przez 10 sekund. Brzuch pracuje przy każdym wydechu.", "breath"),
         BREATH_WORDS("Ile słów na jednym oddechu", "🌬",
             "Weź głęboki wdech i czytaj słowa po kolei na jednym wydechu, bez dobierania powietrza. Gdy zabraknie tchu – po prostu przestań.", "breath"),
         GROWING("Rosnące zdanie", "🪜",
@@ -588,4 +588,14 @@ object VoiceContent {
         "zdziwienie" to "wyraźnie w górę na końcu",
         "podziw" to "długo, zaczynasz wysoko i powoli opadasz"
     )
+
+    // ------------------------------------------------- głoski do ćwiczeń oddechowych
+
+    val EXHALE_SOUNDS = listOf("f", "s", "sz", "ś", "h", "w", "z", "ż", "m")
+    val PUFF_SOUNDS = listOf("f", "s", "sz", "p", "t", "k", "m")
+    val VOICED_SOUNDS = setOf("w", "z", "ż", "m")
+    private val PLOSIVES = setOf("p", "t", "k")
+
+    fun exhalePrompt(s: String) = s.repeat(if (s.length > 1) 5 else 9) + "…"
+    fun puffPrompt(s: String) = if (s in PLOSIVES) "$s!  $s!  $s!  $s!  $s!" else "$s!  $s!  ${s.repeat(3)}!  $s!  ${s.repeat(4)}!"
 }

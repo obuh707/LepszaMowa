@@ -148,6 +148,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     private var stSetKey = "six"
     private var stTempo = VoiceContent.StaccatoTempo.CALM
     private var stStep = 0
+    private var exhaleSound = "f"
+    private var puffSound = "f"
     private var stRow: List<String> = listOf("a", "e", "i", "o", "u", "y")
     private var myName = ""
     private var concGrid = VoiceContent.concentrationGrid()
@@ -207,6 +209,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         halfIdx = prefs.getInt("halfIdx", 0).coerceIn(0, VoiceContent.HALF_BREATH_PHRASES.size - 1)
         myName = prefs.getString("myName", "") ?: ""
         stSetKey = prefs.getString("stSet", "six") ?: "six"
+        exhaleSound = (prefs.getString("exhaleSound", "f") ?: "f").takeIf { it in VoiceContent.EXHALE_SOUNDS } ?: "f"
+        puffSound = (prefs.getString("puffSound", "f") ?: "f").takeIf { it in VoiceContent.PUFF_SOUNDS } ?: "f"
         stTempo = runCatching { VoiceContent.StaccatoTempo.valueOf(prefs.getString("stTempo", "CALM") ?: "CALM") }.getOrDefault(VoiceContent.StaccatoTempo.CALM)
 
         buildMenu()
@@ -446,6 +450,14 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.SOFT_ONSET -> VoiceContent.SOFT_ONSET_SETS.forEachIndexed { i, set ->
                 options.addView(chip(set.take(2).joinToString(", ") + "…", i == softIdx) { softIdx = i; showExercise() })
             }
+            Exercise.EXHALE -> VoiceContent.EXHALE_SOUNDS.forEach { s ->
+                options.addView(chip(s + if (s in VoiceContent.VOICED_SOUNDS) " (z głosem)" else "", s == exhaleSound) {
+                    exhaleSound = s; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("exhaleSound", s).apply(); showExercise() })
+            }
+            Exercise.PUFFS -> VoiceContent.PUFF_SOUNDS.forEach { s ->
+                options.addView(chip(s, s == puffSound) {
+                    puffSound = s; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("puffSound", s).apply(); showExercise() })
+            }
             Exercise.STACCATO -> {
                 VoiceContent.vowelRowSets().forEach { s ->
                     options.addView(chip(s.title, s.key == stSetKey) {
@@ -651,8 +663,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 prompt.gravity = android.view.Gravity.START
                 breathWordsPrompt(-1)
             }
-            Exercise.EXHALE -> "fffffffff…"
-            Exercise.PUFFS -> "f!  f!  fff!  f!  ffff!"
+            Exercise.EXHALE -> VoiceContent.exhalePrompt(exhaleSound)
+            Exercise.PUFFS -> VoiceContent.puffPrompt(puffSound)
             Exercise.GROWING -> {
                 prompt.textSize = 21f
                 prompt.gravity = android.view.Gravity.START
@@ -1051,8 +1063,8 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.ZONE -> "🎤 Czytaj – trzymaj wskaźnik w zielonej strefie"
             Exercise.LONG_READ -> "🎤 Czytaj cały tekst – naciśnij Stop na końcu"
             Exercise.BREATH_WORDS -> "🎤 Weź wdech i czytaj na jednym oddechu…"
-            Exercise.EXHALE -> "🎤 Wdech nosem i długie, równe „ffff”…"
-            Exercise.PUFFS -> "🎤 Krótkie wydechy przez 10 sekund…"
+            Exercise.EXHALE -> "🎤 Wdech nosem i długie, równe „${exhaleSound.repeat(3)}”…"
+            Exercise.PUFFS -> "🎤 Krótkie wydechy na „$puffSound” przez 10 sekund…"
             Exercise.LOGOTOMY -> "🎤 Czytaj sylaby – każdą osobno, równo…"
             Exercise.EMOTION -> "🎤 Powiedz zdanie ${emoList[emoIdx].first}…"
             Exercise.TREMOR -> "🎤 Spokojne, równe „aaaa”…"
@@ -1208,6 +1220,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         ctx.pushTakes = ArrayList(pushTakes)
         ctx.softWords = VoiceContent.SOFT_ONSET_SETS[softIdx]
         ctx.stRow = stRow
+        ctx.breathSound = if (ex == Exercise.PUFFS) puffSound else exhaleSound
         ctx.stTempo = stTempo
         ctx.nameVowels = VoiceContent.nameVowels(myName)
         ctx.concAsked = concShown.toList()
