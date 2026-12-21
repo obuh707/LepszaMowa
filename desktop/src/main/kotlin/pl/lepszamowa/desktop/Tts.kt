@@ -62,7 +62,11 @@ object Tts {
         Thread {
             val r = runCatching { Piper.speakParts(pv, parts) }
             r.onSuccess { finished -> if (finished) onDone() }
-                .onFailure { if (polishVoice != null && isWindows) fallback() else onDone() }
+                .onFailure { e ->
+                    PiperVoices.log(App, "Piper (${pv.id}) nie zadziałał: ${PiperVoices.describe(e)}" +
+                        if (polishVoice != null && isWindows) " – czyta głos Windows" else "")
+                    if (polishVoice != null && isWindows) fallback() else onDone()
+                }
         }.apply { isDaemon = true }.start()
     }
 

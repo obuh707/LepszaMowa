@@ -35,6 +35,31 @@ object PiperVoices {
     )
 
     /** Zdanie do próbki głosu. */
+    // ------------------------------------------------------------ dziennik lektora (diagnostyka)
+
+    /** Plik z dziennikiem lektora Piper – ostatnie wpisy, do sprawdzania, czemu głos milczy. */
+    fun logFile(ctx: Context) = File(ctx.filesDir, "lektor.log")
+
+    @Synchronized
+    fun log(ctx: Context, msg: String) {
+        runCatching {
+            val f = logFile(ctx)
+            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+            val lines = (if (f.exists()) f.readLines() else emptyList()).takeLast(300) + "$time  $msg"
+            f.writeText(lines.joinToString("\n") + "\n")
+        }
+    }
+
+    /** Ostatnie wpisy dziennika (do pokazania w okienku). */
+    fun logTail(ctx: Context, n: Int = 12): String =
+        runCatching { logFile(ctx).takeIf { it.exists() }?.readLines()?.takeLast(n)?.joinToString("\n") }.getOrNull().orEmpty()
+
+    /** Opis błędu do dziennika: klasa, komunikat i przyczyna. */
+    fun describe(e: Throwable): String = buildString {
+        append(e.javaClass.simpleName); e.message?.let { append(": ").append(it) }
+        e.cause?.let { c -> append(" ← ").append(c.javaClass.simpleName); c.message?.let { append(": ").append(it) } }
+    }
+
     const val SAMPLE = "Dzień dobry! Tak brzmi mój głos. Przeczytaj ze mną kilka słów."
 
     private const val PREFS = "piper"

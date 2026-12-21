@@ -23,6 +23,15 @@ object LectorVoiceDialog {
     /** Pakiet silnika do TextToSpeech(...): nasz silnik Piper, gdy wybrano pobrany głos; null = domyślny systemowy. */
     fun engine(ctx: Context): String? = if (PiperVoices.selected(ctx) != null) ctx.packageName else null
 
+    /** Zapis do dziennika lektora, gdy uruchomienie syntezy z głosem Piper się nie powiodło. */
+    fun logInit(ctx: Context, where: String, status: Int, language: Int? = null) {
+        if (engine(ctx) == null) return
+        if (status != android.speech.tts.TextToSpeech.SUCCESS) PiperVoices.log(ctx, "$where: silnik Piper nie wystartował (status $status)")
+        else if (language != null && language < android.speech.tts.TextToSpeech.LANG_AVAILABLE)
+            PiperVoices.log(ctx, "$where: silnik Piper odrzucił język polski (kod $language)")
+        else if (language != null) PiperVoices.log(ctx, "$where: silnik Piper gotowy")
+    }
+
     fun show(act: Activity, onChange: () -> Unit) {
         val handler = Handler(Looper.getMainLooper())
         val d = act.resources.displayMetrics.density
@@ -77,11 +86,26 @@ object LectorVoiceDialog {
                         })
                         row.addView(text("  pobieram… $pct%", 14f, true))
                     }
-                    inst -> row.addView(smallButton("Usuń") {
+                    inst -> {
+                        row.addView(smallButton("Sprawdź") {
+                            val wait = AlertDialog.Builder(act).setMessage("Sprawdzam głos ${v.name}…").setCancelable(false).show()
+                            Thread {
+                                val res = PiperEngine.test(act, v)
+                                handler.post {
+                                    runCatching { wait.dismiss() }
+                                    if (act.isFinishing) return@post
+                                    AlertDialog.Builder(act).setTitle("Głos ${v.name}")
+                                        .setMessage(res + "\n\nOstatnie wpisy dziennika lektora:\n" + PiperVoices.logTail(act).ifEmpty { "(pusto)" })
+                                        .setPositiveButton("OK", null).show()
+                                }
+                            }.start()
+                        })
+                        row.addView(smallButton("Usuń") {
                         AlertDialog.Builder(act).setMessage("Usunąć głos ${v.name}? Można go później pobrać ponownie.")
                             .setPositiveButton("Usuń") { _, _ -> PiperVoices.delete(act, v); onChange(); rebuild() }
                             .setNegativeButton("Anuluj", null).show()
                     })
+                    }
                     else -> row.addView(smallButton("Pobierz (${v.sizeMb} MB)") {
                         downloading[v.id] = 0; rebuild()
                         Thread {

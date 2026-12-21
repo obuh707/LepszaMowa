@@ -417,12 +417,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
+        LectorVoiceDialog.logInit(this, "Ekran główny", status)
         if (status != TextToSpeech.SUCCESS) {
             showInfoDialog("Synteza mowy niedostępna",
                 "Nie udało się uruchomić syntezy mowy. Słowa będą tylko wyświetlane.")
             return
         }
         val res = tts.setLanguage(Locale("pl", "PL"))
+        LectorVoiceDialog.logInit(this, "Ekran główny", status, res)
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
             AlertDialog.Builder(this)
                 .setTitle("Brak polskiego głosu")

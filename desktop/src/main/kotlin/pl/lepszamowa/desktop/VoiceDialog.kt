@@ -69,8 +69,19 @@ object VoiceDialog {
                 items += radio
                 if (inst) {
                     items += RoundButton("Posłuchaj", size = 13).apply { addActionListener {
-                        val cur = PiperVoices.selectedId(App)
-                        PiperVoices.select(App, v.id); Tts.speak(PiperVoices.SAMPLE); PiperVoices.select(App, cur)
+                        // próba bez zastępczego głosu Windows – żeby było słychać, czy działa sam Piper
+                        Tts.stop()
+                        Thread {
+                            val t0 = System.currentTimeMillis()
+                            val r = runCatching { Piper.speakParts(v, listOf(Piper.Part(PiperVoices.SAMPLE))) }
+                            r.onFailure { e ->
+                                PiperVoices.log(App, "Próba głosu ${v.id} nieudana: ${PiperVoices.describe(e)}")
+                                App.ui {
+                                    JOptionPane.showMessageDialog(dlg, "Głos ${v.name} nie zadziałał:\n${PiperVoices.describe(e)}\n\n" +
+                                        "Dziennik lektora:\n" + PiperVoices.logTail(App), "Głos lektora", JOptionPane.WARNING_MESSAGE)
+                                }
+                            }.onSuccess { PiperVoices.log(App, "Próba głosu ${v.id}: ${System.currentTimeMillis() - t0} ms") }
+                        }.apply { isDaemon = true }.start()
                     } }
                     items += RoundButton("Usuń", size = 13).apply { addActionListener {
                         if (JOptionPane.showConfirmDialog(dlg, "Usunąć głos ${v.name}? Można go później pobrać ponownie.",
