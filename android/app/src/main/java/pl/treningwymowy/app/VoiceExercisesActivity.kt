@@ -404,6 +404,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         buildOptions()
         prompt.textSize = book.promptSize(ex)
         prompt.text = book.prompt(ex)
+        fitPrompt()
         if (state == State.READY) setStatus(book.hint(ex), R.color.text_secondary)
     }
 
@@ -631,16 +632,16 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
     }
 
     /** Dłuższy tekst do przeczytania: zmniejsza czcionkę, aż cały tekst zmieści się na ekranie (min. 14 sp). */
-    private fun fitPrompt() {
+    private fun fitPrompt(retry: Int = 3) {
         val box = findViewById<View>(R.id.vPromptScroll)
         box.post {
-            if (box.height <= 0 || prompt.width <= 0) return@post
+            if (box.height <= 0 || prompt.width <= 0) { if (retry > 0) fitPrompt(retry - 1); return@post }
             val sd = resources.displayMetrics.scaledDensity
             var sp = prompt.textSize / sd
             val wSpec = View.MeasureSpec.makeMeasureSpec(prompt.width, View.MeasureSpec.EXACTLY)
             val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             prompt.measure(wSpec, hSpec)
-            while (prompt.measuredHeight > box.height && sp > 14f) {
+            while (prompt.measuredHeight > box.height && sp > 12f) {
                 sp -= 1f
                 prompt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
                 prompt.measure(wSpec, hSpec)
@@ -733,7 +734,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             Exercise.EMO_VOWEL -> { prompt.textSize = 40f; "${emoV.vowel}\n${emoV.icon} ${emoV.emotion}" }
             else -> { prompt.textSize = book.promptSize(ex); book.prompt(ex) }
         }
-        if (ex in setOf(Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE, Exercise.SERIES)) fitPrompt()
+        if (ex in setOf(Exercise.ZONE, Exercise.LONG_READ, Exercise.NOISE, Exercise.SERIES) || book.handles(ex)) fitPrompt()
         val best = bestText()
         setStatus(when {
             best != null -> best
