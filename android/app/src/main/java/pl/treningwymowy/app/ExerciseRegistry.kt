@@ -127,7 +127,14 @@ object ExerciseRegistry {
         Info("SYL_GRID", "Siatka sylab", "🔢", listOf(
             Metric("match", "Zgodność liczby sylab", "%", true), Metric("rate", "Tempo", "syl/s", null), Metric("regularity", "Nierówność rytmu", "%", false))),
         Info("VOWEL_SWAP", "Jedna samogłoska zamiast wszystkich", "🔄", listOf(Metric("match", "Zgodność sylab", "%", true))),
-        Info("NASALS", "Ą i ę – jak je wymówić?", "👃", listOf(Metric("accuracy", "Wyraźne słowa", "%", true), Metric("quiz", "Zgadywanie", "%", true)))
+        Info("NASALS", "Ą i ę – jak je wymówić?", "👃", listOf(Metric("accuracy", "Wyraźne słowa", "%", true), Metric("quiz", "Zgadywanie", "%", true))),
+        // wersja 2.5
+        Info("SCORE", "Partytura tekstu", "🎼", listOf(Metric("hit", "Pauzy według planu", "%", true), Metric("extra", "Pauzy spoza planu", "", false))),
+        Info("EMO_LEVELS", "Stopniowanie emocji", "🎚", listOf(Metric("levels", "Skala emocji", "%", true))),
+        Info("SMILE", "Uśmiech w głosie", "😊", listOf(Metric("smileDb", "Jaśniejsza barwa", "dB", true), Metric("hit", "Uśmiech słychać", "%", true))),
+        Info("STRESS_RULES", "Gdzie pada akcent?", "🎯", listOf(Metric("hit", "Trafiony akcent", "%", true), Metric("quiz", "Zgadywanie", "%", true))),
+        Info("PITFALLS", "Pułapki wymowy", "🪤", listOf(Metric("accuracy", "Wyraźne słowa", "%", true), Metric("quiz", "Wybór poprawnej wersji", "%", true))),
+        Info("ZOO", "Zoo głosowe", "🐾", listOf(Metric("hit", "Wyraźny kontrast", "%", true)))
     )
 
     fun get(key: String) = ALL.firstOrNull { it.key == key }
@@ -148,6 +155,8 @@ object ExerciseRegistry {
         SpontaneousContent.Task.FEATURE -> "Korzyści %"
         SpontaneousContent.Task.METAPHOR -> "Metafora %"
         SpontaneousContent.Task.REHEARSAL -> "Próba wystąpienia %"
+        SpontaneousContent.Task.RADIO_AD -> "Reklama radiowa %"
+        SpontaneousContent.Task.VIDEO_CALL -> "Zasady online %"
         SpontaneousContent.Task.STRUCTURE, SpontaneousContent.Task.SELL, SpontaneousContent.Task.SPINE -> "Kroki planu %"
         SpontaneousContent.Task.BREVITY -> "Trafność długości %"
         SpontaneousContent.Task.YES_AND -> "„Tak, i…” %"

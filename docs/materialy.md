@@ -46,7 +46,10 @@ puste lub brakujące pomija się.
   "vowelRows": [ { "title": "Nazwa zestawu", "how": "Jak ćwiczyć", "rows": ["a e i", "o u y"] } ],
   "vowelPairs": [ ["las", "lis"], ["kot", "kit"] ],
   "hiatus": ["poeta", "Maria"],
-  "nasalWords": ["dąb", "ręka"]
+  "nasalWords": ["dąb", "ręka"],
+  "pitfalls": [ ["trzeba", "czeba"], ["wziąłem", "wzięłem"] ],
+  "scoreTexts": ["Dłuższy tekst do zaznaczania pauz…"],
+  "neutralTexts": ["Neutralny tekst, np. przepis, do czytania w różnych emocjach…"]
 }
 ```
 
@@ -66,6 +69,9 @@ puste lub brakujące pomija się.
 | `vowelPairs` | Pary samogłoskowe | pary słów różniących się jedną samogłoską, np. `["las", "lis"]` |
 | `hiatus` | Rozziew – dwie samogłoski obok siebie | słowa lub krótkie zwroty ze zbiegiem samogłosek (poeta, Maria, na uboczu) |
 | `nasalWords` | Ą i ę – jak je wymówić? | słowa z „ą” lub „ę” (inne są pomijane) |
+| `pitfalls` | Pułapki wymowy | pary `["poprawnie", "błędnie"]`, np. `["trzeba", "czeba"]` – błędna wersja zapisana tak, jak się ją słyszy |
+| `scoreTexts` | Partytura tekstu | dłuższe teksty (2–4 zdania), w których zaznacza się pauzy |
+| `neutralTexts` | Stopniowanie emocji | neutralne teksty (np. przepisy kulinarne) do czytania w różnych rolach |
 
 Pakiet o tym samym `id` (albo tytule, gdy brak `id`) przy ponownym imporcie zastępuje poprzedni.
 Przykład z treściami własnymi: [przyklad-pakietu.json](przyklad-pakietu.json).

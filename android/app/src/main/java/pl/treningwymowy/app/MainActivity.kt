@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val PREF_WARMUP = "warmup"
         private const val PREF_CHECKLIST = "checklist"
         private const val PREF_MANUAL = "manualStart"
+        private const val PREF_HANDS_FREE = "handsFree"
         private const val PREF_LENGTH = "sessionLength"
         /** Poniżej tego szczytu (0..32767) mówimy użytkownikowi, że było naprawdę cicho. */
         private const val QUIET_PEAK = 1500
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var streakPill: TextView
     private var openedDirectly = false
     private var manualStart = true
+    private var handsFree = false
     private var warmedUp = false
     private var checklistDone = false
     private lateinit var mirror: MirrorView
@@ -215,6 +217,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("mirror", mirror.isOn).apply()
         }
         findViewById<CheckBox>(R.id.manualCheck).isChecked = prefs.getBoolean(PREF_MANUAL, true)
+        findViewById<CheckBox>(R.id.handsFreeCheck).isChecked = prefs.getBoolean(PREF_HANDS_FREE, false)
         findViewById<RadioButton>(when (prefs.getInt(PREF_LENGTH, 10)) {
             20 -> R.id.len20; 0 -> R.id.lenAll; else -> R.id.len10
         }).isChecked = true
@@ -586,6 +589,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .putBoolean(PREF_WARMUP, findViewById<CheckBox>(R.id.warmupCheck).isChecked)
             .putBoolean(PREF_CHECKLIST, findViewById<CheckBox>(R.id.checklistCheck).isChecked)
             .putBoolean(PREF_MANUAL, findViewById<CheckBox>(R.id.manualCheck).isChecked)
+            .putBoolean(PREF_HANDS_FREE, findViewById<CheckBox>(R.id.handsFreeCheck).isChecked)
             .putInt(PREF_LENGTH, sessionLength())
             .putString(PREF_MODE, selectedMode())
             .apply()
@@ -969,6 +973,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         sessionFolder = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date())
         val source = retryItems ?: ExerciseLists.loadSet(this, mode, ExerciseLists.selectedSet(this))
         manualStart = findViewById<CheckBox>(R.id.manualCheck).isChecked
+        // bez patrzenia na ekran: lektor czyta, mikrofon włącza się sam, wynik mówi lektor
+        handsFree = findViewById<CheckBox>(R.id.handsFreeCheck).isChecked
+        if (handsFree) { lectorOn = true; manualStart = false }
+        if (handsFree) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val len = sessionLength()
         // kolejne sesje nie zaczynają się od tych samych pozycji:
         // po kolei – start tam, gdzie skończyła się poprzednia sesja; losowo – ostatnio ćwiczone na koniec
@@ -1183,6 +1192,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!sentenceMode) showItem(items[index], R.color.good)
             setStatus(if (o.reason != null) "✅ ${o.reason}" else "✅ Dobrze!", R.color.good)
             recordResult(passed = true)
+            if (handsFree) sayInfo(HandsFree.good())
             handler.postDelayed({ nextItem() }, if (sentenceMode) 2200L else 1400L)
             return
         }
@@ -1214,8 +1224,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!sentenceMode) showItem(items[index], R.color.text_secondary)
             setStatus("$reason\nNic nie szkodzi – wrócimy do tego później. Idziemy dalej.", R.color.text_secondary)
             recordResult(passed = false)
-            handler.postDelayed({ nextItem() }, if (o.checks != null) 3500L else 2200L)
+            if (handsFree) sayInfo(HandsFree.skip())
+            handler.postDelayed({ nextItem() }, if (o.checks != null) 3500L else if (handsFree) 2800L else 2200L)
         }
+    }
+
+    /** Krótki komunikat lektora (tryb bez patrzenia na ekran). */
+    private fun sayInfo(text: String) {
+        if (ttsReady) runCatching { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTT_INFO + (utteranceCounter++)) }
     }
 
     private fun recordResult(passed: Boolean, skipped: Boolean = false) {
@@ -1233,6 +1249,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun showSummary() {
         sessionActive = false
         stopAll()
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (handsFree) sayInfo(HandsFree.summary(results.count { it.passed }, results.size))
         if (results.isNotEmpty()) {
             val n = results.size.toDouble()
             val key = historyKey ?: when {

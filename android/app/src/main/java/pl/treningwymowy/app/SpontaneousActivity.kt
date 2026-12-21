@@ -660,7 +660,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.MORAL -> { moralTopic = SpontaneousContent.MORAL_TOPICS.filter { it != moralTopic }.random(); steps = SpontaneousContent.MORAL_STEPS }
             Task.SIMILAR -> similarPair = SpontaneousContent.SIMILAR_PAIRS.filter { it != similarPair }.random()
             Task.FREE -> freeAsked = false
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> pub = SpontaneousContent.pubPick(task, pub)
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS, Task.RADIO_AD, Task.VIDEO_CALL -> pub = SpontaneousContent.pubPick(task, pub)
             Task.FLOW -> {}
             Task.EXPLAIN -> explainTopic = SpontaneousContent.EXPLAIN_TOPICS.filter { it != explainTopic }.random()
             Task.COMPLIMENT -> compliment = SpontaneousContent.COMPLIMENTS.filter { it != compliment }.random()
@@ -908,7 +908,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.WORD_INJECT -> { taskPrompt.textSize = 22f; injectPrompt() }
             Task.STORY_START -> { taskPrompt.textSize = 22f; "„$storyStart”" }
             Task.SIMILAR -> "Co łączy:\n$similarPair?"
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> { taskPrompt.textSize = 22f; SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }) }
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS, Task.RADIO_AD, Task.VIDEO_CALL -> { taskPrompt.textSize = 22f; SpontaneousContent.pubPrompt(task, pub ?: SpontaneousContent.pubPick(task, null).also { pub = it }) }
             Task.FREE -> { taskPrompt.textSize = 24f; if (freeTopic.isBlank()) "Temat dowolny\n– opowiadaj, o czym chcesz" else "Temat:\n$freeTopic" }
             Task.FLOW -> { taskPrompt.textSize = 22f; "Rozejrzyj się i mów:\nco widzisz, słyszysz, czujesz, myślisz…" }
             Task.EXPLAIN -> explainTopic
@@ -1111,7 +1111,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.STORY_START -> storyStart
             Task.MORAL -> "Opowiedz historię z morałem. Temat: $moralTopic"
             Task.SIMILAR -> "Co łączy $similarPair?"
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS, Task.RADIO_AD, Task.VIDEO_CALL -> SpontaneousContent.pubRead(task, pub ?: SpontaneousContent.Pub())
             Task.FREE -> if (freeTopic.isBlank()) "Opowiedz o czym chcesz." else "Opowiedz o tym: $freeTopic"
             Task.FLOW -> "Mów o tym, co widzisz i myślisz, bez zatrzymywania."
             Task.EXPLAIN -> explainTopic
@@ -1186,7 +1186,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         },
             endSilenceMs = when { isCategory -> CATEGORY_MS + 1000; isWrong -> SpontaneousContent.WRONG_NAME_MS + 1000; task == Task.FREE || task == Task.REHEARSAL -> FREE_SILENCE_MS; else -> THINK_SILENCE_MS },
-            maxMs = when { isCategory -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE || task == Task.STYLES -> 180_000
+            maxMs = when { isCategory -> CATEGORY_MS; isWrong -> SpontaneousContent.WRONG_NAME_MS; task == Task.OPENING -> OPENING_MS; task == Task.FREE -> FREE_MAX_MS; task == Task.MAIN_MESSAGE || task == Task.STYLES || task == Task.VIDEO_CALL -> 180_000
+                task == Task.RADIO_AD -> 60_000
                 task == Task.REHEARSAL -> (outline!!.minutes * 2 * 60_000).coerceIn(FREE_MAX_MS, 1_800_000); else -> MAX_MS },
             noSpeechTimeoutMs = 10_000,
             frameListener = { _, db ->
@@ -1276,7 +1277,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Task.SIMILAR -> ctx.header = similarPair
             Task.EXPLAIN -> ctx.header = explainTopic
             Task.FREE -> ctx.header = freeTopic
-            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(t, pub ?: SpontaneousContent.Pub()) }
+            Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS, Task.RADIO_AD, Task.VIDEO_CALL -> { ctx.pub = pub; ctx.header = SpontaneousContent.pubHeader(t, pub ?: SpontaneousContent.Pub()) }
             Task.COMPLIMENT -> ctx.header = compliment
             Task.PRAISE -> ctx.header = praiseSit
             Task.NAME -> { ctx.header = nameIntro.second; ctx.name = nameIntro.first }

@@ -31,6 +31,8 @@ Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba k
 - Nowe ćwiczenia głosu (od 2.0): szeregi na oddechu, pół wdechu i zdanie, pchanie dłoni, miękki początek;
   w „Dłuższym tekście” znaczniki oddechu „/” i tryb „dużo · głośno · krótko”.
 
+- Od 2.5.0: partytura tekstu, stopniowanie emocji, uśmiech w głosie, „Gdzie pada akcent?”, pułapki wymowy, zoo głosowe,
+  reklama radiowa 30 s, test przed wideorozmową i tryb „bez patrzenia na ekran” w słowach i zdaniach.
 - Od 2.4.0: nowe ćwiczenia dykcji i oddechu (syk z przerwami, rosnące serie, crescendo, ślimak – spiralę prowadzi się myszą,
   akcent w wyrazie, samogłoski, pary samogłoskowe, rozziew, siatka sylab, ą i ę), w mowie spontanicznej cztery style mówcy,
   liczby, cecha – zaleta – korzyść, generator metafor i **próba wystąpienia** z własnym planem; „strzały w stopę”

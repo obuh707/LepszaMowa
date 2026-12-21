@@ -48,7 +48,7 @@ object BookContent {
 
     // ------------------------------------------------------------- rosnące serie
 
-    val BURST_SOUNDS = listOf("p", "b", "t", "d", "k", "g", "c", "ć", "cz")
+    val BURST_SOUNDS = listOf("p", "b", "t", "d", "k", "g", "c", "ć", "cz", "ha", "ho", "hi")
 
     // ------------------------------------------------------------- crescendo
 
@@ -331,20 +331,24 @@ class BookVoice(private val prefs: SharedPreferences) {
 
     companion object {
         val HANDLED = setOf(Exercise.SEGMENTS, Exercise.BURSTS, Exercise.SWELL, Exercise.SPIRAL, Exercise.WORD_STRESS,
-            Exercise.VOWEL_TALK, Exercise.VOWEL_PAIRS, Exercise.HIATUS, Exercise.SYL_GRID, Exercise.VOWEL_SWAP, Exercise.NASALS)
+            Exercise.VOWEL_TALK, Exercise.VOWEL_PAIRS, Exercise.HIATUS, Exercise.SYL_GRID, Exercise.VOWEL_SWAP, Exercise.NASALS) +
+            Book2Voice.HANDLED
         /** Ćwiczenia z rozpoznawaniem mowy (potrzebny model). */
-        val NEEDS_MODEL = setOf(Exercise.VOWEL_PAIRS, Exercise.NASALS)
+        val NEEDS_MODEL = setOf(Exercise.VOWEL_PAIRS, Exercise.NASALS) + Book2Voice.NEEDS_MODEL
         /** Nagranie bez tłumienia szumów (oddech, długie dźwięki, sylaby). */
         val RAW = setOf(Exercise.SEGMENTS, Exercise.BURSTS, Exercise.SWELL, Exercise.SPIRAL, Exercise.WORD_STRESS,
-            Exercise.VOWEL_TALK, Exercise.HIATUS, Exercise.SYL_GRID, Exercise.VOWEL_SWAP)
+            Exercise.VOWEL_TALK, Exercise.HIATUS, Exercise.SYL_GRID, Exercise.VOWEL_SWAP) + Book2Voice.RAW
         /** Wykres tonu na żywo. */
-        val PITCH = setOf(Exercise.SWELL, Exercise.SPIRAL, Exercise.WORD_STRESS, Exercise.VOWEL_TALK)
+        val PITCH = setOf(Exercise.SWELL, Exercise.SPIRAL, Exercise.WORD_STRESS, Exercise.VOWEL_TALK) + Book2Voice.PITCH
         /** Ćwiczenia z przyciskiem „Wzór” (lektor). */
         val SAMPLE = setOf(Exercise.WORD_STRESS, Exercise.VOWEL_TALK, Exercise.VOWEL_PAIRS, Exercise.HIATUS, Exercise.SYL_GRID,
-            Exercise.VOWEL_SWAP, Exercise.NASALS)
+            Exercise.VOWEL_SWAP, Exercise.NASALS) + Book2Voice.SAMPLE
     }
 
+    /** Ćwiczenia z wersji 2.5 (partytura, emocje, uśmiech, akcent, pułapki, zoo). */
+    val b2 = Book2Voice(prefs)
     var ui: BookUi? = null
+        set(v) { field = v; b2.ui = v }
     val spiral = SpiralTracker()
 
     // --- ustawienia (zapamiętywane)
@@ -427,7 +431,7 @@ class BookVoice(private val prefs: SharedPreferences) {
                 nasalWords = byKind.keys.shuffled().take(5).map { byKind.getValue(it).random() }
                 nasalAnswers.clear()
             }
-            else -> {}
+            else -> b2.newContent(e, next)
         }
     }
 
@@ -503,7 +507,7 @@ class BookVoice(private val prefs: SharedPreferences) {
                 if (k < nasalWords.size) BookContent.NASAL_ANSWERS.forEach { n -> o += BookOpt(n.label) { answerNasal(n) } }
                 else o += BookOpt("🔁 Zgadnij jeszcze raz") { nasalAnswers.clear(); refresh() }
             }
-            else -> {}
+            else -> return b2.options(e)
         }
         return o
     }
@@ -563,7 +567,7 @@ class BookVoice(private val prefs: SharedPreferences) {
         Exercise.VOWEL_PAIRS -> if (pairsListen) 26f else 30f
         Exercise.HIATUS, Exercise.NASALS -> 24f
         Exercise.SYL_GRID -> 26f
-        else -> 26f
+        else -> b2.promptSize(e)
     }
 
     fun prompt(e: Exercise): String {
@@ -607,7 +611,7 @@ class BookVoice(private val prefs: SharedPreferences) {
                 (if (k < nasalWords.size) "Jak zabrzmi „${nasalWords[k].lowercase()[BookContent.firstNasal(nasalWords[k])]}” w słowie „${nasalWords[k]}”?\n\n" else "") +
                     lines.joinToString("\n")
             }
-            else -> ""
+            else -> b2.prompt(e)
         }
     }
 
@@ -629,7 +633,7 @@ class BookVoice(private val prefs: SharedPreferences) {
             "Każdą samogłoskę zamień na „$swapVowel” – usta otwieraj tak, jak wymaga ta samogłoska."
         Exercise.NASALS -> if (nasalAnswers.size < nasalWords.size) "Wybierz odpowiedź przyciskiem. Potem przeczytasz wszystkie słowa."
             else "Naciśnij Start i przeczytaj wszystkie słowa po kolei, z przerwą."
-        else -> ""
+        else -> b2.hint(e)
     }
 
     /** (koniec po ciszy w ms, najdłuższe nagranie w ms, ton na żywo). */
@@ -645,7 +649,7 @@ class BookVoice(private val prefs: SharedPreferences) {
         Exercise.SYL_GRID -> Triple(1_500, 40_000, false)
         Exercise.VOWEL_SWAP -> Triple(1_500, 30_000, false)
         Exercise.NASALS -> Triple(2_000, 30_000, false)
-        else -> Triple(1_500, 30_000, false)
+        else -> b2.params(e)
     }
 
     /** Komunikat w trakcie nagrania. */
@@ -661,7 +665,7 @@ class BookVoice(private val prefs: SharedPreferences) {
         Exercise.SYL_GRID -> gridCurrent().second.joinToString(" ") + "…"
         Exercise.VOWEL_SWAP -> "Czytaj zamienione zdanie…"
         Exercise.NASALS -> nasalWords.joinToString(" – ") + "…"
-        else -> "Mów…"
+        else -> b2.recordingStatus(e)
     }
 
     fun onRecordStart(e: Exercise) {
@@ -706,7 +710,7 @@ class BookVoice(private val prefs: SharedPreferences) {
             Exercise.SYL_GRID -> gridCurrent().second.joinToString(", ") { it.replace("-", " ") }
             Exercise.VOWEL_SWAP -> swapSentence
             Exercise.NASALS -> nasalWords.joinToString(". ")
-            else -> null
+            else -> b2.sample(e)
         }
     }
 
@@ -716,8 +720,12 @@ class BookVoice(private val prefs: SharedPreferences) {
         if (spiral.startMs > 0 && spiral.endMs > 0) (spiral.endMs - spiral.startMs) / 1000.0 else null,
         stressItems, talkSentence, pairs, pairTargets, hiatus,
         gridCons, gridCurrent().first, gridCurrent().second, gridExpected(), gridWhisper, gridTempo,
-        swapSentence, swapVowel, swapCipher, nasalWords, nasalQuizScore()
+        swapSentence, swapVowel, swapCipher, nasalWords, nasalQuizScore(),
+        if (e in Book2Voice.HANDLED) b2.snapshot(e) else null
     )
+
+    /** Wynik oceny (wywołuje ekran po analizie) – ćwiczenia z kilkoma nagraniami przechodzą do kolejnego etapu. */
+    fun onResult(e: Exercise, values: Map<String, Double?>) = b2.onResult(e, values)
 }
 
 /** Niezmienna kopia stanu próby – do oceny w tle. */
@@ -732,5 +740,6 @@ class BookSnap(
     val gridCons: String, val gridName: String, val gridItems: List<String>, val gridExpected: Int, val gridWhisper: Boolean,
     val gridTempo: VoiceContent.StaccatoTempo,
     val swapSentence: String, val swapVowel: String, val swapCipher: Boolean,
-    val nasalWords: List<String>, val nasalQuiz: Double?
+    val nasalWords: List<String>, val nasalQuiz: Double?,
+    val b2: Book2Snap? = null
 )

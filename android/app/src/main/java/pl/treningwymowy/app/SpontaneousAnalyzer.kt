@@ -101,13 +101,27 @@ object SpontaneousAnalyzer {
         /** Próba wystąpienia: docelowy czas (min) i czas poprzedniej próby tego samego planu (s). */
         var targetMin = 0
         var prevSec: Double? = null
+        /** Reklama radiowa: ile razy padła nazwa firmy; test wideorozmowy: (zasada, spełniona?, opis). */
+        var companyCount = 0
+        var videoChecks: List<Triple<String, Boolean?, String>> = emptyList()
+    }
+
+    /** Czy nazwa (kilka słów) padła w wypowiedzi: każde słowo ≥ 3 litery – po początku (odmiana). */
+    private fun nameHits(name: String, content: List<String>): Int {
+        val parts = name.split(" ").map { WordMatcher.normalize(it) }.filter { it.length >= 3 }
+        if (parts.isEmpty()) return 0
+        val stem = { w: String -> w.take(maxOf(3, minOf(5, w.length - 1))) }
+        val first = stem(parts.first())
+        return content.indices.count { i ->
+            content[i].startsWith(first) && parts.drop(1).withIndex().all { (k, w) -> content.getOrNull(i + 1 + k)?.startsWith(stem(w)) == true }
+        }
     }
 
     /** Zadania, w których sprawdzamy zwroty osłabiające wypowiedź. */
     val WEAK_TASKS = SpontaneousContent.PUBLIC_TASKS + setOf(Task.FREE, Task.REHEARSAL, Task.FEATURE, Task.METAPHOR,
         Task.STRUCTURE, Task.SELL, Task.SPINE, Task.EXPLAIN)
     /** Zadania, w których mierzymy czas po „na koniec…”. */
-    val FINAL_TASKS = setOf(Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.FREE, Task.STYLES, Task.REHEARSAL)
+    val FINAL_TASKS = setOf(Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.FREE, Task.STYLES, Task.REHEARSAL, Task.VIDEO_CALL)
     /** Zdania zapowiadające koniec: po nich słuchacz czeka ok. 45 sekund. */
     val FINAL_PHRASES = listOf("na koniec", "na zakończenie", "podsumowując", "kończąc", "i ostatnia rzecz", "ostatnia sprawa", "na sam koniec")
     const val FINAL_LIMIT_S = 45.0
@@ -522,6 +536,49 @@ object SpontaneousAnalyzer {
                     a.score = (if (a.pubHits.isNotEmpty()) 50.0 else 10.0) + minOf(30.0, a.pubHits.size * 10.0) + fluent
                 }
                 a.detail = SpontaneousContent.pubHeader(a.task, p)
+            }
+            Task.RADIO_AD -> {
+                val ad = SpontaneousContent.ADS[(a.pub ?: SpontaneousContent.Pub()).kind]
+                val m = a.metrics
+                a.companyCount = nameHits(ad.company, content)
+                a.pubHits = ad.products.map { it.first }.filter { nameHits(it, content) > 0 }
+                val dur = m.durationSec
+                val durPts = when { dur in 24.0..36.0 -> 25.0; dur in 18.0..45.0 -> 12.0; else -> 0.0 }
+                a.score = (if (a.companyCount >= 2) 30.0 else if (a.companyCount == 1) 20.0 else 0.0) + 15.0 * a.pubHits.size + durPts +
+                    (if ((m.pitchRangeSt ?: 0.0) >= 4.0) 15.0 else 5.0)
+                a.detail = "${ad.company}: firma ×${a.companyCount}, produkty ${a.pubHits.size}/2, ${dur.roundToInt()} s"
+            }
+            Task.VIDEO_CALL -> {
+                val m = a.metrics
+                // frazy: słowa oddzielone przerwą ≥ 0,35 s; tempo każdej frazy (sylaby/s)
+                val phrases = ArrayList<MutableList<SpeechMetrics.Word>>()
+                for (w in words) if (phrases.isEmpty() || w.start - phrases.last().last().end >= 0.35) phrases += mutableListOf(w) else phrases.last() += w
+                val rates = phrases.mapNotNull { ph ->
+                    val syl = ph.sumOf { ProsodyAnalyzer.syllables(it.text) }
+                    val d = ph.last().end - ph.first().start
+                    if (syl >= 4 && d > 0.6) syl / d else null
+                }
+                val cv = if (rates.size >= 3) { val mean = rates.average(); kotlin.math.sqrt(rates.map { (it - mean) * (it - mean) }.average()) / mean * 100 } else null
+                val minutes = (m.durationSec / 60).coerceAtLeast(0.25)
+                val stops = (1 until words.size).count { words[it].start - words[it - 1].end >= 0.5 } / minutes
+                val fillers = (m.fillerCount + m.verbalFillers.values.sum()) / minutes
+                val loud = m.loudnessDb?.let { it - zoneDb }
+                a.loudOverZone = loud
+                a.videoChecks = listOf(
+                    Triple(SpontaneousContent.VIDEO_RULES[0], cv?.let { it >= 12 }, cv?.let { "zmienność tempa fraz %.0f%%".format(it) +
+                        if (it >= 12) " – tempo żyje" else " – wszystko w jednym tempie; przyspiesz przy oczywistym, zwolnij przy ważnym" } ?: "za mało fraz do oceny"),
+                    Triple(SpontaneousContent.VIDEO_RULES[1], stops in 4.0..20.0, "%.0f wyraźnych pauz na minutę".format(stops) +
+                        when { stops < 4 -> " – za mało: stawiaj kropki, po kropce chwila ciszy"; stops > 20 -> " – bardzo dużo: łącz myśli w dłuższe zdania"; else -> " – dobrze" }),
+                    Triple(SpontaneousContent.VIDEO_RULES[2], fillers <= 2.0, "%.1f „yyy” i wtrąceń na minutę".format(fillers) +
+                        if (fillers <= 2.0) " – czysto" else " – mikrofon je wzmacnia; zamiast „yyy” zrób pauzę"),
+                    Triple(SpontaneousContent.VIDEO_RULES[3], loud?.let { it in -6.0..6.0 }, loud?.let {
+                        when { it < -6 -> "%.0f dB poniżej Twojej zielonej strefy – za cicho".format(-it); it > 6 -> "%.0f dB ponad zieloną strefę – brzmi jak krzyk".format(it); else -> "w zielonej strefie" } } ?: "brak pomiaru"),
+                    Triple(SpontaneousContent.VIDEO_RULES[4], m.clarityPct?.let { it >= 70 }, m.clarityPct?.let { "$it% słów rozpoznanych pewnie" +
+                        if (it >= 70) "" else " – domykaj końcówki, nie połykaj początków" } ?: "brak pomiaru")
+                )
+                val known = a.videoChecks.mapNotNull { it.second }
+                a.score = if (known.isEmpty()) null else 100.0 * known.count { it } / known.size
+                a.detail = a.videoChecks.joinToString(", ") { (if (it.second == true) "✓" else if (it.second == false) "✗" else "–") + it.first.substringBefore(" –") }
             }
             Task.FEATURE, Task.METAPHOR, Task.REHEARSAL -> {
                 val joined = " " + content.joinToString(" ") + " "
@@ -1012,6 +1069,34 @@ object SpontaneousAnalyzer {
                 if (a.prosodyOk == false) text(if (m.wordCount < 8) "➖ Bardzo krótko – dodaj porównanie z życia." else "➖ Dość długo – jedna liczba, jeden obraz wystarczy.", 18f, Tone.WARN)
                 text("Na przykład: „${a.example}”", 18f, top = 4)
                 text("Liczby same nic nie mówią. Zaokrąglij je i porównaj z czymś, co słuchacz zna z codzienności.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.RADIO_AD -> {
+                val p = a.pub ?: SpontaneousContent.Pub()
+                val ad = SpontaneousContent.ADS[p.kind]
+                text(SpontaneousContent.pubPrompt(a.task, p).replace("\n\n", "\n"), 17f, Tone.SECONDARY)
+                val secs = m.durationSec.roundToInt()
+                text("Czas: $secs s" + when { secs in 24..36 -> "  ✅"; secs < 24 -> "  – krócej niż 30 s"; else -> "  – dłużej niż 30 s" }, 22f,
+                    if (secs in 24..36) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                text(if (a.companyCount >= 2) "✅ Nazwa firmy padła ${a.companyCount} razy – słuchacz ją zapamięta."
+                    else if (a.companyCount == 1) "➖ Nazwa firmy padła raz – w reklamie powtórz ją, najlepiej także na końcu."
+                    else "➖ Nie usłyszałem nazwy „${ad.company}” – to najważniejsze słowo reklamy.", 18f, if (a.companyCount >= 2) Tone.GOOD else Tone.WARN)
+                ad.products.forEach { (name, _) -> val ok = name in a.pubHits
+                    text((if (ok) "✅ " else "➖ ") + "„$name”" + if (ok) " – jest" else " – nie usłyszałem", 18f, if (ok) Tone.GOOD else Tone.WARN) }
+                m.pitchRangeSt?.let { text(if (it >= 4.0) "✅ Żywa melodia (%.1f półt.) – reklama ma energię.".format(it)
+                    else "➖ Melodia płaska (%.1f półt.) – w radiu głos musi „grać”: uśmiech, akcenty, zmiana tempa.".format(it), 17f, if (it >= 4.0) Tone.GOOD else Tone.WARN) }
+                text("Reklama radiowa to sam głos: wyraźne nazwy, energia i jedno zdanie, które zostaje w głowie.", 15f, Tone.SECONDARY, top = 4)
+            }
+            Task.VIDEO_CALL -> {
+                val p = a.pub ?: SpontaneousContent.Pub()
+                text("Temat: ${p.topic}", 17f, Tone.SECONDARY)
+                val ok = a.videoChecks.count { it.second == true }
+                text("Zasady online: $ok z ${a.videoChecks.size}", 22f, if (ok >= 4) Tone.GOOD else Tone.WARN, bold = true, top = 12)
+                a.videoChecks.forEach { (rule, good, d) ->
+                    text((when (good) { true -> "✅ "; false -> "➖ "; else -> "• " }) + rule, 18f, when (good) { true -> Tone.GOOD; false -> Tone.WARN; else -> Tone.TEXT }, bold = true)
+                    text(d.replaceFirstChar { it.uppercase() } + ".", 15f, Tone.SECONDARY)
+                }
+                text("Przed spotkaniem online: kilka spokojnych oddechów, rozgrzewka warg i języka (np. „Siatka sylab”), uśmiech – i dopiero wtedy kamera.",
+                    15f, Tone.SECONDARY, top = 4)
             }
             Task.FEATURE -> {
                 stepResults(a, out)

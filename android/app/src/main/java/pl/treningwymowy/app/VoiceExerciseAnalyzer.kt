@@ -422,7 +422,24 @@ object VoiceExerciseAnalyzer {
                 o.values = mapOf("inZone" to z.inZonePct.toDouble(), "below" to z.belowPct.toDouble(), "loudness" to z.meanDb)
                 o.detail = c.reading.first
             }
-            Exercise.COUNT -> {
+            Exercise.COUNT -> if (c.countFrom == 0) {
+                // „Jedna wrona bez ogona, druga wrona bez ogona…” – liczymy wrony (lub ogony) w rozpoznanym tekście
+                val hyp = VoskEngine.recognizeFree(pcm)
+                val w = hyp.words.map { WordMatcher.normalize(it) }
+                val crows = maxOf(w.count { it.startsWith("wron") }, w.count { it.startsWith("ogon") })
+                val m = SpeechMetrics.compute(raw, words(hyp))
+                o.headline = if (crows > 0) "Wron bez ogona: $crows" else "Nie usłyszałem wron"
+                o.headlineTone = if (crows >= 8) Tone.GOOD else if (crows >= 4) Tone.WARN else Tone.BAD
+                o.card("Wrony", "$crows", if (crows >= 8) "Długi, równy wydech – brawo." else
+                    "Każda wrona to kilka sylab. Weź spokojny wdech, mów równo i nie przyspieszaj na końcu.", if (crows >= 8) Tone.GOOD else Tone.WARN)
+                m.fadeDb?.let {
+                    o.card("Słabnięcie głosu", "%.1f dB".format(it),
+                        if (it > 5) "Ostatnie wrony były dużo ciszej – lepiej zakończyć wcześniej, ale głośno." else "Głos równy do końca.",
+                        if (it > 5) Tone.WARN else Tone.GOOD)
+                }
+                o.values = mapOf("count" to crows.toDouble(), "fade" to m.fadeDb, "loudness" to m.loudnessDb)
+                o.detail = "wrony: $crows"
+            } else {
                 val hyp = VoskEngine.recognizeFree(pcm)
                 val nums = VoiceAnalysis.numbers(hyp.words)
                 val from = c.countFrom

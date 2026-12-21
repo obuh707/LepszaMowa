@@ -1,5 +1,6 @@
 package pl.lepszamowa.desktop
 
+import pl.treningwymowy.app.HandsFree
 import pl.treningwymowy.app.ExerciseLists
 import pl.treningwymowy.app.ProsodyAnalyzer
 import pl.treningwymowy.app.SentenceMatcher
@@ -55,6 +56,8 @@ class WordsScreen(
     private val lenBox = JComboBox(arrayOf("10 pozycji", "20 pozycji", "wszystkie")).apply { font = Fonts.plain(16) }
     private val lector = JCheckBox("Lektor czyta przed nagraniem").apply { font = Fonts.plain(16); isOpaque = false }
     private val shuffle = JCheckBox("Losowa kolejność").apply { font = Fonts.plain(16); isOpaque = false }
+    private val handsFreeBox = JCheckBox("Bez patrzenia na ekran – wynik mówi lektor").apply { font = Fonts.plain(16); isOpaque = false }
+    private var handsFree = false
     private val stressBox = JCheckBox("Ćwiczenie akcentu w zdaniu").apply { font = Fonts.plain(16); isOpaque = false }
     private val stressInfo = wrapLabel("", 14, Palette.textSecondary, width = 700)
     private val checklistBox = JCheckBox("Najpierw lista kontrolna: cisza, światło, postawa").apply { font = Fonts.plain(16); isOpaque = false }
@@ -107,6 +110,7 @@ class WordsScreen(
         lenBox.selectedIndex = prefs.getInt("len", 0)
         lector.isSelected = prefs.getBoolean("lector", true)
         shuffle.isSelected = prefs.getBoolean("shuffle", false)
+        handsFreeBox.isSelected = prefs.getBoolean("handsFree", false)
         stressBox.isSelected = prefs.getBoolean("stress", false)
         checklistBox.isSelected = prefs.getBoolean("checklist", false)
         modeWords.addActionListener { updateStressBox() }
@@ -149,6 +153,7 @@ class WordsScreen(
         card.add(row(lenBox))
         card.add(gap(8))
         card.add(row(lector, shuffle))
+        card.add(row(handsFreeBox))
         card.add(gap(6))
         card.add(row(stressBox))
         card.add(stressInfo)
@@ -193,8 +198,11 @@ class WordsScreen(
         ExerciseLists.setSelectedSet(App, setId)
         prefs.edit().putString("mode", if (sentences) "sentences" else "words").putInt("len", lenBox.selectedIndex)
             .putBoolean("lector", lector.isSelected).putBoolean("shuffle", shuffle.isSelected)
+            .putBoolean("handsFree", handsFreeBox.isSelected)
             .putBoolean("stress", stressBox.isSelected).apply()
         stressMode = sentences && stressBox.isSelected
+        handsFree = handsFreeBox.isSelected && Tts.available
+        if (handsFree) lector.isSelected = true
         val source = retry ?: ExerciseLists.loadSet(App, m, setId)
         val len = when (lenBox.selectedIndex) { 0 -> 10; 1 -> 20; else -> 0 }
         // kolejne sesje zaczynają się tam, gdzie skończyła poprzednia
@@ -429,7 +437,7 @@ class WordsScreen(
                 if (attempts == 0) item.firstTry = true
                 item.passed = true
                 setStatus(if (reason != null) "✓  $reason" else "✓  Dobrze!", Palette.good)
-                later(1400) { next() }
+                if (handsFree) say(HandsFree.good()) { next() } else later(1400) { next() }
             }
             else -> {
                 attempts++
@@ -439,19 +447,27 @@ class WordsScreen(
                     else -> "Niewyraźnie${heard?.let { " (usłyszałem „$it”)" } ?: ""}."
                 }
                 if (reason != null && v != Verdict.NOTHING_HEARD) {
-                    if (attempts < 3) { setStatus("$reason  Spróbuj jeszcze raz.", Palette.warn); later(2400) { readThenRecord() } }
-                    else { setStatus("$reason  Przechodzimy dalej – wrócisz do tego na końcu.", Palette.bad); later(2600) { next() } }
+                    if (attempts < 3) { setStatus("$reason  Spróbuj jeszcze raz.", Palette.warn)
+                        if (handsFree) say(HandsFree.again(attempts)) { readThenRecord() } else later(2400) { readThenRecord() } }
+                    else { setStatus("$reason  Przechodzimy dalej – wrócisz do tego na końcu.", Palette.bad)
+                        if (handsFree) say(HandsFree.skip()) { next() } else later(2600) { next() } }
                     return
                 }
                 if (attempts < 3) {
                     setStatus("$what  Powtórz, proszę – spokojnie i wyraźnie.", Palette.warn)
-                    later(1600) { readThenRecord() }
+                    if (handsFree) say(HandsFree.again(attempts)) { readThenRecord() } else later(1600) { readThenRecord() }
                 } else {
                     setStatus("$what  Przechodzimy dalej – wrócisz do tego na końcu.", Palette.bad)
-                    later(2000) { next() }
+                    if (handsFree) say(HandsFree.skip()) { next() } else later(2000) { next() }
                 }
             }
         }
+    }
+
+    /** Tryb bez patrzenia na ekran: lektor mówi komunikat, potem [then] (chwila przerwy). */
+    private fun say(text: String, then: () -> Unit) {
+        val my = token
+        Tts.speak(text, rate = -1) { App.ui { if (my == token) later(350) { then() } } }
     }
 
     private fun later(ms: Int, block: () -> Unit) {
@@ -473,6 +489,7 @@ class WordsScreen(
 
     private fun finish() {
         stopAll()
+        if (handsFree) Tts.speak(HandsFree.summary(items.count { it.passed }, items.size), rate = -1)
         val n = items.size.coerceAtLeast(1)
         val first = 100.0 * items.count { it.firstTry } / n
         val passed = 100.0 * items.count { it.passed } / n
