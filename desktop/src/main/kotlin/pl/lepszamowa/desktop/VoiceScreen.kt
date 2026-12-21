@@ -321,7 +321,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.EMO_VOWEL -> "Jak: ${VoiceContent.EMO_HOW[emoV.emotion]}."
             Exercise.PUSH -> "Trzy nagrania „aaa” po ok. 3 s – nagrywanie zatrzyma się samo."
             Exercise.EMOTION -> if (emoCount) "Same liczby – cała emocja jest w głosie: melodii, sile i tempie." else "Naciśnij Start, gdy będziesz gotowy."
-            Exercise.COUNT -> if (countFrom > 1) "Dłuższe liczby to dłuższy wydech na każdą. Żebra rozszerzone jak najdłużej." else "Naciśnij Start, gdy będziesz gotowy."
+            Exercise.COUNT -> if (countFrom == 0) "Na jednym wydechu: jedna wrona bez ogona, druga wrona bez ogona… Ile wron zmieścisz?" else if (countFrom > 1) "Dłuższe liczby to dłuższy wydech na każdą. Żebra rozszerzone jak najdłużej." else "Naciśnij Start, gdy będziesz gotowy."
             else -> if (book.handles(ex)) desktopText(book.hint(ex)) else "Naciśnij Start, gdy będziesz gotowy."
         })
         body.add(scroll(col), BorderLayout.CENTER)
@@ -405,7 +405,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             Exercise.NAME_VOWELS -> options.add(chip("✏ " + myName.ifBlank { "Wpisz imię" }, true) { askName() })
             Exercise.EMO_VOWEL -> VoiceContent.EMO_VOWELS.forEach { v -> options.add(chip("${v.icon} ${v.emotion}", v == emoV) { emoV = v; showExercise() }) }
             Exercise.PUSH -> options.add(chip("Typ głosu: ${VoiceTypeDesktop.label()}", false) { VoiceTypeDesktop.choose(this) { buildOptions() } })
-            Exercise.COUNT -> listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)").forEach { (from, label) -> options.add(chip(label, countFrom == from) {
+            Exercise.COUNT -> listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)", 0 to "🐦 wrony bez ogona").forEach { (from, label) -> options.add(chip(label, countFrom == from) {
                 countFrom = from; prefs.edit().putInt("countFrom", from).apply(); showExercise() }) }
             Exercise.EMOTION -> {
                 options.add(chip("📝 zdanie", !emoCount) { if (emoCount) { emoCount = false; prefs.edit().putBoolean("emoCount", false).apply(); newContent(); showExercise() } })
@@ -451,7 +451,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaa…"
             Exercise.TREMOR -> "aaaaaa…  (ok. 7 s)"
-            Exercise.COUNT -> if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
+            Exercise.COUNT -> if (countFrom == 0) "Jedna wrona bez ogona,\ndruga wrona bez ogona,\ntrzecia wrona bez ogona…" else if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
             Exercise.SINGSONG -> { prompt.font = Fonts.bold(22); "<html>" + escape("1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)").replace("\n", "<br>") + "</html>" }
             Exercise.MEANING -> "<html>„${escape(meaning.first)}”   …   „${escape(meaning.second)}”<br><span style='font-size:14pt'>pierwsze ${meaning.dim.label}</span></html>"
             Exercise.GLIDE -> { if (glideSound.isGroup) prompt.font = Fonts.bold(26); "<html><div style='text-align:center'>" +
@@ -765,6 +765,7 @@ class VoiceScreen(private val win: MainWindow, start: Exercise? = null) : JPanel
             App.ui {
                 if (my != token) return@ui
                 mainBtn.isEnabled = true
+                if (out != null && book.handles(e)) { book.onResult(e, out.values); refreshBook() }
                 if (e == Exercise.EMOTION) { emoTakes.clear(); mainBtn.text = startLabel(); updatePrompt(-1) }
                 if (e == Exercise.PUSH) { pushTakes.clear(); mainBtn.text = startLabel(); updatePrompt(-1) }
                 if (out == null) setStatus("Nie udało się przeanalizować – spróbuj jeszcze raz (dłużej / wyraźniej).", Palette.warn)

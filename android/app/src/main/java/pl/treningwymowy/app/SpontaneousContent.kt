@@ -111,6 +111,10 @@ object SpontaneousContent {
             "Opowiedz o rzeczy w trzech krokach: jaką ma cechę, co ta cecha daje i co z tego ma konkretna osoba. Ludzi przekonują korzyści, nie parametry. Przyciskiem przechodzisz dalej.", "public"),
         METAPHOR("Generator metafor", "🪄",
             "Zamień zasadę w obrazową historyjkę w pięciu krokach – od „co chcę powiedzieć” do krótkiej anegdoty. Przyciskiem przechodzisz dalej.", "public"),
+        RADIO_AD("Reklama radiowa 30 s", "📻",
+            "Wymyśl i nagraj 30-sekundową reklamę radiową wylosowanej (zmyślonej) firmy i jej dwóch produktów. Głosem trzeba wszystko pokazać: energia, uśmiech, nazwy wyraźnie – słuchacz nie widzi obrazka.", "public"),
+        VIDEO_CALL("Test przed wideorozmową", "💻",
+            "Mów przez około minutę na podany temat – tak, jak na spotkaniu online. Raport sprawdzi pięć zasad mówienia przez internet: zmienne tempo, „kropki” (pauzy na końcu zdań), brak „yyy”, dobra głośność i wyraźne końcówki.", "public"),
         REHEARSAL("Próba wystąpienia", "🎤",
             "Wpisz punkty swojego prawdziwego wystąpienia (toast, przemowa na zebraniu, opowieść dla rodziny) i przećwicz je na głos. Punkty są duże, u góry ekranu – zerkasz i mówisz dalej. Przyciskiem przechodzisz do kolejnego punktu.", "public"),
         // --- słowa i pamięć ---
@@ -845,7 +849,29 @@ object SpontaneousContent {
 
     // ------------------------------------------------- wystąpienia (na wzór „Mówcy doskonałego”)
 
-    val PUBLIC_TASKS = setOf(Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS)
+    val PUBLIC_TASKS = setOf(Task.OPEN_STYLE, Task.CLOSE_STYLE, Task.MAIN_MESSAGE, Task.AUDIENCE_Q, Task.PLAIN, Task.STYLES, Task.NUMBERS,
+        Task.RADIO_AD, Task.VIDEO_CALL)
+
+    /** Zmyślona firma i jej produkty do reklamy radiowej (nazwy ze zwykłych słów – rozpoznawanie mowy je zna). */
+    class Ad(val company: String, val what: String, val products: List<Pair<String, String>>)
+    val ADS = listOf(
+        Ad("Złota Łyżka", "bar mleczny", listOf("Zupa Babci" to "zupa dnia", "Placek Sąsiada" to "placki ziemniaczane")),
+        Ad("Szybki Ślimak", "kurier rowerowy", listOf("Paczka Na Już" to "dostawa w godzinę", "Teczka Spokoju" to "przewóz dokumentów")),
+        Ad("Zielony Parapet", "kwiaciarnia", listOf("Kaktus Przyjaciel" to "kwiat dla zapominalskich", "Bukiet Przeprosin" to "kwiaty na zgodę")),
+        Ad("Ciepły Kapeć", "sklep z obuwiem domowym", listOf("Puchacz" to "kapcie na zimę", "Lekki Krok" to "kapcie na lato")),
+        Ad("Wesoła Szczotka", "firma sprzątająca", listOf("Błysk" to "mycie okien", "Porządek Po Imprezie" to "sprzątanie po przyjęciu")),
+        Ad("Mocna Kawa", "kawiarnia", listOf("Poranny Kopniak" to "kawa na start dnia", "Sernik Pani Zosi" to "ciasto domowe")),
+        Ad("Żwawy Senior", "klub sportowy", listOf("Zumba Plus" to "taniec dla dojrzałych", "Spacer z Kijami" to "nordic walking w parku")),
+        Ad("Mądra Sowa", "korepetycje", listOf("Matma Bez Łez" to "matematyka", "Język Na Wakacje" to "angielski dla podróżnych"))
+    )
+
+    /** Zasady mówienia przez internet sprawdzane w „Teście przed wideorozmową”. */
+    val VIDEO_RULES = listOf(
+        "Tempo zmienne – raz szybciej, raz wolniej",
+        "Kropki – pauza na końcu zdania",
+        "Bez „yyy” i protez językowych",
+        "Głośność – nie krzycz, nie szepcz",
+        "Wyraźne końcówki i początki słów")
 
     /** Cztery style mówcy: utożsamienie z tematem albo dystans × argumenty albo emocje. */
     class SpeakerStyle(val name: String, val icon: String, val how: String, val markers: List<String>)
@@ -1080,6 +1106,7 @@ object SpontaneousContent {
             Task.PLAIN -> Pub(JARGON.indices.filter { it != prev?.kind }.random())
             Task.STYLES -> Pub(SPEAKER_STYLES.indices.filter { it != prev?.kind }.random(), topic)
             Task.NUMBERS -> Pub(NUMBER_FACTS.indices.filter { it != prev?.kind }.random())
+            Task.RADIO_AD -> Pub(ADS.indices.filter { it != prev?.kind }.random())
             else -> Pub(0, topic)
         }
     }
@@ -1093,6 +1120,8 @@ object SpontaneousContent {
         Task.PLAIN -> JARGON[p.kind].let { j -> "„${j.text}”\n\n" + if (j.kind == "żargon") "Powiedz to prosto." else "Powiedz to żywiej (${j.kind})." }
         Task.STYLES -> SPEAKER_STYLES[p.kind].let { st -> "Temat: ${p.topic}\n\nStyl: ${st.icon} ${st.name}" }
         Task.NUMBERS -> "„${NUMBER_FACTS[p.kind].text}”\n\nPowiedz to tak, żeby było widać."
+        Task.RADIO_AD -> ADS[p.kind].let { ad -> "📻 ${ad.company} (${ad.what})\n" + ad.products.joinToString("\n") { "• ${it.first} – ${it.second}" } + "\n\n30 sekund!" }
+        Task.VIDEO_CALL -> "Temat: ${p.topic}\n\nMów ok. minuty, jak na spotkaniu online."
         else -> ""
     }
 
@@ -1105,6 +1134,8 @@ object SpontaneousContent {
         Task.PLAIN -> jargonHint(JARGON[p.kind])
         Task.STYLES -> SPEAKER_STYLES[p.kind].how
         Task.NUMBERS -> "Uprość liczbę i dodaj obraz z życia: „…, co oznacza, że…”, „to tak, jakby…”, „prawie co trzeci”."
+        Task.RADIO_AD -> "Nazwę firmy powiedz co najmniej dwa razy, oba produkty po imieniu. Uśmiechnij się – słychać to w głosie. Zmieść się w 30 sekundach."
+        Task.VIDEO_CALL -> "Raz szybciej, raz wolniej. Na końcu zdania – kropka: ton w dół i chwila ciszy. Myśl po cichu, bez „yyy”."
         else -> ""
     }
 
@@ -1113,6 +1144,8 @@ object SpontaneousContent {
         Task.AUDIENCE_Q -> p.q
         Task.PLAIN -> JARGON[p.kind].text + if (JARGON[p.kind].kind == "żargon") " Powiedz to prosto." else " Powiedz to żywiej."
         Task.NUMBERS -> NUMBER_FACTS[p.kind].text + " Powiedz to tak, żeby było widać."
+        Task.RADIO_AD -> ADS[p.kind].let { ad -> "Reklama radiowa: ${ad.company}, ${ad.what}. Produkty: " + ad.products.joinToString(" i ") { it.first } + "." }
+        Task.VIDEO_CALL -> "Temat: ${p.topic}. Mów około minuty, jak na spotkaniu online."
         else -> pubPrompt(t, p).replace("\n", " ")
     }
 
@@ -1124,6 +1157,7 @@ object SpontaneousContent {
         Task.PLAIN -> JARGON[p.kind].text
         Task.STYLES -> "${p.topic} | styl: ${SPEAKER_STYLES[p.kind].name}"
         Task.NUMBERS -> NUMBER_FACTS[p.kind].text
+        Task.RADIO_AD -> ADS[p.kind].let { ad -> ad.company + ": " + ad.products.joinToString(", ") { it.first } }
         else -> p.topic
     }
 }

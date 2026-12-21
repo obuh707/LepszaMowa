@@ -211,6 +211,25 @@ Menu „Mowy spontanicznej” jest teraz podzielone na sekcje: Podstawy, Mów ja
   ekran, porady do schowka lub pliku), nowe ćwiczenia głosu i znaczniki oddechu, lista kontrolna przed sesją słów i zdań
   (`Checklist.kt`). Lusterko na komputerze otwiera aplikację Kamera Windows (okno obok programu).
 
+## Wersja 2.5.0: dobre mówienie (pomysły z podręcznika dykcji – mechanika ćwiczeń, treści własne)
+Ćwiczenia głosu (telefon i Windows; wspólne `Book2Voice.kt`, `Book2Analyzer.kt`):
+- **🎼 Partytura tekstu** – zaznaczasz pauzy w tekście (przyciski ze słowami), czytasz; aplikacja sprawdza pauzy według planu i pauzy dodatkowe.
+- **🎚 Stopniowanie emocji** – neutralny tekst w roli (radość, smutek, reprymenda, dla cudzoziemca): neutralnie, lekko, wyraźnie, na całego;
+  ocena, czy głośność, melodia i tempo zmieniają się z poziomu na poziom.
+- **😊 Uśmiech w głosie** – to samo zdanie bez uśmiechu i z uśmiechem; porównanie jasności barwy i wysokości.
+- **🎯 Gdzie pada akcent?** – muzyka, czytaliśmy, pomoglibyśmy, „nie mam”: quiz i sprawdzenie, która sylaba była najmocniejsza.
+- **🪤 Pułapki wymowy** – trzeba/„czeba”, wziąłem/„wzięłem”, gości/„kości”, połknięte końcówki: quiz i czytanie z rozpoznawaniem mowy.
+- **🐾 Zoo głosowe** – dwa zwierzęta: wysoko – nisko, głośno – cicho, długo – krótko.
+- Śmiech na samogłoskach (ha, ho, hi) w „Rosnących seriach” i **wrony bez ogona** w „Liczeniu na jednym oddechu”.
+
+Mowa spontaniczna: **📻 Reklama radiowa 30 s** (zmyślona firma i dwa produkty – czas, nazwy, energia) i **💻 Test przed wideorozmową**
+(zmienne tempo, „kropki”, bez „yyy”, głośność, wyraźne końcówki).
+
+**Bez patrzenia na ekran** (słowa i zdania): lektor czyta, mikrofon włącza się sam, a wynik („Dobrze”, „Jeszcze raz”, podsumowanie)
+mówi lektor – do ćwiczenia w samochodzie albo na spacerze.
+
+Materiały: nowe pola `pitfalls`, `scoreTexts`, `neutralTexts` ([format](../docs/materialy.md)).
+
 ## Wersja 2.4.0: dykcja i wystąpienia (pomysły z książek o emisji głosu i o wystąpieniach – tylko mechanika ćwiczeń, treści własne)
 Ćwiczenia głosu (telefon i Windows; ocena wspólna – `BookVoice.kt`, `BookAnalyzer.kt`):
 - **⏯ Syk z przerwami (3 – 5 – 7)** – odcinki „s/sz/f” na jednym wydechu z odliczaniem; sprawdza liczbę odcinków i przerwy.

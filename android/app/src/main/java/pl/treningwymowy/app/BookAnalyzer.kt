@@ -90,7 +90,7 @@ object BookAnalyzer {
             Exercise.SYL_GRID -> grid(b, raw, o) ?: return null
             Exercise.VOWEL_SWAP -> swap(b, raw, o) ?: return null
             Exercise.NASALS -> nasals(b, pcm, raw, o)
-            else -> return null
+            else -> return b.b2?.let { Book2Analyzer.analyze(it, pcm, raw, o) }
         }
         return o
     }

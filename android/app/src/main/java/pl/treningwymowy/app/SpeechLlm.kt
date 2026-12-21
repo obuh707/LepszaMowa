@@ -39,7 +39,7 @@ object SpeechLlm {
         Task.HUMOR, Task.INTRODUCE, Task.RALLY, Task.PARAPHRASE, Task.I_MESSAGE, Task.BREATH,
         Task.NAME, Task.JOIN, Task.GOODBYE,
         Task.WORD_INJECT, Task.STORY_START, Task.MORAL, Task.SIMILAR, Task.FLOW, Task.EXPLAIN, Task.COMPLIMENT, Task.PRAISE,
-        Task.STYLES, Task.NUMBERS, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL
+        Task.STYLES, Task.NUMBERS, Task.FEATURE, Task.METAPHOR, Task.REHEARSAL, Task.RADIO_AD, Task.VIDEO_CALL
     )
 
     /** Najmniej słów, przy których analiza ma sens. */
@@ -208,6 +208,12 @@ object SpeechLlm {
                 append("Sucha informacja z liczbą: „${f.text}”. Osoba ma ją powiedzieć tak, żeby słuchacz ją „zobaczył”: zaokrąglić, " +
                     "przeliczyć na coś bliskiego i dodać porównanie z codzienności. Przykład: „${f.example}”.\n" +
                     "W polu task oceń, czy liczba ma obraz i czy obliczenia się zgadzają.\n") }
+            Task.RADIO_AD -> (a.pub ?: SpontaneousContent.Pub()).let { p -> val ad = SpontaneousContent.ADS[p.kind]
+                append("30-sekundowa reklama radiowa zmyślonej firmy „${ad.company}” (${ad.what}) i produktów: " +
+                    ad.products.joinToString(", ") { "„${it.first}” (${it.second})" } + ".\nW polu task oceń, czy reklama jest chwytliwa, " +
+                    "czy wyraźnie nazywa firmę i oba produkty i czy ma hasło, które zostaje w pamięci.\n") }
+            Task.VIDEO_CALL -> append("Wypowiedź jak na spotkaniu online, temat: „${(a.pub ?: SpontaneousContent.Pub()).topic}”. " +
+                "Oceń, czy zdania są krótkie i zakończone (kropki), czy myśl jest jasna i czy nie ma wtrąceń.\n")
             Task.FEATURE -> append("Rzecz i odbiorca: ${a.header.replace("\n", " ")}\nKroki: cecha → zaleta → korzyść dla tej osoby. " +
                 "W polu task oceń, czy korzyść jest konkretna i dotyczy tej osoby (a nie powtarza cechy).\n")
             Task.METAPHOR -> append("Zasada do zobrazowania: „${a.header}”. Kroki: ${a.steps.joinToString(" → ")}.\n" +

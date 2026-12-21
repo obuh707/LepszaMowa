@@ -510,7 +510,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
                 options.addView(chip("Strefa: ${zoneTarget.roundToInt()} dB", true) {})
                 options.addView(chip("+ głośniej", false) { setZone(zoneTarget + 2) })
             }
-            Exercise.COUNT -> for ((from, label) in listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)"))
+            Exercise.COUNT -> for ((from, label) in listOf(1 to "od 1", 131 to "od 131 (dłuższe liczby)", 0 to "🐦 wrony bez ogona"))
                 options.addView(chip(label, countFrom == from) { countFrom = from; prefs.putInt("countFrom", from).apply(); showExercise() })
             Exercise.EMOTION -> {
                 options.addView(chip("📝 zdanie", !emoCount) { if (emoCount) { emoCount = false; prefs.putBoolean("emoCount", false).apply(); newContent(); showExercise() } })
@@ -677,7 +677,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
         prompt.gravity = android.view.Gravity.CENTER
         prompt.text = when (ex) {
             Exercise.VOWEL -> "aaaaaaaa…"
-            Exercise.COUNT -> if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
+            Exercise.COUNT -> if (countFrom == 0) "Jedna wrona bez ogona,\ndruga wrona bez ogona,\ntrzecia wrona bez ogona…" else if (countFrom == 1) "1, 2, 3, 4, 5…" else "$countFrom, ${countFrom + 1}, ${countFrom + 2}…"
             Exercise.SINGSONG -> { prompt.textSize = 18f; "1 · 2 · 3 · 4 · 5   (zwyczajnie)\n1 · 2 · 3 · 4 · 5   (śpiewnie, wysoko i nisko)\n1 · 2 · 3 · 4 · 5   (zwyczajnie)" }
             Exercise.MEANING -> { prompt.textSize = 26f; "„${meaning.first}”  …  „${meaning.second}”\n\npierwsze ${meaning.dim.label}" }
             Exercise.GLIDE -> { prompt.textSize = if (glideSound.vowels.size > 3) 22f else 28f; glideSound.prompt }
@@ -754,6 +754,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             ex == Exercise.EMO_VOWEL -> "Jak: ${VoiceContent.EMO_HOW[emoV.emotion]}."
             ex == Exercise.EMOTION && emoCount -> "Same liczby – cała emocja jest w głosie: melodii, sile i tempie."
             ex == Exercise.COUNT && countFrom > 1 -> "Dłuższe liczby to dłuższy wydech na każdą. Żebra rozszerzone jak najdłużej."
+            ex == Exercise.COUNT && countFrom == 0 -> "Na jednym wydechu: jedna wrona bez ogona, druga wrona bez ogona… Ile wron zmieścisz?"
             book.handles(ex) -> book.hint(ex)
             else -> "Naciśnij przycisk, gdy będziesz gotowy."
         }, R.color.text_secondary)
@@ -1302,6 +1303,7 @@ class VoiceExercisesActivity : AppCompatActivity(), TextToSpeech.OnInitListener 
             handler.post {
                 if (my != token) return@post
                 lastWav = wav
+                if (out != null && book.handles(e)) book.onResult(e, out.values)
                 if (out == null) {
                     state = State.READY
                     mainButton.isEnabled = true

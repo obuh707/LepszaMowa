@@ -22,5 +22,8 @@
   "softOnset": [ ["Ania", "echo", "obiad", "ulica"] ],
   "vowelPairs": [ ["mak", "muk"], ["pas", "pies"] ],
   "hiatus": ["teatr", "aorta", "na urlopie"],
-  "nasalWords": ["kąpiel", "pięta", "mąka"]
+  "nasalWords": ["kąpiel", "pięta", "mąka"],
+  "pitfalls": [ ["trzcina", "czcina"], ["wziąć", "wziąść"] ],
+  "scoreTexts": ["W sobotę pojechaliśmy nad jezioro. Woda była zimna, ale słońce grzało tak mocno, że nikt się nie przejmował. Wieczorem przy ognisku śpiewaliśmy stare piosenki."],
+  "neutralTexts": ["Mąkę wymieszaj z jajkiem i mlekiem. Odstaw ciasto na kwadrans, a potem smaż cienkie placki na rozgrzanej patelni."]
 }
