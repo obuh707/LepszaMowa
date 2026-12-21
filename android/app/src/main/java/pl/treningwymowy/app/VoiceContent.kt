@@ -34,14 +34,12 @@ object VoiceContent {
             "Czytaj tekst na głos tak, by wskaźnik głośności był w zielonej strefie.", "voice"),
         LOUD_STEPS("Schody głośności", "📶",
             "Powiedz to samo słowo cztery razy, z krótką przerwą: bardzo cicho (prawie szeptem) – półgłosem – zwyczajnie – mocno, jak do kogoś w drugim pokoju. Nie krzycz – głos niesie oddech, a gardło zostaje luźne.", "voice"),
-        STACCATO("Staccato i legato", "🔘",
-            "Najpierw samogłoski osobno, krótko i wyraźnie: „a, o, e, u, i, y” – każda jak kropka. Krótka przerwa. Potem te same samogłoski płynnie, jednym ciągiem bez przerw: „aoeuiy”.", "voice"),
+        STACCATO("Samogłoski: staccato i legato", "🔘",
+            "Jeden rząd samogłosek na jednym wydechu: najpierw każda osobno, krótko i wyraźnie – jak kropka (staccato). Krótka pauza. Potem ten sam rząd płynnie, bez przerw, każda samogłoska lekko wydłużona (legato). Do końca ta sama wysokość i głośność, usta otwieraj szeroko.", "voice"),
         PUSH("Głos z oparciem – pchanie dłoni", "🤲",
             "Dla głosu słabego, cichego, z przydechem. Trzy nagrania „aaa” po ok. 3 s: 1) zwyczajnie, 2) mocno pchając złączone dłonie (albo naciskając dłońmi na siedzisko krzesła), 3) znów bez pchania – zatrzymaj tę samą moc. Nie przy nadciśnieniu ani przy głosie napiętym, „ściśniętym” – w razie wątpliwości zapytaj logopedę.", "voice"),
         SOFT_ONSET("Miękki początek głosu", "🪶",
             "Dla głosu napiętego, twardego. Mów kolejne słowa z krótką przerwą, zaczynając głos miękko – jakby z lekkim westchnieniem „h”. Wargi i język tylko lekko się dotykają, bez zaciskania. Aplikacja sprawdzi, czy głos startuje łagodnie, czy „uderza”.", "voice"),
-        VOWEL_SQUARE("Kwadrat samogłoskowy", "🔲",
-            "Jeden rząd samogłosek na jednym wydechu. Płynnie (legato): samogłoska przechodzi w następną bez przerwy, każda lekko wydłużona. Osobno (staccato): każda krótko, jak kropka. Ta sama głośność i wysokość do końca rzędu.", "voice"),
         NAME_VOWELS("Przedstaw się samogłoskami", "🪪",
             "Powiedz swoje imię i nazwisko tylko samogłoskami – każdą lekko wydłużoną, z krótką przerwą między nimi. „Agnieszka” to „a – e – a”, ą czytaj jak o, ę jak e. Usta otwieraj szeroko.", "voice"),
         CONCENTRATION("Samogłoski na koncentrację", "🎯",
@@ -499,8 +497,43 @@ object VoiceContent {
 
     // ------------------------------------------------- samogłoski (na wzór ćwiczeń A. Płusajskiej-Otto)
 
-    /** Kwadrat samogłoskowy – każdy rząd zaczyna się od kolejnej samogłoski. */
-    val VOWEL_ROWS: List<List<String>> = listOf("a", "e", "y", "i", "o", "u").let { v -> v.indices.map { s -> (0 until 6).map { v[(s + it) % 6] } } }
+    // ------------------------------------------------- samogłoski: staccato i legato
+
+    /**
+     * Zestaw rzędów do „Samogłoski: staccato i legato”. Wbudowane poziomy (bez [rows]) losują rzędy;
+     * zestawy z pakietów materiałów (📚) mają gotowe rzędy.
+     */
+    class VowelRowSet(val key: String, val title: String, val how: String, val rows: List<List<String>> = emptyList(), val size: Int = 0)
+
+    private val VOWELS = listOf("a", "e", "i", "o", "u", "y")
+
+    val ROW_LEVELS = listOf(
+        VowelRowSet("one", "Jedna samogłoska", "Jedna samogłoska cztery razy osobno, potem ciągiem.", size = 1),
+        VowelRowSet("pair", "Para", "Dwie samogłoski osobno, potem razem – przejście ma być płynne.", size = 2),
+        VowelRowSet("three", "Trójka", "Trzy samogłoski osobno, potem razem.", size = 3),
+        VowelRowSet("six", "Cały szereg", "Wszystkie sześć samogłosek osobno, potem jednym ciągiem.", size = 6),
+        VowelRowSet("grow", "Rosnący szereg", "Z każdym nagraniem o jedną samogłoskę więcej – od jednej do sześciu.", size = -1)
+    )
+
+    /** Wszystkie zestawy: wbudowane poziomy + zestawy z pakietów. */
+    fun vowelRowSets(): List<VowelRowSet> = ROW_LEVELS + Materials.vowelRows()
+
+    fun vowelRowSet(key: String): VowelRowSet = vowelRowSets().firstOrNull { it.key == key } ?: ROW_LEVELS[3]
+
+    /** Rząd dla kroku [step] (kolejne nagrania). Poziomy wbudowane losują samogłoski. */
+    fun staccatoRow(set: VowelRowSet, step: Int): List<String> = when {
+        set.rows.isNotEmpty() -> set.rows[Math.floorMod(step, set.rows.size)]
+        set.size == 1 -> VOWELS.random().let { v -> List(4) { v } }
+        set.size == -1 -> VOWELS.shuffled().take(Math.floorMod(step, 6) + 1)
+        else -> VOWELS.shuffled().take(set.size)
+    }
+
+    /** Tempo części osobnej (staccato): samogłoski na sekundę. */
+    enum class StaccatoTempo(val label: String, val min: Double, val max: Double, val how: String) {
+        CALM("spokojnie", 0.0, 1.7, "spokojnie – około jednej samogłoski na sekundę"),
+        FASTER("szybciej", 1.4, 3.0, "szybciej – dwie, trzy na sekundę"),
+        FAST("szybko", 2.6, 99.0, "szybko i energicznie – z dokładną artykulacją")
+    }
 
     /** Samogłoski zgłoskotwórcze w imieniu i nazwisku: ą → o, ę → e, ó → u, „i” przed samogłoską tylko zmiękcza. */
     fun nameVowels(name: String): List<String> {
