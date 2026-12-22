@@ -16,6 +16,7 @@
 
     <!-- Android 11+: widoczność usług rozpoznawania mowy i syntezy mowy -->
     <queries>
+        <package android:name="pl.lepszytrener" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -65,7 +66,7 @@
 
         <activity
             android:name=".DailyPlanActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="portrait" />
 
         <activity
@@ -123,5 +124,11 @@
             android:name=".SummaryActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <!-- Wyniki dla aplikacji Lepszy Trener: tylko odczyt, dostęp sprawdzany po podpisie. -->
+        <provider
+            android:name=".TrenerProvider"
+            android:authorities="${applicationId}.trener"
+            android:exported="true" />
     </application>
 </manifest>
