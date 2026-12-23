@@ -78,7 +78,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var resultPanel: View
     private lateinit var resultContainer: LinearLayout
     private var photosButton: Button? = null
-    private var unsplashButton: Button? = null
+    private var sourceButton: Button? = null
     private var llmButton: Button? = null
     private var rateButton: Button? = null
     private lateinit var taskCredit: TextView
@@ -97,8 +97,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var category = ""
     private var story: SpontaneousContent.Story? = null
     private var photo: Uri? = null
-    private var useUnsplash = false                 // bieżące zdjęcie z Unsplash zamiast z galerii
-    private var unsplashPhoto: Unsplash.Photo? = null
+    private var onlineSource: PictureSources.Source? = null   // bieżący obrazek z internetu (null – z galerii)
+    private var onlinePicture: PictureSources.Picture? = null
     private var storyTextVisible = false
 
     // --- zadania z planem (kroki zaznaczane przyciskiem) ---
@@ -291,14 +291,14 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     setOnClickListener { managePhotos() }
                 }
                 menuList.addView(photosButton)
-                unsplashButton = Button(this).apply {
+                sourceButton = Button(this).apply {
                     textSize = 15f
                     isAllCaps = false
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
                         .apply { topMargin = dp(4) }
-                    setOnClickListener { unsplashSettings() }
+                    setOnClickListener { pictureSettings() }
                 }
-                menuList.addView(unsplashButton)
+                menuList.addView(sourceButton)
                 updatePhotosButton()
             }
         }
@@ -349,33 +349,44 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun updatePhotosButton() {
         photosButton?.text = "Moje zdjęcia do opisu: ${photoSet().size} – dodaj / usuń"
-        unsplashButton?.text = if (Unsplash.enabled(this)) "🌐 Losowe zdjęcia z Unsplash: włączone"
-            else "🌐 Losowe zdjęcia z Unsplash: wyłączone"
+        sourceButton?.text = "🖼 Źródło obrazków: " + PictureSources.selected(this, photoSet().isNotEmpty()).label.substringBefore(" (")
     }
 
-    /** Klucz Unsplash (Access Key) i włączenie losowych zdjęć. */
-    private fun unsplashSettings() {
+    /** Skąd brać obrazki: muzeum, Unsplash (z kluczem), galeria albo na zmianę. */
+    private fun pictureSettings() {
         val pad = dp(16)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val sources = PictureSources.Source.values()
+        val group = android.widget.RadioGroup(this)
+        sources.forEachIndexed { i, s ->
+            group.addView(android.widget.RadioButton(this).apply {
+                id = i + 1
+                text = s.label
+                textSize = 18f
+                minHeight = dp(52)
+            })
+        }
+        group.check(PictureSources.selected(this, photoSet().isNotEmpty()).ordinal + 1)
         val keyEdit = android.widget.EditText(this).apply {
-            hint = "Access Key"
+            hint = "Access Key z Unsplash (nieobowiązkowy)"
             setText(Unsplash.key(this@SpontaneousActivity))
             isSingleLine = true
             textSize = 15f
         }
-        val on = android.widget.CheckBox(this).apply {
-            text = "Używaj losowych zdjęć z Unsplash"
-            isChecked = Unsplash.enabled(this@SpontaneousActivity) || Unsplash.key(this@SpontaneousActivity).isEmpty()
-        }
-        box.addView(keyEdit); box.addView(on)
+        box.addView(group); box.addView(keyEdit)
         AlertDialog.Builder(this)
-            .setTitle("Zdjęcia z Unsplash")
-            .setMessage("Wklej klucz „Access Key” ze strony unsplash.com/developers (Your apps → Twoja aplikacja). " +
-                "Klucz zostaje tylko w telefonie. Potrzebny jest internet. Gdy Unsplash nie odpowie, pokażę Twoje zdjęcia.")
-            .setView(box)
+            .setTitle("Źródło obrazków")
+            .setMessage("Muzeum (Art Institute of Chicago) działa od razu. Do Unsplash potrzebny jest klucz „Access Key” " +
+                "ze strony unsplash.com/developers – zostaje tylko w telefonie. Gdy jedno źródło nie odpowie, użyję drugiego, " +
+                "a na końcu Twoich zdjęć.")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setPositiveButton("Zapisz") { _, _ ->
-                Unsplash.save(this, keyEdit.text.toString(), on.isChecked)
+                val chosen = sources[group.checkedRadioButtonId - 1]
+                val key = keyEdit.text.toString()
+                PictureSources.save(this, chosen, key)
                 updatePhotosButton()
+                if (chosen == PictureSources.Source.UNSPLASH && key.isBlank())
+                    android.widget.Toast.makeText(this, "Bez klucza Unsplash pokażę obrazy z muzeum.", android.widget.Toast.LENGTH_LONG).show()
             }
             .setNegativeButton("Anuluj", null)
             .show()
@@ -614,8 +625,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 words3 = pool.shuffled().distinctBy { WordMatcher.normalize(it) }.take(3)
             }
             Task.PICTURE -> {
-                useUnsplash = Unsplash.enabled(this)
-                unsplashPhoto = null
+                onlineSource = PictureSources.next(this, photoSet().isNotEmpty()).takeIf { it != PictureSources.Source.OWN }
+                onlinePicture = null
                 val photos = photoSet().toList()
                 photo = if (photos.isEmpty()) null
                     else Uri.parse(photos.filter { it != photo?.toString() }.ifEmpty { photos }.random())
@@ -768,12 +779,13 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (task == Task.REHEARSAL && !outlineAsked) { editOutline(); return }
         findViewById<Button>(R.id.nextButton).text = if (task == Task.REHEARSAL) "Zmień plan  ›" else "Następne  ›"
         stopEverything()
-        if (task == Task.PICTURE && photo == null && !useUnsplash) {
+        if (task == Task.PICTURE && photo == null && onlineSource == null) {
             showMenu()
             AlertDialog.Builder(this)
                 .setTitle("Brak zdjęć")
-                .setMessage("Najpierw dodaj z galerii kilka zdjęć do opisywania.")
+                .setMessage("Dodaj z galerii kilka zdjęć do opisywania albo wybierz obrazki z internetu.")
                 .setPositiveButton("Dodaj zdjęcia") { _, _ -> pickPhotos.launch(arrayOf("image/*")) }
+                .setNeutralButton("Źródło obrazków") { _, _ -> pictureSettings() }
                 .setNegativeButton("Anuluj", null)
                 .show()
             return
@@ -797,8 +809,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         taskImage.visibility = View.GONE
         toggleTextButton.visibility = View.GONE
         taskCredit.visibility = View.GONE
-        if (task == Task.PICTURE && useUnsplash) {
-            showUnsplashPicture()
+        if (task == Task.PICTURE && onlineSource != null) {
+            showOnlinePicture()
             return
         }
         if (task == Task.PICTURE) {
@@ -820,55 +832,55 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         readTask(force = false)
     }
 
-    /** Pobiera losowe zdjęcie z Unsplash w tle; po błędzie wraca do zdjęć z galerii. */
-    private fun showUnsplashPicture() {
+    /** Pobiera losowy obrazek z internetu w tle; gdy żadne źródło nie odpowie – zdjęcie z galerii. */
+    private fun showOnlinePicture() {
+        val source = onlineSource ?: return
         showPromptForTask()
         state = State.READY
         mainButton.isEnabled = false
         mainButton.text = "⏳"
         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-        taskStatus.text = "⏳ Pobieram zdjęcie z Unsplash…"
+        taskStatus.text = "⏳ Pobieram obrazek…"
         val my = token
-        val key = Unsplash.key(this)
+        val cached = onlinePicture
         worker.execute {
             val result = runCatching {
-                val p = Unsplash.randomScene(key)
-                val bmp = Unsplash.loadBitmap(p.imageUrl)
-                Unsplash.trackDownload(key, p)
-                p to bmp
+                val p = cached ?: PictureSources.fetch(this, source)
+                p to p.toBitmap()
             }
             handler.post {
                 if (my != token || state == State.MENU) return@post
                 result.onSuccess { (p, bmp) ->
-                    unsplashPhoto = p
+                    onlinePicture = p
                     taskImage.setImageBitmap(bmp)
                     taskImage.visibility = View.VISIBLE
-                    taskCredit.text = unsplashCredit(p)
+                    taskCredit.text = pictureCredit(p)
                     taskCredit.visibility = View.VISIBLE
                     mainButton.isEnabled = true
                     setReady(reading = true)
                     readTask(force = false)
+                    p.note?.let { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() }
                 }.onFailure { e ->
-                    val msg = e.message ?: "brak połączenia"
+                    val msg = e.message ?: "brak połączenia."
                     if (photoSet().isNotEmpty()) {
-                        useUnsplash = false
+                        onlineSource = null
                         photo = Uri.parse(photoSet().random())
                         showTask()
                         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-                        taskStatus.text = "Unsplash: $msg Pokazuję Twoje zdjęcie."
+                        taskStatus.text = "$msg Pokazuję Twoje zdjęcie."
                     } else {
                         mainButton.isEnabled = false
                         taskStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-                        taskStatus.text = "Nie udało się pobrać zdjęcia: $msg Naciśnij „Inne”, aby spróbować ponownie, albo dodaj swoje zdjęcia."
+                        taskStatus.text = "Nie udało się pobrać obrazka. $msg Naciśnij „Następne”, aby spróbować ponownie, albo dodaj swoje zdjęcia."
                     }
                 }
             }
         }
     }
 
-    /** „Zdjęcie: Autor / Unsplash” – oba z linkami (wymóg wytycznych Unsplash). */
-    private fun unsplashCredit(p: Unsplash.Photo): CharSequence {
-        val sb = android.text.SpannableStringBuilder("Zdjęcie: ")
+    /** „Zdjęcie: Autor / Unsplash” albo „Obraz: Autor, „Tytuł” / Art Institute of Chicago” – z linkami. */
+    private fun pictureCredit(p: PictureSources.Picture): CharSequence {
+        val sb = android.text.SpannableStringBuilder("${p.kind}: ")
         fun link(text: String, url: String) {
             val s = sb.length
             sb.append(text)
@@ -880,7 +892,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         link(p.author, p.authorUrl)
         sb.append(" / ")
-        link("Unsplash", "https://unsplash.com/?" + Unsplash.UTM)
+        link(p.sourceName, p.sourceUrl)
         return sb
     }
 
@@ -1315,7 +1327,7 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             else -> {}
         }
         val brevityInterim = t == Task.BREVITY && brevityRound < SpontaneousContent.BREVITY_TARGETS.size - 1
-        if (t == Task.PICTURE && useUnsplash) unsplashPhoto?.let { ctx.pictureCredit = "Unsplash: ${it.author} (${it.query})" }
+        if (t == Task.PICTURE && onlineSource != null) onlinePicture?.let { ctx.pictureCredit = it.summary }
         worker.execute {
             val analysis = try {
                 analyze(ctx, result)
