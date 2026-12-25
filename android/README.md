@@ -135,11 +135,20 @@ lektor może podpowiadać „wdech/wydech”. Pauza, „Dalej”, zapis do histo
 - **Protezy językowe** w mowie spontanicznej i scenkach („jakby”, „po prostu”, „w sumie”…).
 - Lista „Ile słów na jednym oddechu” – nowa, własna (173 słowa).
 
-## Losowe zdjęcia z Unsplash (Opis obrazka)
-Mowa spontaniczna → „🌐 Losowe zdjęcia z Unsplash” → wklej Access Key (unsplash.com/developers → Your apps).
-Zdjęcia scen z życia (kuchnia, targ, park, dworzec…), wyświetlane prosto z Unsplash, z podpisem autora
-i Unsplash (linki). Tryb demo API: 50 zapytań/h – wystarcza do użytku osobistego. Bez internetu
-lub przy błędzie – zdjęcia z Twojej galerii. Kod: `Unsplash.kt`.
+## Obrazki do „Opisu obrazka” (2.6)
+Mowa spontaniczna → „🖼 Źródło obrazków”:
+- **Obrazy z muzeum** – Art Institute of Chicago, bez klucza i konta; malarstwo, grafika, rysunek i dawna fotografia
+  z domeny publicznej, sceny do opowiadania (targ, kawiarnia, żniwa, port…). Muzeum nie ma filtra treści, więc akty
+  i sceny przemocy są odrzucane po słowach z tytułu i opisu – pojedyncze mogą się prześlizgnąć. Kod: `ArtInstitute.kt`.
+- **Zdjęcia z Unsplash** – wymaga Access Key (unsplash.com/developers → Your apps). Tryb demo API: 50 zapytań/h –
+  wystarcza do użytku osobistego. Kod: `Unsplash.kt`.
+- **Zdjęcia z Picsum** – picsum.photos, bez klucza; zdjęcia pochodzą z Unsplash, ale nie da się wybrać tematu, więc
+  często są to krajobrazy i przedmioty bez ludzi. Kod: `Picsum.kt`.
+- **Moje zdjęcia** – z galerii.
+- **Mieszane** – za każdym razem losowo z dostępnych źródeł.
+
+Obrazki są wyświetlane prosto z serwera źródła, z podpisem i linkami. Gdy jedno źródło internetowe nie odpowie, aplikacja
+próbuje kolejnych: muzeum, Unsplash (tylko z kluczem), Picsum, a potem Twoich zdjęć. Wybór i kolejność: `PictureSources.kt`.
 
 ## Mów jasno i na luzie (2.2, pomysły z „Think Faster, Talk Smarter”; treści własne)
 Nowa sekcja w „Mowie spontanicznej”:

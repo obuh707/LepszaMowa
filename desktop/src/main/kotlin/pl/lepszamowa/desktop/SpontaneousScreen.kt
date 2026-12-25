@@ -9,6 +9,7 @@ import pl.treningwymowy.app.SpontaneousContent.Task
 import pl.treningwymowy.app.SpontaneousHistory
 import pl.treningwymowy.app.RateDefinition
 import pl.treningwymowy.app.SpeechLlm
+import pl.treningwymowy.app.PictureSources
 import pl.treningwymowy.app.Unsplash
 import pl.treningwymowy.app.WordMatcher
 import java.awt.BorderLayout
@@ -65,8 +66,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
     private var story: SpontaneousContent.Story? = null
     private var textVisible = false
     private var photo: File? = null
-    private var useUnsplash = false
-    private var unsplashPhoto: Unsplash.Photo? = null
+    private var onlineSource: PictureSources.Source? = null   // bieżący obrazek z internetu (null – z dysku)
+    private var onlinePicture: PictureSources.Picture? = null
     private var photoToken = 0
     private var scenario: SpontaneousContent.Scenario? = null
     private var sellText = ""
@@ -167,8 +168,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         }
         col.add(gap(18))
         col.add(row(RoundButton("Zdjęcia z dysku do „Opisu obrazka”…").apply { addActionListener { choosePhotos() } },
-            RoundButton("Losowe zdjęcia z Unsplash: " + if (Unsplash.enabled(App)) "włączone" else "wyłączone").apply {
-                addActionListener { unsplashSettings(); showMenu() }
+            RoundButton("Źródło obrazków: " + PictureSources.selected(App, photos().isNotEmpty()).label.substringBefore(" (")).apply {
+                addActionListener { pictureSettings(); showMenu() }
             }))
         col.add(gap(6))
         val llm = SpeechLlm.config(App)
@@ -218,20 +219,29 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         }
     }
 
-    /** Klucz Unsplash (Access Key) i włączenie losowych zdjęć – jak w telefonie. */
-    private fun unsplashSettings() {
-        val keyField = javax.swing.JTextField(Unsplash.key(App), 32).apply { font = Fonts.plain(15) }
-        val on = javax.swing.JCheckBox("Używaj losowych zdjęć z Unsplash").apply {
-            font = Fonts.plain(15); isSelected = Unsplash.enabled(App) || Unsplash.key(App).isEmpty()
+    /** Skąd brać obrazki: muzeum, Unsplash (z kluczem), dysk albo na zmianę – jak w telefonie. */
+    private fun pictureSettings() {
+        val current = PictureSources.selected(App, photos().isNotEmpty())
+        val group = javax.swing.ButtonGroup()
+        val radios = PictureSources.Source.values().map { s ->
+            javax.swing.JRadioButton(s.label, s == current).apply { font = Fonts.plain(16); alignmentX = 0f; group.add(this) }
         }
+        val keyField = javax.swing.JTextField(Unsplash.key(App), 32).apply { font = Fonts.plain(15); alignmentX = 0f }
         val box = JPanel().apply { layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS) }
-        box.add(wrapLabel("Wklej klucz „Access Key” ze strony unsplash.com/developers (Your apps → Twoja aplikacja). " +
-            "Możesz użyć tego samego klucza co w telefonie. Klucz zostaje tylko na tym komputerze. Potrzebny jest internet – " +
-            "gdy Unsplash nie odpowie, pokażę Twoje zdjęcia z dysku.", 15, width = 440))
-        box.add(gap(8)); box.add(keyField); box.add(gap(6)); box.add(on)
-        val r = JOptionPane.showOptionDialog(this, box, "Zdjęcia z Unsplash", JOptionPane.DEFAULT_OPTION,
+        fun info(t: String) = wrapLabel(t, 15, width = 440).apply { (this as javax.swing.JComponent).alignmentX = 0f }
+        box.add(info("Muzeum (Art Institute of Chicago) i Picsum działają od razu. Gdy jedno źródło z internetu nie odpowie, użyję innego, " +
+            "a na końcu Twoich zdjęć z dysku."))
+        box.add(gap(8)); radios.forEach { box.add(it) }; box.add(gap(8))
+        box.add(info("Klucz „Access Key” do Unsplash (nieobowiązkowy) – ze strony unsplash.com/developers, może być ten sam co " +
+            "w telefonie. Zostaje tylko na tym komputerze."))
+        box.add(gap(4)); box.add(keyField)
+        val r = JOptionPane.showOptionDialog(this, box, "Źródło obrazków", JOptionPane.DEFAULT_OPTION,
             JOptionPane.PLAIN_MESSAGE, null, arrayOf("Zapisz", "Anuluj"), "Zapisz")
-        if (r == 0) Unsplash.save(App, keyField.text, on.isSelected)
+        if (r != 0) return
+        val chosen = PictureSources.Source.values()[radios.indexOfFirst { it.isSelected }]
+        PictureSources.save(App, chosen, keyField.text)
+        if (chosen == PictureSources.Source.UNSPLASH && keyField.text.isBlank())
+            JOptionPane.showMessageDialog(this, "Bez klucza Unsplash pokażę obrazy z muzeum.")
     }
 
     /** Dostawca modelu językowego, klucz API, model i włączenie oceny składni i sensu – jak w telefonie. */
@@ -315,7 +325,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         if (t == Task.FREE) freeTopic = askFreeTopic() ?: return
         if (t == Task.REHEARSAL) outline = editOutline() ?: return
         task = t
-        if (t == Task.PICTURE && !Unsplash.enabled(App) && photos().isEmpty() && !choosePhotos()) return
+        if (t == Task.PICTURE && PictureSources.selected(App, photos().isNotEmpty()) == PictureSources.Source.OWN && photos().isEmpty() && !choosePhotos()) return
         inTask = true
         newContent()
         showTask()
@@ -353,8 +363,8 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.STORY3 -> words3 = ExerciseLists.load(App, ExerciseLists.MODE_WORDS).let { if (it.size >= 3) it else ExerciseLists.DEFAULT_WORDS }
                 .shuffled().distinctBy { WordMatcher.normalize(it) }.take(3)
             Task.PICTURE -> {
-                useUnsplash = Unsplash.enabled(App)
-                unsplashPhoto = null
+                onlineSource = PictureSources.next(App, photos().isNotEmpty()).takeIf { it != PictureSources.Source.OWN }
+                onlinePicture = null
                 photo = photos().filter { it != photo }.ifEmpty { photos() }.randomOrNull()
             }
             Task.CATEGORY -> category = SpontaneousContent.CATEGORIES.filter { it != category }.random()
@@ -488,7 +498,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         prompt.horizontalAlignment = SwingConstants.LEFT
         image.icon = null
         if (task != Task.PICTURE) {
-            // podpis zdjęcia (autor / Unsplash) tylko przy „Opisie obrazka”; przerywa też trwające pobieranie
+            // podpis obrazka (autor / źródło) tylko przy „Opisie obrazka”; przerywa też trwające pobieranie
             photoToken++
             credit.removeAll(); credit.revalidate(); credit.repaint()
         }
@@ -542,51 +552,46 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
 
     private fun showPhoto() {
         credit.removeAll(); credit.revalidate()
-        if (useUnsplash) {
-            unsplashPhoto?.let { p -> loadUnsplash(p); return }
-            fetchUnsplash(); return
+        onlineSource?.let { src ->
+            onlinePicture?.let { p -> showOnline(p) } ?: fetchOnline(src)
+            return
         }
         val f = photo ?: run { image.text = "Brak zdjęć – wybierz je z dysku w menu."; return }
         image.text = null
         runCatching { ImageIO.read(f)?.let { setImage(it) } }
     }
 
-    /** Losuje zdjęcie z Unsplash (w tle); przy błędzie – zdjęcie z dysku. */
-    private fun fetchUnsplash() {
+    /** Losuje obrazek z internetu (w tle); gdy żadne źródło nie odpowie – zdjęcie z dysku. */
+    private fun fetchOnline(src: PictureSources.Source) {
         val my = ++photoToken
         image.icon = null
-        image.text = "Pobieram zdjęcie z Unsplash…"
+        image.text = "Pobieram obrazek…"
         image.font = Fonts.plain(16); image.foreground = Palette.textSecondary
-        val key = Unsplash.key(App)
         Thread {
-            val res = runCatching { Unsplash.randomScene(key) }
+            val res = runCatching { PictureSources.fetch(App, src) }
             App.ui {
                 if (my != photoToken) return@ui
-                res.onSuccess { p -> unsplashPhoto = p; loadUnsplash(p) }
-                    .onFailure { e -> unsplashFailed(e.message ?: e.javaClass.simpleName) }
+                res.onSuccess { p ->
+                    onlinePicture = p
+                    showOnline(p)
+                    p.note?.let { setStatus(it, Palette.warn) }
+                }.onFailure { e -> onlineFailed(e.message ?: e.javaClass.simpleName) }
             }
         }.apply { isDaemon = true }.start()
     }
 
-    private fun loadUnsplash(p: Unsplash.Photo) {
-        val my = ++photoToken
-        image.text = "Pobieram zdjęcie z Unsplash…"
-        Thread {
-            val img = runCatching { ImageIO.read(java.io.ByteArrayInputStream(Unsplash.loadBytes(p.imageUrl))) }.getOrNull()
-            if (img != null) runCatching { Unsplash.trackDownload(Unsplash.key(App), p) }
-            App.ui {
-                if (my != photoToken) return@ui
-                if (img == null) { unsplashFailed("nie udało się pobrać zdjęcia"); return@ui }
-                image.text = null
-                setImage(img)
-                credit.removeAll()
-                credit.add(JLabel("Zdjęcie:").apply { font = Fonts.plain(14); foreground = Palette.textSecondary })
-                credit.add(link(p.author, p.authorUrl))
-                credit.add(JLabel("/").apply { font = Fonts.plain(14); foreground = Palette.textSecondary })
-                credit.add(link("Unsplash", "https://unsplash.com/?" + Unsplash.UTM))
-                credit.revalidate(); credit.repaint()
-            }
-        }.apply { isDaemon = true }.start()
+    private fun showOnline(p: PictureSources.Picture) {
+        val img = runCatching { ImageIO.read(java.io.ByteArrayInputStream(p.bytes)) }.getOrNull()
+        if (img == null) { onlineFailed("Nie udało się odczytać obrazka."); return }
+        image.text = null
+        setImage(img)
+        credit.removeAll()
+        credit.add(JLabel("${p.kind}:").apply { font = Fonts.plain(14); foreground = Palette.textSecondary })
+        // długie tytuły dzieł skracamy – pełny jest na stronie muzeum
+        credit.add(link(if (p.author.length > 80) p.author.take(79) + "…" else p.author, p.authorUrl))
+        credit.add(JLabel("/").apply { font = Fonts.plain(14); foreground = Palette.textSecondary })
+        credit.add(link(p.sourceName, p.sourceUrl))
+        credit.revalidate(); credit.repaint()
     }
 
     private fun link(text: String, url: String) = JLabel("<html><u>${escape(text)}</u></html>").apply {
@@ -597,17 +602,17 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         })
     }
 
-    private fun unsplashFailed(why: String) {
-        useUnsplash = false
-        unsplashPhoto = null
+    private fun onlineFailed(why: String) {
+        onlineSource = null
+        onlinePicture = null
         if (photo == null) photo = photos().randomOrNull()
-        val hint = if (why.contains("401") || why.contains("klucz", true)) " Sprawdź klucz w menu (przycisk pod listą zadań)." else " Sprawdź internet albo spróbuj „Inne”."
+        val hint = if (why.contains("klucz", true)) " Sprawdź klucz w menu (przycisk „Źródło obrazków”)." else " Sprawdź internet albo spróbuj „Inne”."
         if (photo == null) {
             image.icon = null
             image.text = "Brak zdjęć z dysku – możesz je dodać w menu (przycisk pod listą zadań)."
-            setStatus("Unsplash nie odpowiedział ($why).$hint", Palette.warn)
+            setStatus("$why$hint", Palette.warn)
         } else {
-            setStatus("Unsplash nie odpowiedział ($why) – pokazuję zdjęcie z dysku.$hint", Palette.warn)
+            setStatus("$why Pokazuję zdjęcie z dysku.$hint", Palette.warn)
             showPhoto()
         }
     }
@@ -856,7 +861,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
             Task.SPAN -> ctx.header = spanSentence
             Task.AUTOMATIC -> { ctx.header = series!!.prompt; ctx.series = series }
             Task.WRONG_NAME -> { ctx.things = shownThings; ctx.reactions = wnReactions.toList(); ctx.skipped = wnSkipped }
-            Task.PICTURE -> ctx.pictureCredit = unsplashPhoto?.takeIf { useUnsplash }?.let { "Unsplash: ${it.author} (${it.query})" } ?: photo?.name
+            Task.PICTURE -> ctx.pictureCredit = onlinePicture?.takeIf { onlineSource != null }?.summary ?: photo?.name
             else -> {}
         }
         val interim = t == Task.BREVITY && brevityRound < SpontaneousContent.BREVITY_TARGETS.size - 1

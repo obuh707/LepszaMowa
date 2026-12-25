@@ -3,7 +3,7 @@ plugins {
     application
 }
 
-version = "2.5.0"
+version = "2.6.0"
 
 /**
  * Naturalne głosy lektora (Piper) przez sherpa-onnx – tej biblioteki nie ma w Maven Central,
@@ -48,7 +48,7 @@ dependencies {
 val shared = listOf(
     "ProsodyAnalyzer", "VoiceAnalysis", "SpeechMetrics", "SentenceMatcher", "WordMatcher",
     "SpontaneousContent", "VoiceContent", "RelaxContent", "WordSets", "ExerciseLists",
-    "SpontaneousHistory", "DemoData", "RateDefinition", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "SpeechLlm", "PiperVoices", "Book2Voice", "Book2Analyzer", "HandsFree",
+    "SpontaneousHistory", "DemoData", "RateDefinition", "VoskEngine", "VoiceExerciseAnalyzer", "SpontaneousAnalyzer", "Unsplash", "ArtInstitute", "Picsum", "PictureSources", "SpeechLlm", "PiperVoices", "Book2Voice", "Book2Analyzer", "HandsFree",
     "LadderContent", "CommunicationContent", "Materials", "ServerSync", "BookVoice", "BookAnalyzer"
 )
 

@@ -10,7 +10,8 @@ Ekrany wykorzystują całą szerokość okna: menu to siatka kafelków (liczba k
 - **Słowa i zdania** – czytanie na głos z oceną wymowy, lektor, zestawy głosek, własna lista, powtórka nieudanych;
   **ćwiczenie akcentu w zdaniu** (jak w telefonie: lektor czyta z naciskiem, kliknięciem wybierasz inne słowo).
 - **Mowa spontaniczna** – wszystkie zadania z telefonu (podstawy, plany wypowiedzi, opowiadanie, rozmowa, humor,
-  słowa i pamięć); w „Opisie obrazka” losowe zdjęcia z Unsplash (ten sam klucz co w telefonie) albo zdjęcia z dysku.
+  słowa i pamięć); w „Opisie obrazka” obrazy z muzeum (bez klucza), zdjęcia z Unsplash
+  (ten sam klucz co w telefonie) i z Picsum (bez klucza), zdjęcia z dysku albo mieszane – przycisk „Źródło obrazków”.
   Opcjonalnie **ocena składni i sensu przez AI** (Gemini, Claude, serwer zgodny z OpenAI albo lokalnie Ollama /
   LM Studio) – przycisk „Składnia i sens (AI)” w menu; opis w [android/README.md](../android/README.md).
 - **Głos lektora** – oprócz głosu Windows (Paulina) naturalne głosy Piper (pobierane raz, ok. 20 MB, bez internetu);
