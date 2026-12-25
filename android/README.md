@@ -135,7 +135,7 @@ lektor może podpowiadać „wdech/wydech”. Pauza, „Dalej”, zapis do histo
 - **Protezy językowe** w mowie spontanicznej i scenkach („jakby”, „po prostu”, „w sumie”…).
 - Lista „Ile słów na jednym oddechu” – nowa, własna (173 słowa).
 
-## Obrazki do „Opisu obrazka”
+## Obrazki do „Opisu obrazka” (2.6)
 Mowa spontaniczna → „🖼 Źródło obrazków”:
 - **Obrazy z muzeum** – Art Institute of Chicago, bez klucza i konta; malarstwo, grafika, rysunek i dawna fotografia
   z domeny publicznej, sceny do opowiadania (targ, kawiarnia, żniwa, port…). Muzeum nie ma filtra treści, więc akty

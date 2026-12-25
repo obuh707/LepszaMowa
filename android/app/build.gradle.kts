@@ -42,8 +42,8 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 36
-        versionName = "2.5.0"
+        versionCode = 37
+        versionName = "2.6.0"
         // tylko telefony (ARM) – biblioteki dla emulatorów x86 tylko powiększałyby aplikację
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
