@@ -229,7 +229,7 @@ class SpontaneousScreen(private val win: MainWindow) : JPanel(BorderLayout()), S
         val keyField = javax.swing.JTextField(Unsplash.key(App), 32).apply { font = Fonts.plain(15); alignmentX = 0f }
         val box = JPanel().apply { layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS) }
         fun info(t: String) = wrapLabel(t, 15, width = 440).apply { (this as javax.swing.JComponent).alignmentX = 0f }
-        box.add(info("Muzeum (Art Institute of Chicago) działa od razu. Gdy jedno źródło z internetu nie odpowie, użyję drugiego, " +
+        box.add(info("Muzeum (Art Institute of Chicago) i Picsum działają od razu. Gdy jedno źródło z internetu nie odpowie, użyję innego, " +
             "a na końcu Twoich zdjęć z dysku."))
         box.add(gap(8)); radios.forEach { box.add(it) }; box.add(gap(8))
         box.add(info("Klucz „Access Key” do Unsplash (nieobowiązkowy) – ze strony unsplash.com/developers, może być ten sam co " +

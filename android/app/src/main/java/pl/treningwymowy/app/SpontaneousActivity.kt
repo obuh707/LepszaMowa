@@ -376,8 +376,8 @@ class SpontaneousActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         box.addView(group); box.addView(keyEdit)
         AlertDialog.Builder(this)
             .setTitle("Źródło obrazków")
-            .setMessage("Muzeum (Art Institute of Chicago) działa od razu. Do Unsplash potrzebny jest klucz „Access Key” " +
-                "ze strony unsplash.com/developers – zostaje tylko w telefonie. Gdy jedno źródło nie odpowie, użyję drugiego, " +
+            .setMessage("Muzeum (Art Institute of Chicago) i Picsum działają od razu. Do Unsplash potrzebny jest klucz „Access Key” " +
+                "ze strony unsplash.com/developers – zostaje tylko w telefonie. Gdy jedno źródło nie odpowie, użyję innego, " +
                 "a na końcu Twoich zdjęć.")
             .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setPositiveButton("Zapisz") { _, _ ->

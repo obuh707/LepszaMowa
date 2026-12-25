@@ -11,6 +11,7 @@ object PictureSources {
     enum class Source(val label: String) {
         MUSEUM("Obrazy z muzeum (bez klucza)"),
         UNSPLASH("Zdjęcia z Unsplash (potrzebny klucz)"),
+        PICSUM("Zdjęcia z Picsum (bez klucza, przypadkowe tematy)"),
         OWN("Moje zdjęcia"),
         MIXED("Mieszane – za każdym razem losowo")
     }
@@ -49,27 +50,37 @@ object PictureSources {
     fun next(ctx: Context, hasOwn: Boolean): Source {
         val s = selected(ctx, hasOwn)
         if (s != Source.MIXED) return s
-        return listOfNotNull(Source.MUSEUM, Source.UNSPLASH.takeIf { Unsplash.key(ctx).isNotEmpty() },
+        return listOfNotNull(Source.MUSEUM, Source.PICSUM, Source.UNSPLASH.takeIf { Unsplash.key(ctx).isNotEmpty() },
             Source.OWN.takeIf { hasOwn }).random()
     }
 
-    /** Pobiera obrazek z internetu; gdy [first] zawiedzie (także samo pobranie pliku) – z drugiego źródła. W tle. */
+    /** Pobiera obrazek z internetu; gdy [first] zawiedzie (także samo pobranie pliku) – z kolejnych źródeł. W tle. */
     @Throws(IOException::class)
     fun fetch(ctx: Context, first: Source): Picture {
         val key = Unsplash.key(ctx)
-        val order = if (first == Source.UNSPLASH) listOf(Source.UNSPLASH, Source.MUSEUM)
-            else listOfNotNull(Source.MUSEUM, Source.UNSPLASH.takeIf { key.isNotEmpty() })
+        // Picsum na końcu: działa bez klucza, ale zdjęcia są przypadkowe
+        val order = (listOf(first) + listOf(Source.MUSEUM, Source.UNSPLASH, Source.PICSUM)).distinct()
+            .filter { it != Source.UNSPLASH || key.isNotEmpty() }
         val errors = ArrayList<String>()
         for (s in order) {
             try {
                 val note = errors.firstOrNull()?.let { "$it Pokazuję obrazek z innego źródła." }
-                return if (s == Source.UNSPLASH) unsplash(key, note) else museum(note)
+                return when (s) {
+                    Source.UNSPLASH -> unsplash(key, note)
+                    Source.PICSUM -> picsum(note)
+                    else -> museum(note)
+                }
             } catch (e: Exception) {
-                errors.add(if (e is Unsplash.ApiError || e is ArtInstitute.ApiError) e.message!!
-                    else (if (s == Source.UNSPLASH) "Unsplash" else "Muzeum") + ": brak połączenia.")
+                errors.add(if (e is Unsplash.ApiError || e is ArtInstitute.ApiError || e is Picsum.ApiError) e.message!!
+                    else when (s) { Source.UNSPLASH -> "Unsplash"; Source.PICSUM -> "Picsum"; else -> "Muzeum" } + ": brak połączenia.")
             }
         }
         throw IOException(errors.joinToString(" "))
+    }
+
+    private fun picsum(note: String?): Picture {
+        val p = Picsum.randomPhoto()
+        return Picture(p.bytes, "Zdjęcie", p.author, p.pageUrl, "Picsum", Picsum.HOME, "Picsum: ${p.author} (nr ${p.id})", note)
     }
 
     private fun museum(note: String?): Picture {
